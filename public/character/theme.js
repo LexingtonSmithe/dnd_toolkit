@@ -1,6 +1,6 @@
-// Loaded before the page is drawn, so a page in light mode doesn't flash black first.
+// Loaded before the page is drawn, so a page in dark mode doesn't flash white first.
 try {
-  if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';
+  if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
 } catch {
-  // Storage is blocked, so stay with white on black.
+  // Storage is blocked, so stay with black on white.
 }

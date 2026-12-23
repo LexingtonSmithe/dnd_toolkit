@@ -323,10 +323,13 @@ function traitList(traits, { open = false } = {}) {
   return traits.flatMap((trait) => {
     // The dropdown already says which one, so "Fighting Style: Archery" loses its ending.
     const title = trait.choices ? trait.name.split(':')[0] : trait.name;
+    const choices = trait.choices
+      ? el('div', { className: 'trait-choices' }, ...trait.choices.map((choice) => choiceField(choice, title))) : null;
+    // An improvement is described by what was picked for it, so its dropdowns come first.
+    const choicesFirst = trait.choices?.[0].name.startsWith('improvement_');
     const details = el('details', { className: 'trait', open },
-      el('summary', { textContent: title }), describe(trait.description));
-    if (!trait.choices) return [details];
-    return [details, el('div', { className: 'trait-choices' }, ...trait.choices.map((choice) => choiceField(choice, title)))];
+      el('summary', { textContent: title }), choicesFirst ? choices : null, describe(trait.description));
+    return choices && !choicesFirst ? [details, choices] : [details];
   });
 }
 
@@ -1042,7 +1045,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 // The button is named after the mode it switches to, not the one in use.
-const otherMode = () => (document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+const otherMode = () => (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 const nameMode = () => { document.getElementById('other-mode').textContent = otherMode() === 'light' ? 'Light' : 'Dark'; };
 nameMode();
 document.getElementById('mode').addEventListener('click', () => {

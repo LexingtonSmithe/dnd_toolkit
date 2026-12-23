@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import app from '../server.js';
 import { createSpellList } from '../public/generator/spelllist.js';
 import { spellLimits } from '../public/generator/spellcasting.js';
-import progression from '../public/generator/library/spellcasting.js';
+import progression, { subclassSpells } from '../public/generator/library/spellcasting.js';
+import classes from '../public/generator/library/classes.js';
+import library from '../public/generator/library/spells.js';
+import { createCharacter } from '../public/generator/builder.js';
 
 const levels = Array.from({ length: 20 }, (_, i) => i + 1);
 const list = (className, level, modifier = 3, seed = 'a') => (
@@ -69,6 +72,75 @@ test('wizards prepare rituals only when nothing else is left', () => {
   }
 });
 
+test('subclass spells exist, two for each spell level', () => {
+  for (const [name, names] of Object.entries(subclassSpells)) {
+    assert.ok(classes.some((entry) => entry.subclasses.includes(name)), name);
+    const found = names.map((spell) => library.find((entry) => entry.name === spell));
+    assert.ok(found.every(Boolean), name);
+    assert.deepEqual(found.map((spell) => spell.level).filter(Boolean), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], name);
+  }
+});
+
+test('clerics always have their domain spells ready, on top of the usual number', () => {
+  const { subclasses } = classes.find((entry) => entry.name === 'Cleric');
+  for (const subclass of subclasses) {
+    for (const level of levels) {
+      const limits = spellLimits('Cleric', level, 2);
+      const { spells } = createSpellList({ class: 'Cleric', subclass, level, modifier: 2, seed: 'a' });
+      const domain = spells.filter((spell) => spell.from_subclass);
+      const extraCantrips = ['Light', 'Nature'].includes(subclass) ? 1 : 0;
+      assert.ok(domain.every((spell) => spell.prepared), subclass);
+      assert.equal(count(domain, (spell) => spell.level > 0), 2 * Math.min(5, Object.keys(limits.slots).length), subclass);
+      assert.equal(count(spells, (spell) => spell.level === 0), limits.cantrips + extraCantrips, subclass);
+      assert.equal(count(spells, (spell) => spell.prepared && spell.level > 0 && !spell.from_subclass), limits.prepared, subclass);
+      assert.equal(new Set(spells.map((spell) => spell.name)).size, spells.length, subclass);
+    }
+  }
+});
+
+test('warlocks can learn patron spells but are not given them', () => {
+  let learned = 0;
+  for (let i = 0; i < 100; i++) {
+    const { spells } = createSpellList({ class: 'Warlock', subclass: 'The Fiend', level: 5, modifier: 3, seed: `w${i}` });
+    assert.equal(count(spells, (spell) => spell.level > 0), 6);
+    learned += count(spells, (spell) => spell.from_subclass);
+  }
+  assert.ok(learned > 0);
+});
+
+test('a nature cleric’s chosen cantrip is on the spell list', () => {
+  const c = createCharacter({ seed: 'n', class: 'Cleric', subclass: 'Nature', nature_cantrip: 'Shillelagh' });
+  assert.ok(c['Spell List'].some((spell) => spell.name === 'Shillelagh' && spell.from_subclass && spell.prepared));
+});
+
+test('races give their cantrip to any class, on top of the usual number', () => {
+  const races = [
+    [{ race: 'Tiefling' }, 'Thaumaturgy'], [{ race: 'Elf', subrace: 'Dark Elf (Drow)' }, 'Dancing Lights'],
+    [{ race: 'Gnome', subrace: 'Forest Gnome' }, 'Minor Illusion'], [{ race: 'Elf', subrace: 'High Elf' }, null],
+    [{ race: 'Human' }, undefined],
+  ];
+  for (const [race, cantrip] of races) {
+    for (const { name } of classes) {
+      for (let i = 0; i < 30; i++) {
+        const c = createCharacter({ ...race, class: name, seed: `r${i}` });
+        const list = c['Spell List'];
+        const label = `${JSON.stringify(race)} ${name} r${i}`;
+        const free = list.filter((spell) => spell.granted_by && !spell.from_subclass);
+        const elfTrait = c['Racial Abilities'].find((trait) => trait.name.startsWith('High Elf Cantrip: '));
+        const expected = cantrip === null ? elfTrait.name.split(': ')[1] : cantrip;
+        // A nature cleric could choose the same cantrip as a high elf already has.
+        if (!list.some((spell) => spell.from_subclass && spell.name === expected)) {
+          assert.deepEqual(free.map((spell) => spell.name), expected ? [expected] : [], label);
+        }
+        assert.ok(list.filter((spell) => spell.granted_by).every((spell) => spell.prepared), label);
+        assert.equal(new Set(list.map((spell) => spell.name)).size, list.length, label);
+        const chosen = list.filter((spell) => spell.level === 0 && !spell.granted_by).length;
+        assert.equal(chosen, c['Spell Casting'].Cantrips ?? 0, label);
+      }
+    }
+  }
+});
+
 test('spell list API', async (t) => {
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
@@ -86,10 +158,12 @@ test('spell list API', async (t) => {
   assert.deepEqual((await get('class=Cleric&level=3&modifier=-1&seed=x')).body, body);
   assert.notDeepEqual((await get('class=Cleric&level=3&modifier=-1&seed=y')).body.data.spells, body.data.spells);
   assert.ok((await get('class=Bard&level=1&modifier=3')).body.data.seed);
+  const light = (await get('class=Cleric&subclass=Light&level=5&modifier=3')).body.data;
+  assert.ok(light.spells.some((spell) => spell.name === 'Fireball' && spell.prepared));
   assert.deepEqual((await get('class=Paladin&level=1&modifier=3')).body.data.spells, []);
 
   for (const query of [
-    '', 'class=Wizard', 'class=Wizard&level=1', 'class=Robot&level=1&modifier=1', 'class=Fighter&level=1&modifier=1',
+    '', 'class=Warlock&subclass=Life&level=1&modifier=1', 'class=Wizard', 'class=Wizard&level=1', 'class=Robot&level=1&modifier=1', 'class=Fighter&level=1&modifier=1',
     'class=__proto__&level=1&modifier=1', 'class=Wizard&level=0&modifier=1', 'class=Wizard&level=21&modifier=1',
     'class=Wizard&level=1.5&modifier=1', 'class=Wizard&level=1&modifier=11', 'class=Wizard&level=1&modifier=x',
     'class=Wizard&class=Bard&level=1&modifier=1', `class=Wizard&level=1&modifier=1&seed=${'x'.repeat(65)}`,

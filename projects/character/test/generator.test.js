@@ -26,7 +26,8 @@ test('the sheet adds up for thousands of characters in a row', () => {
       assert.equal(new Set(c[list]).size, c[list].length, `${seed}: repeat in ${list}`);
     }
     assert.ok(!c.Alignment.Alignment.endsWith('Evil'));
-    assert.ok(!JSON.stringify(c).includes('null'), `${seed}: missing value`);
+    // A spell without a material component has null there.
+    assert.ok(!JSON.stringify({ ...c, 'Spell List': [] }).includes('null'), `${seed}: missing value`);
   }
 });
 
@@ -329,4 +330,23 @@ test('API', async (t) => {
   }
   assert.equal((await get('/api/nope')).status, 404);
   assert.equal((await get('/api/health')).status, 200);
+});
+
+test('casters come with a spell list that matches their spellcasting', () => {
+  for (const { name } of options.classes) {
+    for (const seed of seeds.slice(0, 50)) {
+      const c = createCharacter({ seed, class: name });
+      const casting = c['Spell Casting'];
+      const list = c['Spell List'];
+      const chosen = list.filter((spell) => !spell.granted_by);
+      const ready = chosen.filter((spell) => spell.prepared && spell.level === 1).length;
+      if (!casting.Modifier) {
+        assert.ok(list.every((spell) => spell.granted_by && spell.prepared), name);
+        continue;
+      }
+      assert.equal(chosen.filter((spell) => spell.level === 0).length, casting.Cantrips, name);
+      assert.equal(ready, casting['First level known'] ?? casting.Prepared, name);
+      assert.ok(list.every((spell, i) => i === 0 || list[i - 1].level <= spell.level), name);
+    }
+  }
 });

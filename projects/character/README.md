@@ -66,6 +66,7 @@ For example, `/api/generateSpellList?class=Wizard&level=5&modifier=4`. Missing o
 | Parameter | Values |
 | --- | --- |
 | `class` | A spellcasting class from `/api/options` |
+| `subclass` | Optional. One of the class's subclasses from `/api/options`. Cleric domains and Warlock patrons add spells |
 | `level` | 1 to 20 |
 | `modifier` | The class's spellcasting ability modifier, -5 to 10 |
 | `seed` | Optional. The same seed and values give the same list |
@@ -75,6 +76,10 @@ The result has the spell `slots` and a list of `spells`: the ones a Bard, Ranger
 - `prepared`: ready to cast. Always true for cantrips and for classes that know their spells; otherwise chosen at random.
 - `ritual_casting`: can be cast as a ritual now. Wizards can do this with any ritual in their book, so other spells are prepared first. Other classes with Ritual Casting need the spell prepared or known.
 - `once_a_day`: a Warlock's 6th to 9th-level spell, cast without a slot.
+- `from_subclass`: added by the subclass. A Cleric's domain spells are always prepared and don't count towards the usual number. A Warlock's patron spells are extra ones to learn from, so only those learned are listed.
+- `granted_by`: where a spell that comes free of the usual number is from, such as `Cleric (Light)`. Otherwise null.
+
+The `Spell List` in `/api/generateCharacter` has the same spells and flags, plus any cantrip from the character's race.
 
 ## Shortcuts and font
 

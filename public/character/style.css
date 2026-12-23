@@ -136,13 +136,12 @@ summary::before { content: "+ "; }
 .tabs [aria-selected="true"] { background: var(--fore); color: var(--back); }
 
 .panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
-#panel-core { grid-template-columns: 27rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
-#panel-core .numbers { grid-row: 1 / 4; }
-#panel-spells, #panel-character { grid-template-rows: auto 1fr; }
+#panel-core { grid-template-columns: 27rem minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; }
+#panel-core .numbers { grid-row: 1 / 5; }
+#panel-character { grid-template-rows: auto 1fr; }
 #panel-character { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-#box-spell-slots, #box-portrait { grid-row: 1 / 3; }
-#box-portrait { grid-column: 2; align-self: stretch; min-height: 26rem; }
-#box-equipped, #box-backpack, .about, .no-spells { grid-column: 1 / -1; }
+#box-portrait { grid-area: 1 / 2 / 3 / 3; align-self: stretch; min-height: 26rem; }
+#box-equipped, #box-backpack, .about, .no-spells, .spell-list { grid-column: 1 / -1; }
 .features { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
 
 /* Ability boxes run down the side of the saves and skills */
@@ -179,8 +178,11 @@ summary::before { content: "+ "; }
 .stacked dt { text-decoration: underline; text-underline-offset: 0.2em; }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; }
 .row div { display: flex; gap: 0.75rem; }
-.equipped { display: grid; grid-template: repeat(2, auto) / repeat(3, minmax(0, 1fr)); grid-auto-flow: column; gap: 0.2rem 2.5rem; }
-.equipped div { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); }
+.equipped { display: grid; grid-template: repeat(2, auto) / repeat(3, minmax(0, 1fr)); grid-auto-flow: column; }
+.equipped div { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); padding: 0.1rem 1.25rem; }
+.equipped div:nth-child(-n + 2) { padding-left: 0; }
+.equipped div:nth-child(n + 3) { border-left: var(--frame); }
+.equipped div:nth-child(n + 5) { padding-right: 0; }
 .equipped dd { display: flex; justify-content: space-between; gap: 0.75rem; }
 .dots { letter-spacing: 0.14em; white-space: nowrap; }
 .attuned { display: flex; flex: none; gap: 0.4rem; }
@@ -196,7 +198,25 @@ summary::before { content: "+ "; }
 .slots { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
 .slots th { padding: 0 0 0.3rem; font-weight: 700; }
 .slots abbr { text-decoration: none; }
-.slots td { height: 2.25rem; padding: 0; border: 2px solid var(--fore); }
+.slots td { padding: 0; }
+.circles { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; max-width: 9rem; margin: 0 auto; }
+.circles span { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--fore); border-radius: 50%; line-height: 1; }
+/* A spell card is a solid block with its parts cut out of it, so the gaps between them make the lines. */
+.spell-list h4, .spell-list h5 { margin: 0; font-size: inherit; font-weight: 700; }
+.spell-list h4 { margin: 1.25rem 0 0.5rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.spell-list h4:first-of-type { margin-top: 0; }
+.spell-note + h4 { margin-top: 0.75rem !important; }
+.spell-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1rem; }
+.spell-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0.4rem; background: var(--fore); break-inside: avoid; }
+.spell-card h5, .spell-card dl div, .spell-card .effect { background: var(--back); }
+.spell-card h5 { padding: 0.3rem 0.5rem; text-align: center; text-transform: uppercase; }
+.spell-card dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.spell-card dl div { padding: 0.2rem 0.4rem; }
+.spell-card .material, .card-foot { color: var(--back); padding: 0.2rem 0.4rem; }
+.spell-card .effect { flex: 1; padding: 0.4rem 0.5rem 0.75rem; }
+.card-foot { display: flex; justify-content: space-between; gap: 1rem; }
+.card-foot .origin { display: block; }
+.card-foot > span:last-child { flex: none; max-width: 50%; text-align: right; }
 .items { display: grid; gap: 0.1rem 1.5rem; padding-bottom: 8rem; }
 .items li { padding-left: 1rem; text-indent: -1rem; }
 .items li::before { content: "- "; }
@@ -262,17 +282,16 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 @media screen and (max-width: 1300px) {
   .vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Each slot's name goes above its item, as the columns are too narrow for both. */
-  .equipped { row-gap: 0.75rem; }
-  .equipped div { grid-template-columns: minmax(0, 1fr); }
+  .equipped div { grid-template-columns: minmax(0, 1fr); padding-block: 0.35rem; }
   #sheet header { grid-template-columns: minmax(0, 1fr); }
 }
 @media screen and (max-width: 850px) {
   .layout { padding: 1rem 0.75rem 2rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel, #panel-core, #panel-character, .locks { grid-template-columns: minmax(0, 1fr); }
-  #panel-core .numbers, #box-spell-slots, #box-portrait { grid-area: auto; }
-  .equipped { grid-template: none; grid-auto-flow: row; row-gap: 0.2rem; }
-  .equipped div { grid-template-columns: 7.25rem minmax(0, 1fr); }
+  #panel-core .numbers, #box-portrait { grid-area: auto; }
+  .equipped { grid-template: none; grid-auto-flow: row; }
+  .equipped div:nth-child(n) { grid-template-columns: 7.25rem minmax(0, 1fr); padding: 0.1rem 0; border: 0; }
   .tabs button { flex: 1; padding-inline: 0.25rem; }
   .prompt { padding-inline: 0.75rem; }
   .commands button { padding-inline: 0.6rem; }
@@ -326,7 +345,15 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .appearance { grid-row: 9; break-before: page; }
   .features:first-child { grid-row: 10; }
   .features { grid-row: 11; }
-  .slots td { height: 1.8rem; }
+  /* Spell cards come last, on pages of their own. */
+  .spell-list { grid-column: 1 / -1; break-inside: auto; }
+  #box-prepared { grid-row: 12; break-before: page; }
+  #sheet:has(.no-spells) #box-prepared { break-before: auto; }
+  #box-available { grid-row: 13; }
+  #box-available:not(:has(.spell-card)) { display: none; }
+  .spell-list h4 { break-after: avoid; }
+  .circles { max-width: 3.4rem; gap: 0.3rem; }
+  .circles span { width: 1.5rem; height: 1.5rem; }
   .features .window { columns: 2; column-gap: 2.5rem; }
   /* Columns leave room to write in more. The space below is about the most that fits. */
   .items { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); padding-bottom: 8rem; }

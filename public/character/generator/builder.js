@@ -4,6 +4,7 @@ import {
 } from './character.js';
 import { chooseEquipment, armourClass, attacks, equip, itemNames } from './equipment.js';
 import { spellLimits } from './spellcasting.js';
+import { createSpellList, freeSpellList, racialSpells } from './spelllist.js';
 import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait } from './choices.js';
 import names from './library/names.js';
 import races from './library/races.js';
@@ -169,6 +170,21 @@ function spellCasting(mods, { name, spellcasting }) {
   };
 }
 
+function spellList(seed, mods, { name, spellcasting }, subclass, racialAbilities, classAbilities) {
+  const free = racialSpells(racialAbilities);
+  if (!spellcasting.modifier) return freeSpellList(free);
+  const natureCantrip = classAbilities.flatMap((trait) => trait.choices || []).find((choice) => choice.name === 'nature_cantrip');
+  return createSpellList({
+    class: name,
+    subclass: subclass ? subclass.name : undefined,
+    level: LEVEL,
+    modifier: mods[spellcasting.modifier],
+    natureCantrip: natureCantrip && natureCantrip.value,
+    free,
+    seed,
+  }).spells;
+}
+
 // Checks raw query values and turns them into options for createCharacter.
 function readOptions(query) {
   const options = {};
@@ -296,6 +312,7 @@ function createCharacter(options = {}) {
     'Background Feature': background.feature,
     'Class Abilities': classAbilities,
     'Spell Casting': spellCasting(mods, charClass),
+    'Spell List': spellList(seed, mods, charClass, subclass, racialAbilities, classAbilities),
     'Weapons': attacks(equipment, mods, proficiencies, wearer),
     'Proficiencies': proficiencies,
     'Tool Proficiencies': unique(charClass.tool_proficiencies || [], background.tool_proficiencies),

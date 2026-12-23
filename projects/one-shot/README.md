@@ -1,6 +1,6 @@
 # Rapid One-Shot Maker
 
-Generates five-room D&D one-shots: entrance and guardian, puzzle or roleplay, trick or setback, climax, and reward or twist. Keep the parts you like and change the rest. It looks and works like Rapid Character Maker.
+Generates five-room D&D one-shots: entrance and guardian, a challenge that isn’t a fight, trick or setback, climax, and reward or twist. Keep the parts you like and change the rest. It looks and works like Rapid Character Maker.
 
 The generator is in `public/generator/`. The site runs it in the browser, so it needs no build step and no server, and the JSON API runs the same code.
 
@@ -16,12 +16,11 @@ npm test
 ## The site
 
 - **Generate** makes a new one. Anything picked under Choices, or locked, is kept.
-- **Lock** keeps the goal, setting, enemies, tone or villain when you generate again. The hook and time of day have their own locks in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
+- **Lock** keeps the goal, setting, enemies, tone or villain when you generate again. The hook and time of day have their own locks on the Script tab, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
-- **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
-- **Stat blocks**: every enemy has its full stat block, with a reminder of any condition it mentions.
+- **Tabs**: the first is the script, with the intro, both outros, the premise and the quest giver. The wording can be edited. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Your wording stays in this browser.
+- **Stat blocks**: every enemy has its full stat block.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
-- **Tracker**: rolls initiative for the enemies, keeps the turn order, and tracks hit points. Type `-5` for damage, `+5` to heal, or a number to set it. It survives a refresh.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
@@ -73,12 +72,13 @@ Fights are sized with the 2024 encounter budgets, which are never shown. Deadly 
 
 Everything is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js` and give every faction a member for that tier.
 
+- Room 2 has `obstacles` (skill checks as a group), `roleplay` (social, one person or a `crowd`) and `puzzles`. Each has ways through and a cost.
 - `wits: true` on a room entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
 - For a new enemy, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
 
 ## Making another app like this
 
-Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js`, `public/statblock.js` and `public/tracker.js` can go too, if it needs them.
+Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js` and `public/statblock.js` can go too, if it needs them.
 
 - `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs, dark mode and print.
 - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.

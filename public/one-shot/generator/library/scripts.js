@@ -7,6 +7,7 @@ export default {
   },
   rooms: {
     guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}\n\nAnd you are not alone.',
+    obstacle: 'The noise of the entrance fades behind you. {{inner}}\n\n{{read}}',
     puzzle: 'The noise of the entrance fades behind you. {{inner}}\n\nThere is only one way on, and it is shut. Nobody is guarding it. Whoever built this did not think they needed to.',
     roleplay: 'The noise of the entrance fades behind you. {{inner}}\n\nSomebody is already here: {{npcOccupationA}} with {{npcLook}}. They look you over before they speak.',
     setback: '{{passage}}\n\nFor a moment, it seems easy. You can hear the {{factionLower}} somewhere ahead, close now. Then something changes.',

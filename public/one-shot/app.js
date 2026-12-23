@@ -5,11 +5,10 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
-import { conditionsIn, scripts as templates } from './generator/tables.js';
+import { scripts as templates } from './generator/tables.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
-import { tracker } from './tracker.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
@@ -24,7 +23,7 @@ const NEW_LABEL = { guardian: 'New guards', challenge: 'New challenge', setback:
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
 // Each tab has everything needed to run that room.
-const tabs = createTabs({ guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Rooms');
+const tabs = createTabs({ script: 'Script', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Script and rooms');
 
 const options = describeOptions().oneshots;
 // The scripts as they come. One outro covers both endings here, with only the outcome changing.
@@ -123,8 +122,6 @@ function reroll(part) {
 const pair = (...boxes) => el('div', { className: 'pair' }, ...boxes);
 const stack = (...children) => el('div', { className: 'stack' }, ...children);
 const lead = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: label.endsWith('?') ? `${label} ` : `${label}: ` }), rich(text));
-const said = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: `${label}: ` }), el('q', { textContent: text }));
-const reminders = (text) => conditionsIn(text).map(([name, reminder]) => lead(capital(name), reminder));
 const readAloud = (text) => el('div', { className: 'read' }, ...text.split(/\n{2,}/).map((part) => el('p', { textContent: part })));
 
 function levelField() {
@@ -211,31 +208,20 @@ function numbers() {
 const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
 function premiseBox({ time, hook }) {
-  const { goal, faction, setting, villain, tone } = shot.setup;
+  const { goal, villain, tone } = shot.setup;
   return section('The premise', stack(
     el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id)),
-    lead('What is going on', `${faction.name} have taken over the ${setting.name.toLowerCase()}.`),
     lead('What they want', `${goal.name}. ${goal.stakes}`),
     lead('Who is behind it', `${villain.name}, ${villain.occupation}. They are in room 4.`),
     lead('How to play it', tone.advice)));
 }
 
-// How the enemies fight, beside the tracker, then their stat blocks.
-function fight({ key, encounter, villainRole }) {
-  const { faction, adjust, notes, enemies } = encounter;
-  const blocks = enemies.map((enemy) => enemy.statblock);
-  const terms = reminders(JSON.stringify(blocks.map(({ traits, actions, reactions, legendary }) => [traits, actions, reactions, legendary])));
-  return [
-    section('Running the fight', el('div', { className: 'columns' },
-        lead('How they fight', faction.style),
-        villainRole ? lead('The villain', villainRole) : null,
-        lead('If it’s too easy', adjust.harder), lead('If it’s too hard', adjust.easier),
-        notes.length ? el('p', { textContent: notes.join(' ') }) : null,
-        ...terms)),
-    section('Tracker', tracker({ id: `${shot.seed}:${key}`, enemies, players: shot.settings.partySize })),
-    ...enemies.map((enemy) => statBlock(enemy.statblock, `${enemy.name} × ${enemy.count}`)),
-  ];
-}
+const fightNotes = ({ encounter, villainRole }) => [
+  lead('How they fight', encounter.faction.style),
+  villainRole ? lead('The villain', villainRole) : null,
+  encounter.notes.length ? el('p', { textContent: encounter.notes.join(' ') }) : null,
+];
+const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, `${enemy.name} × ${enemy.count}`));
 
 // The dropdown swaps in one particular entry. The button rolls another.
 function swap(room) {
@@ -257,8 +243,7 @@ function swap(room) {
     }
   });
   another.dataset.new = room.key;
-  return el('div', { className: 'swap' }, select, another,
-    el('p', {}, el('b', { textContent: 'Time: ' }), `about ${room.minutes} minutes`), el('p', {}, el('b', { textContent: 'Light: ' }), room.light.toLowerCase()));
+  return el('div', { className: 'swap' }, select, another, el('p', { textContent: `About ${room.minutes} minutes` }));
 }
 
 // What to say and what happens.
@@ -268,30 +253,27 @@ function eventBox(title, room, ...rest) {
 
 function entranceBoxes(room) {
   return pair(eventBox('At the entrance', room, lead(room.encounter.tactic.name, room.encounter.tactic.text)),
-    section('Checks and clues', stack(...room.checks.map((check) => lead(check.name, check.text)))));
+    section('The guards', stack(...fightNotes(room), ...room.checks.map((check) => lead(check.name, check.text)))));
 }
 
 function challengeBoxes(room) {
-  const { challenge } = room;
-  const what = eventBox(room.name, room, lead(challenge.name, challenge.text));
-  return pair(what, challenge.type === 'puzzle'
-    ? section('Solving it', stack(lead('Solution', challenge.solution), ...challenge.hints.map((hint, i) => lead(`Hint ${i + 1}`, hint)),
-      lead('If they get stuck', challenge.skip), lead('What they gain', challenge.gain)))
-    : section('Talking it through', stack(lead('Win them over', challenge.approach), lead('If it goes badly', challenge.fail), lead('What they gain', challenge.gain))));
+  const { name, text, ways, cost } = room.challenge;
+  return pair(eventBox(room.name, room, lead(name, text)),
+    section('Ways through', stack(...ways.map((way) => lead(way.name, way.text)), el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)))));
 }
 
 function setbackBoxes(room) {
   const { setback, hazard } = room;
   return pair(eventBox(room.name, room, lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost)),
     section('Hazard', stack(roomLock('Hazard', 'hazard', hazard.category, hazard.id),
-      lead(capital(hazard.name), capital(hazard.effect)), ...reminders(hazard.effect))));
+      lead(capital(hazard.name), capital(hazard.effect)))));
 }
 
 function climaxBoxes(room) {
   const { tactic, specialRule, threat } = room.encounter;
   return pair(eventBox(room.name, room, lead(tactic.name, tactic.text),
     specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null),
-  section('Use the room', stack(...room.features.map((feature) => lead(feature.name, feature.text)), lead('What they learned', room.leverage))));
+  section('The fight', stack(...fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)))));
 }
 
 function endingBoxes(room) {
@@ -306,7 +288,7 @@ function endingBoxes(room) {
       ...treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text)), el('div', {}, another))));
 }
 
-function personBox(role, part, person, name, ...rest) {
+function personBox(role, part, person, name) {
   const another = bracketButton(name, () => {
     reroll(part);
     show(readForm(shot.seed), {
@@ -316,17 +298,13 @@ function personBox(role, part, person, name, ...rest) {
   another.dataset.new = part;
   const details = facts([
     ['Looks', `${capital(person.look)}.`],
-    ['Mood', `${person.mood.name}. ${person.mood.text}.`],
     ['Play them', `${capital(person.mannerism)}.`],
-    [{ villain: 'Why here', patron: 'Their stake' }[part] ?? 'Why they are here', `${capital(person.connection)}.`],
     ['Wants', `${capital(person.want)}.`],
-    ['Fears', `${capital(person.fear)}.`],
-    ['Sounds like', el('q', { textContent: person.mood.say })],
     ['Secret', `${capital(person.secret)}.`],
   ]);
   details.classList.add('person');
   return section(role, stack(
-    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details, ...rest));
+    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details));
 }
 
 // Kept from one drawing of the sheet to the next, so that it stays open.
@@ -371,7 +349,7 @@ for (const field of [introBox, outroBox]) {
   });
 }
 
-// Each room in the order it is played: what to say, what happens, then who is there.
+// The scripts, then each room in the order it is played: what to say, what happens, then who is there.
 function render() {
   const { setup, scripts, rooms, attribution } = shot;
   const [entrance, challenge, setback, climax, ending] = rooms;
@@ -379,19 +357,18 @@ function render() {
   document.title = `${shot.title} - Rapid One-Shot Maker`;
   document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
-    tabs.panel('guardian', swap(entrance),
+    tabs.panel('script',
       pair(section('Intro script', readAloud(scripts.intro), introWording), premiseBox(entrance)),
-      entranceBoxes(entrance), ...fight(entrance),
-      personBox('Quest giver', 'patron', setup.patron, 'New quest giver', ...setup.patron.answers.map((answer) => lead(answer.name, answer.text)))),
-    tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
-      ...(talker ? [personBox('Who they meet', 'person', talker, 'New character'), statBlock(talker.statblock, `If it comes to a fight: ${talker.name}`)] : [])),
-    tabs.panel('setback', swap(setback), setbackBoxes(setback)),
-    tabs.panel('climax', swap(climax), climaxBoxes(climax), ...fight(climax),
-      personBox('Villain', 'villain', setup.villain, 'New villain',
-        said('At half health', climax.speech.bloodied), said('When they fall', climax.speech.end), lead('If the party loses', climax.defeat))),
-    tabs.panel('reward', swap(ending), endingBoxes(ending),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
-      outroWording, notesBox()));
+      outroWording,
+      personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),
+    tabs.panel('guardian', swap(entrance), entranceBoxes(entrance), ...stats(entrance)),
+    tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
+      ...(talker ? [personBox('Who they meet', 'person', talker, 'New character')] : [])),
+    tabs.panel('setback', swap(setback), setbackBoxes(setback)),
+    tabs.panel('climax', swap(climax), climaxBoxes(climax), ...stats(climax),
+      personBox('Villain', 'villain', setup.villain, 'New villain')),
+    tabs.panel('reward', swap(ending), endingBoxes(ending), notesBox()));
 }
 
 // ---------- Events ----------

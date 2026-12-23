@@ -9,6 +9,19 @@ import { generateNpc } from './npc.js';
 const withArticle = (noun) => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 const firstName = (name) => name.split(' ').slice(0, /^(Lord|Lady|Old|Sister|Mother|Mister) /.test(name) ? 2 : 1).join(' ');
 
+// Every kind of challenge comes out the same: what is in the way, some ways through, and what it costs.
+const toWays = (ways) => ways.map(([name, text]) => ({ name, text }));
+const CHALLENGES = {
+  obstacle: ({ ways, cost }, partySize) => ({
+    text: `Everybody says how they help and makes a DC {{dc}} check. ${Math.max(3, partySize)} successes get the party through. A good idea or the right spell counts as one.`,
+    ways: toWays(ways), cost: `Each failed check costs that character: ${cost.charAt(0).toLowerCase()}${cost.slice(1)}`,
+  }),
+  roleplay: ({ text, ways, cost }) => ({ text, ways: toWays(ways), cost }),
+  puzzle: ({ text, solution, hints, skip }) => ({
+    text, ways: toWays([['Solve it', solution], ['Hints', hints.join(' ')], ['Force it', skip]]), cost: 'Each wrong try costs whoever made it {{extraDamage}} force damage.',
+  }),
+};
+
 export function generateOneShot(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, rerolls } = params;
@@ -26,12 +39,11 @@ export function generateOneShot(params) {
   const lever = byId(threats, threat);
 
   const npc = (role, slot, key) => {
-    const { seed: _seed, ...rest } = generateNpc({ seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
+    const { seed: _seed, statblock: _block, ...rest } = generateNpc({ seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
     return rest;
   };
-  // Only somebody met on the way is likely to end up in a fight.
-  const { statblock: _patronBlock, ...patron } = npc('patron', 'patron', 'patron');
-  const { statblock: _villainBlock, ...villain } = npc('villain', 'villain', 'villain');
+  const patron = npc('patron', 'patron', 'patron');
+  const villain = npc('villain', 'villain', 'villain');
   const speech = pick(seed, 'speech', npcs.speeches, turn('villain'));
   const gold = levels[level].gold * partySize;
   const inGold = (n) => n.toLocaleString('en-GB');
@@ -65,31 +77,18 @@ export function generateOneShot(params) {
   // Room 1
   const guardian = fight('guardian');
   const checks = [
-    { name: 'Look first', text: `DC ${diff.dc} Perception: ${guardian.enemies.map((enemy) => `${enemy.name} × ${enemy.count}`).join(', ')}.` },
-    { name: 'Slip past', text: `DC ${diff.dcHard} group Stealth check. If it works, these enemies turn up behind the party in room 4, in round 3.` },
-    { name: 'Search the place', text: `No check needed. They find ${render(goal.clue, values)}.` },
-    faction.mindless
-      ? { name: 'Look for orders', text: `DC ${diff.dc} Investigation: something is controlling them. It is ${villain.name}, ${withArticle(villain.occupation)}.` }
-      : { name: 'Question one', text: `DC ${diff.dc} Intimidation or Persuasion: they work for ${villain.name}, ${withArticle(villain.occupation)}.` },
+    { name: 'Slip past', text: `DC ${diff.dcHard} group Stealth check. If it works, these enemies turn up in room 4 instead, in round 3.` },
+    { name: 'Search the place', text: `They find ${render(goal.clue, values)}.` },
   ];
 
   // Room 2
   const chosen = params.challengePick
     ? byId(challenges, params.challengePick)
     : pickGrouped(seed, 'challenge', Object.groupBy(suits(challenges, faction), (c) => c.type), { pinned: params.challenge, turn: turn('challenge') }).entry;
-  let challenge;
-  let challengeScript;
-  if (chosen.type === 'puzzle') {
-    challenge = { ...fill(chosen), gain: `Beyond it, somebody has scratched a warning into the wall. It says what ${villain.name} is afraid of: ${villain.fear}.` };
-    challengeScript = render(scripts.rooms.puzzle, values);
-  } else {
-    const speaker = npc('neutral', 'challenge-npc', 'person');
-    challenge = {
-      ...renderAll(chosen, { ...values, npc: speaker.name }), npc: speaker,
-      gain: `If it goes well, they also say what ${villain.name} is afraid of: ${villain.fear}.`,
-    };
-    challengeScript = render(scripts.rooms.roleplay, { ...values, npcOccupationA: withArticle(speaker.occupation), npcLook: speaker.look });
-  }
+  const speaker = chosen.type === 'roleplay' && !chosen.crowd ? npc('neutral', 'challenge-npc', 'person') : null;
+  const challengeValues = { ...values, npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
+  const challenge = { id: chosen.id, name: chosen.name, type: chosen.type, ...renderAll(CHALLENGES[chosen.type](chosen, partySize), challengeValues), ...(speaker && { npc: speaker }) };
+  const challengeScript = render(chosen.read ? scripts.rooms.obstacle : scripts.rooms[chosen.type], challengeValues);
 
   // Room 3
   const setback = fill(params.setbackPick
@@ -132,40 +131,30 @@ export function generateOneShot(params) {
       faction: { id: faction.id, name: faction.name },
       goal: { id: goal.id, name: goal.name, stakes: render(goal.stakes, values) },
       tone: { id: tone.id, name: tone.name, advice: tone.advice },
-      patron: {
-        ...patron,
-        answers: [
-          { name: 'Who is in charge?', text: `${villain.name}. Look for ${villain.look}.` },
-          { name: 'What are we up against?', text: `${faction.name}. ${faction.style}` },
-          { name: 'Is there more money?', text: `DC ${diff.dc} Persuasion gets another ${inGold(Math.round(gold / 10))} gold pieces, half of it now.` },
-        ],
-      },
+      patron,
       villain,
     },
     rooms: [
       {
-        number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, light: setting.light, time: { id: time.id, name: time.name }, hook: { id: hook.id, name: hook.name },
+        number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, time: { id: time.id, name: time.name }, hook: { id: hook.id, name: hook.name },
         readAloud: render(scripts.rooms.guardian, values), checks, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
       },
       {
-        number: 2, key: 'challenge', type: chosen.type, name: chosen.type === 'puzzle' ? 'Puzzle' : 'Roleplay challenge', minutes: 30, light: setting.light,
+        number: 2, key: 'challenge', type: chosen.type, name: { obstacle: 'Obstacle', roleplay: 'Social challenge', puzzle: 'Puzzle' }[chosen.type], minutes: 30,
         readAloud: challengeScript, challenge, choice: swap('challengePick', chosen.id, params.challenge ? challenges.filter((c) => c.type === params.challenge) : challenges),
       },
       {
-        number: 3, key: 'setback', name: 'Trick or setback', minutes: 20, light: setting.light,
+        number: 3, key: 'setback', name: 'Trick or setback', minutes: 20,
         hazard: { id: hazard.category, name: hazard.name, category: byId(hazards, hazard.category).name, effect: values.hazardEffect },
         readAloud: render(scripts.rooms.setback, values), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
       },
       {
-        number: 4, key: 'climax', name: 'Climax', minutes: 60, light: setting.light, readAloud: render(scripts.rooms.climax, values), villainRole, encounter: climax,
+        number: 4, key: 'climax', name: 'Climax', minutes: 60, readAloud: render(scripts.rooms.climax, values), villainRole, encounter: climax,
         features: fill(setting.features),
-        leverage: `If the party found out in room 2 that ${villain.name} is afraid of ${villain.fear}, using it gives every enemy disadvantage on attacks for one round, once.`,
-        speech: { bloodied: render(speech.bloodied, values), end: render(speech.end, values) },
-        defeat: `Losing doesn't have to mean dying. The ${values.factionLower} take prisoners, and ${villain.name} wants an audience.`,
         choice: swap('climaxPick', climax.tactic.id, rooms.climaxTactics),
       },
       {
-        number: 5, key: 'reward', type: reward.type, name: { treasure: 'Reward', revelation: 'Revelation', twist: 'Plot twist' }[reward.type], minutes: 15, light: setting.light,
+        number: 5, key: 'reward', type: reward.type, name: { treasure: 'Reward', revelation: 'Revelation', twist: 'Plot twist' }[reward.type], minutes: 15,
         readAloud: scripts.rooms.reward, reward, treasure: { payment: `${values.gold} gold pieces from ${patron.name}, shared between the party.`, items },
         choice: swap('rewardPick', reward.id, params.reward ? rooms.rewards.filter((r) => r.type === params.reward) : rooms.rewards),
       },

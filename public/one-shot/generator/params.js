@@ -25,7 +25,7 @@ export const SCHEMAS = {
     hook: choice('Hook', hooks),
     time: choice('Time of day', times),
     hazard,
-    challenge: choice('Room 2', [{ id: 'puzzle', name: 'Puzzle' }, { id: 'roleplay', name: 'Roleplay' }]),
+    challenge: choice('Room 2', [{ id: 'obstacle', name: 'Obstacle' }, { id: 'roleplay', name: 'Social' }, { id: 'puzzle', name: 'Puzzle' }]),
     reward: choice('Room 5', [{ id: 'treasure', name: 'Reward' }, { id: 'revelation', name: 'Revelation' }, { id: 'twist', name: 'Plot twist' }]),
     // Swap in one particular entry for a room, instead of the one that was rolled.
     guardianPick: choice('Room 1 guards', rooms.guardianTactics),

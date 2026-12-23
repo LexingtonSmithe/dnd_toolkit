@@ -35,26 +35,6 @@ const toMember = (entry) => {
   return { ...entry, block, cr: block.cr, beast: entry.beast ?? BEASTS.test(block.type) };
 };
 
-/** Quick ways to change a fight that is going too well or too badly. */
-function adjustments(groups, partySize) {
-  const leader = groups.find((g) => g.leader);
-  const others = groups.filter((g) => !g.leader);
-  const half = Math.floor(leader.member.block.hp / 2);
-  const extra = Math.max(1, Math.floor(partySize / 2));
-  if (!others.length && leader.count > 1) {
-    return {
-      harder: `More arrive at the start of round 3: ${leader.member.name} × ${extra}.`,
-      easier: `Each ${leader.member.name} drops at ${half} damage instead of ${leader.member.block.hp}.`,
-    };
-  }
-  return {
-    harder: others.length
-      ? `More arrive at the start of round 3: ${others.at(-1).member.name} × ${extra}.`
-      : `Once, when it would fall, the ${leader.member.name} gets back up with ${half} hit points.`,
-    easier: `The ${leader.member.name} drops at ${half} damage instead of ${leader.member.block.hp}, ${others.length ? 'and the first other enemy to be hurt runs for it' : 'and never uses its strongest attack twice'}.`,
-  };
-}
-
 function buildGroups({ members, budget, partySize, role, next }) {
   const cost = (m) => CR_XP[m.cr];
   const sorted = [...members].sort((a, b) => cost(b) - cost(a));
@@ -130,6 +110,5 @@ export function generateEncounter(params) {
     hazard: { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,
-    adjust: adjustments(groups, partySize),
   };
 }

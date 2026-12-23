@@ -122,9 +122,9 @@ test('rerolling a room changes that room and no other', () => {
       else assert.deepEqual(changed.rooms[i], room, `${key} changed ${room.key}`);
     }
   }
-  const talk = { challenge: 'roleplay' }; // so that there is somebody in room 2 to change
+  const talk = { challengePick: 'the-trial' }; // so that there is somebody in room 2 to change
   original = oneShot(talk);
-  for (const key of REROLLABLE) assert.notDeepEqual({ ...oneShot({ ...talk, rerolls: { [key]: 1 } }), settings: 0 }, { ...original, settings: 0 }, key);
+  for (const key of REROLLABLE.filter((k) => k !== 'challenge')) assert.notDeepEqual({ ...oneShot({ ...talk, rerolls: { [key]: 1 } }), settings: 0 }, { ...original, settings: 0 }, key);
 });
 
 test('locking what was rolled changes nothing', () => {
@@ -147,7 +147,8 @@ test('rerolls work through every ending and challenge', () => {
   const seen = (key, n, extra) => new Set(Array.from({ length: n }, (_, i) => oneShot({ ...extra, rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
   const faction = 'goblins';
   assert.equal(seen('reward', rooms.rewards.length, { faction }), rooms.rewards.length);
-  assert.equal(seen('challenge', challenges.length, { faction }), challenges.length);
+  // The three kinds take turns, so a full round is three times the longest list.
+  assert.equal(seen('challenge', 3 * rooms.roleplay.length, { faction }), challenges.length);
 });
 
 test('rooms can be swapped and the title typed', async () => {
@@ -217,19 +218,30 @@ test('NPC setting and mood shape the character', async () => {
     assert.ok(body.connection);
   }
   assert.deepEqual(Object.keys((await at('mood=purple&setting=moon')).body.error.fields).sort(), ['mood', 'setting']);
-  const shot = oneShot({ challenge: 'roleplay' });
+  const shot = oneShot({ challengePick: 'the-trial' });
   for (const n of [shot.setup.patron, shot.setup.villain, shot.rooms[1].challenge.npc]) assert.equal(n.setting.id, shot.setup.setting.id);
 });
 
 test('there is something to read out in every room', () => {
-  for (const challenge of ['puzzle', 'roleplay']) {
+  for (const challenge of ['obstacle', 'roleplay', 'puzzle']) {
     for (const room of oneShot({ challenge }).rooms) assert.ok(room.readAloud.length > 40, room.key);
   }
 });
 
+test('every room 2 challenge has ways through and a cost', () => {
+  for (const { id, crowd, type } of challenges) {
+    const { challenge, readAloud } = oneShot({ challengePick: id }).rooms[1];
+    assert.ok(challenge.text && challenge.cost && challenge.ways.length >= 3, id);
+    assert.ok(challenge.ways.every((way) => way.name && way.text), id);
+    assert.equal(Boolean(challenge.npc), type === 'roleplay' && !crowd, id);
+    assert.ok(readAloud.length > 40, id);
+  }
+  assert.match(oneShot({ challenge: 'obstacle', partySize: 6 }).rooms[1].challenge.text, /6 successes/);
+});
+
 test('no two people in a one-shot are alike', () => {
   for (let i = 0; i < 200; i++) {
-    const { setup, rooms } = oneShot({ seed: `cast${i}`, challenge: 'roleplay' });
+    const { setup, rooms } = oneShot({ seed: `cast${i}`, challengePick: 'the-trial' });
     const cast = [setup.patron, setup.villain, rooms[1].challenge.npc];
     for (const key of ['name', 'look', 'mannerism', 'fear', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
   }
@@ -270,9 +282,9 @@ test('the page and its files are served, and nothing else', async () => {
 });
 
 test('the Markdown download has every room and no gaps', () => {
-  for (const challenge of ['puzzle', 'roleplay']) {
+  for (const challenge of ['obstacle', 'roleplay', 'puzzle']) {
     const text = toMarkdown(oneShot({ challenge }));
-    for (const n of [1, 2, 3, 4, 5]) assert.match(text, new RegExp(`^## ${n}\\. `, 'm'));
+    assert.deepEqual(text.match(/^## (\w+)/gm), ['## Script', '## 1', '## 2', '## 3', '## 4', '## 5']);
     assert.doesNotMatch(text, /undefined|\[object/);
   }
 });

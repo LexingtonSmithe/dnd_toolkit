@@ -115,6 +115,7 @@ summary::before { content: "+ "; }
 #sheet header { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.5rem 2.5rem; align-items: center; padding: 1rem; }
 .title { display: flex; align-items: center; gap: 0.5rem 1.5rem; }
 .level { flex: none; display: grid; justify-items: center; gap: 0.2rem; }
+.level dt { order: 1; }
 .level dd { display: grid; place-items: center; width: 4.25rem; height: 4.25rem; border: var(--frame); border-radius: 50%; font-size: 2rem; line-height: 1; }
 .locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 .locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
@@ -272,7 +273,7 @@ html { scroll-padding-top: 6rem; }
 
 /* Everything is sized in rem, so a smaller root fits the sheet on one page. Features follow on the next, at full width. */
 @media print {
-  @page { margin: 10mm; }
+  @page { size: A4; margin: 10mm; }
   :root { color-scheme: light; --back: #fff; --fore: #000; font-size: 9px; }
   h1, form, dialog, #roll-scores, #saved, .menu, .lock, .about, footer { display: none; }
   .layout { display: block; max-width: none; padding: 0; }
@@ -285,6 +286,7 @@ html { scroll-padding-top: 6rem; }
   .features { grid-column: 1 / -1; order: 1; }
   .columns > :first-child > .features { break-before: page; }
   .features .window { columns: 2; column-gap: 2.5rem; }
+  .items { padding-bottom: 8rem; } /* room to write in more, and about the most that fits */
   .trait, .trait-choices { break-inside: avoid; }
   .trait:has(+ .trait-choices) { break-after: avoid; }
   .trait-choices select { min-height: 0; padding: 0; border: 0; background: none; }

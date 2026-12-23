@@ -1,4 +1,4 @@
-# random_char_generator
+# Rapid Character Maker
 
 Rolls random D&D characters using the Player's Handbook options, plus the artificer. Keep the parts you like, reroll the rest, then level them up as far as 20.
 

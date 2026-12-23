@@ -368,7 +368,9 @@ function render() {
           ['Attack', known(signed(spells['Spell attack modifier']))],
           ['Cantrips', spells.Cantrips],
           ['1st-level slots', spells['First level slots']],
-          ['Spells known', spells['First level known']],
+          ...('First level known' in spells ? [['Spells known', spells['First level known']]] : []),
+          ...('Spellbook' in spells ? [['Spells in book', spells.Spellbook]] : []),
+          ...('Prepared' in spells ? [['Spells prepared', known(spells.Prepared)]] : []),
         ], 'inline')) : null),
       el('div', { className: 'column' },
         section('Personality', facts([

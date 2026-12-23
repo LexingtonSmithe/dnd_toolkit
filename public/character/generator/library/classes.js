@@ -43,10 +43,7 @@ export default [
       }
     ],
     "spellcasting":{
-      "modifier": "Intelligence",
-      "cantrips": 2,
-      "first_level_slots": 2,
-      "first_level_known": "All Artificer Spells"
+      "modifier": "Intelligence"
     },
     "saving_throws": [
       "Constitution",
@@ -147,10 +144,7 @@ export default [
       }
     ],
     "spellcasting":{
-      "modifier": "Charisma",
-      "cantrips": 2,
-      "first_level_slots": 2,
-      "first_level_known": 4
+      "modifier": "Charisma"
     },
     "saving_throws": [
       "Dexterity",
@@ -183,10 +177,7 @@ export default [
     },
     "traits": [],
     "spellcasting":{
-      "modifier": "Wisdom",
-      "cantrips": 2,
-      "first_level_slots": 2,
-      "first_level_known": "All Cleric Spells"
+      "modifier": "Wisdom"
     },
     "saving_throws": [
       "Wisdom",
@@ -247,10 +238,7 @@ export default [
       }
     ],
     "spellcasting":{
-      "modifier": "Wisdom",
-      "cantrips": 2,
-      "first_level_slots": 2,
-      "first_level_known": "All Druid Spells"
+      "modifier": "Wisdom"
     },
     "saving_throws": [
       "Intelligence",
@@ -537,10 +525,7 @@ export default [
     },
     "traits": [],
     "spellcasting":{
-      "modifier": "Charisma",
-      "cantrips": 4,
-      "first_level_slots": 2,
-      "first_level_known": 2
+      "modifier": "Charisma"
     },
     "saving_throws": [
       "Constitution",
@@ -581,10 +566,7 @@ export default [
       }
     ],
     "spellcasting":{
-      "modifier": "Charisma",
-      "cantrips": 2,
-      "first_level_slots": 2,
-      "first_level_known": 2
+      "modifier": "Charisma"
     },
     "saving_throws": [
       "Wisdom",
@@ -632,10 +614,7 @@ export default [
       }
     ],
     "spellcasting":{
-      "modifier": "Intelligence",
-      "cantrips": 3,
-      "first_level_slots": 2,
-      "first_level_known": 6
+      "modifier": "Intelligence"
     },
     "saving_throws": [
       "Wisdom",

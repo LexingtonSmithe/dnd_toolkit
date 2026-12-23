@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import spells from '../public/generator/library/spells.js';
 import classes from '../public/generator/library/classes.js';
+import { spellLimits } from '../public/generator/spellcasting.js';
+import { createCharacter } from '../public/generator/builder.js';
 
 const SCHOOLS = [
   'Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation',
@@ -39,8 +41,9 @@ test('every spellcasting class has enough cantrips and first level spells to cho
   for (const { name, spellcasting } of classes) {
     if (!spellcasting.modifier) continue;
     const known = (level) => spells.filter((spell) => spell.level === level && spell.classes.includes(name)).length;
-    assert.ok(known(0) >= spellcasting.cantrips, name);
-    assert.ok(known(1) >= (Number(spellcasting.first_level_known) || 1), name);
+    const limits = spellLimits(name, 1, 5);
+    assert.ok(known(0) >= limits.cantrips, name);
+    assert.ok(known(1) >= (limits.spellbook ?? limits.known ?? limits.prepared), name);
   }
 });
 
@@ -66,4 +69,43 @@ test('known spells read correctly', () => {
   assert.equal(detectMagic.duration, 'Up to 10 minutes');
   assert.equal(find('Toll the Dead').source, 'XGE');
   assert.equal(find('Mind Sliver').source, 'TCE');
+});
+
+test('spell limits grow with level', () => {
+  const none = { spellbook: null, once_a_day: [], slots_return_on: 'long rest' };
+  assert.deepEqual(spellLimits('Cleric', 1, 3), { ...none, cantrips: 3, slots: { 1: 2 }, known: null, prepared: 4 });
+  assert.deepEqual(spellLimits('Wizard', 5, 4), {
+    ...none, cantrips: 4, slots: { 1: 4, 2: 3, 3: 2 }, known: null, prepared: 9, spellbook: 14,
+  });
+  assert.deepEqual(spellLimits('Paladin', 1, 3), { ...none, cantrips: 0, slots: {}, known: null, prepared: 0 });
+  assert.deepEqual(spellLimits('Ranger', 5, 2), { ...none, cantrips: 0, slots: { 1: 4, 2: 2 }, known: 4, prepared: null });
+  assert.deepEqual(spellLimits('Artificer', 1, 3), { ...none, cantrips: 2, slots: { 1: 2 }, known: null, prepared: 3 });
+  assert.deepEqual(spellLimits('Sorcerer', 20, 5).slots, { 1: 4, 2: 3, 3: 3, 4: 3, 5: 3, 6: 2, 7: 2, 8: 1, 9: 1 });
+});
+
+test('warlocks have a few slots of one level, and once-a-day spells later', () => {
+  assert.deepEqual(spellLimits('Warlock', 1, 3).slots, { 1: 1 });
+  assert.deepEqual(spellLimits('Warlock', 4, 3).slots, { 2: 2 });
+  const high = spellLimits('Warlock', 17, 5);
+  assert.deepEqual([high.slots, high.once_a_day, high.slots_return_on], [{ 5: 4 }, [6, 7, 8, 9], 'short rest']);
+});
+
+test('spell limits handle low modifiers, other classes and bad levels', () => {
+  assert.equal(spellLimits('Druid', 1, -2).prepared, 1);
+  assert.equal(spellLimits('Fighter', 5, 0), null);
+  assert.equal(spellLimits('__proto__', 5, 0), null);
+  for (const level of [0, 21, 1.5, '3']) assert.throws(() => spellLimits('Bard', level, 0), RangeError);
+  assert.throws(() => spellLimits('Bard', 1), TypeError);
+});
+
+test('the sheet shows the limits for the class', () => {
+  const sheet = (name) => createCharacter({ seed: 'limits', class: name, race: 'Tiefling' })['Spell Casting'];
+  assert.equal(sheet('Cleric').Cantrips, 3);
+  assert.equal(sheet('Warlock')['First level slots'], 1);
+  assert.equal(sheet('Bard')['First level known'], 4);
+  assert.ok(!('Prepared' in sheet('Bard')) && !('First level known' in sheet('Cleric')));
+  const wizard = sheet('Wizard');
+  assert.equal(wizard.Spellbook, 6);
+  assert.equal(wizard.Prepared, 1 + wizard['Spell attack modifier'] - 2);
+  assert.deepEqual(sheet('Paladin'), {});
 });

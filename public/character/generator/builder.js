@@ -3,6 +3,7 @@ import {
   ABILITIES, SKILLS, LEVEL, PROFICIENCY_BONUS, modifier, skillModifiers, savingThrows,
 } from './character.js';
 import { chooseEquipment, armourClass, attacks, equip, itemNames } from './equipment.js';
+import { spellLimits } from './spellcasting.js';
 import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait } from './choices.js';
 import names from './library/names.js';
 import races from './library/races.js';
@@ -152,16 +153,19 @@ function chooseTraits(chooser, rng, sources) {
   ]);
 }
 
-function spellCasting(mods, { spellcasting }) {
+function spellCasting(mods, { name, spellcasting }) {
   if (!spellcasting.modifier) return {};
   const attack = PROFICIENCY_BONUS + mods[spellcasting.modifier];
+  const limits = spellLimits(name, LEVEL, mods[spellcasting.modifier]);
   return {
     'Modifier': spellcasting.modifier,
     'Spell save DC': 8 + attack,
     'Spell attack modifier': attack,
-    'Cantrips': spellcasting.cantrips,
-    'First level slots': spellcasting.first_level_slots,
-    'First level known': spellcasting.first_level_known,
+    'Cantrips': limits.cantrips,
+    'First level slots': limits.slots[1],
+    ...(limits.known !== null && { 'First level known': limits.known }),
+    ...(limits.spellbook !== null && { 'Spellbook': limits.spellbook }),
+    ...(limits.prepared !== null && { 'Prepared': limits.prepared }),
   };
 }
 

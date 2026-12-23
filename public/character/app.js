@@ -150,7 +150,7 @@ function section(title, ...children) {
   return el('section', { id: `box-${title.toLowerCase().replaceAll(' ', '-')}`, className: 'window' }, el('h3', { textContent: title }), ...children);
 }
 
-// Layout is 'stacked' (label above) or 'inline' (label beside).
+// Layout is 'stacked' (label above) or 'row' (label beside, all on one line where they fit).
 function facts(entries, layout = 'stacked') {
   return el('dl', { className: `facts ${layout}` }, ...entries.map(([term, value]) => el('div', {},
     el('dt', { textContent: term }), el('dd', {}, value))));
@@ -228,8 +228,12 @@ function weaponTable(list) {
 }
 
 // What is worn or held ready. The attuned box stays blank for mundane items.
+// Read down three columns: protection, weapons, then magic items.
+const EQUIPPED_ORDER = ['Armour', 'Shield', 'Weapon 1', 'Weapon 2', 'Magic item 1', 'Magic item 2'];
+
 function equippedList(slots) {
-  return el('dl', { className: 'equipped' }, ...slots.map(({ Slot: slot, Item: item, Attuned: attuned }) => el('div', {},
+  const ordered = EQUIPPED_ORDER.map((name) => slots.find((entry) => entry.Slot === name));
+  return el('dl', { className: 'equipped' }, ...ordered.map(({ Slot: slot, Item: item, Attuned: attuned }) => el('div', {},
     el('dt', { textContent: slot }),
     el('dd', {},
       isSet(item) ? el('span', { textContent: item }) : blank(),
@@ -274,6 +278,21 @@ function spellCounts(cantrips, firstLevel) {
     el('tbody', {}, el('tr', {}, ...columns.map(([, , count]) => el('td', { textContent: count })))));
 }
 
+// A box to mark for each slot as it is spent. Slots the character doesn't have are already crossed out.
+function slotGrid(slots) {
+  const levels = [1, 2, 3, 4];
+  const rows = [1, 2, 3, 4];
+  return el('table', { className: 'slots' },
+    el('thead', {}, el('tr', {}, ...levels.map((level) => (
+      el('th', { scope: 'col' }, el('abbr', { title: `Level ${level}`, textContent: level })))))),
+    el('tbody', {}, ...rows.map((row) => el('tr', {}, ...levels.map((level) => {
+      const available = row <= (slots[level] ?? 0);
+      return el('td', {},
+        el('span', { className: 'slot', 'aria-hidden': 'true', textContent: available ? '' : 'X' }),
+        el('span', { className: 'visually-hidden', textContent: available ? 'Available' : 'Unavailable' }));
+    })))));
+}
+
 function spellcasting(spells, known) {
   const attack = spells['Spell attack modifier'];
   const modifier = attack - character.Stats['Proficiency Bonus'];
@@ -281,12 +300,12 @@ function spellcasting(spells, known) {
     ['Ability modifier', known(`${spells.Modifier} ${signed(modifier)}`)],
     ['Attack bonus', known(signed(attack))],
     ['Save DC', known(spells['Spell save DC'])],
-    ['Level 1 slots', spells['First level slots']],
-  ], 'inline'));
+  ], 'row'));
 }
 
 function spellBoxes(spells, known) {
   return [
+    section('Spell slots', slotGrid({ 1: spells['First level slots'] })),
     // A wizard knows what is in their book. Others who prepare spells choose from their class's whole list.
     section('Spells known', spellCounts(spells.Cantrips, spells['First level known'] ?? spells.Spellbook ?? 'All')),
     // Cantrips never need preparing, so they are always ready.
@@ -434,7 +453,7 @@ function render() {
         ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
         ['Passive Perception', known(stats['Passive Perception'])],
         ['Passive Insight', known(stats['Passive Insight'])],
-      ], 'inline')),
+      ], 'row')),
       section('Weapons', weaponTable(c.Weapons)),
       spells.Modifier ? spellcasting(spells, known) : null),
     panel('Equipment',
@@ -450,13 +469,14 @@ function render() {
         el('p', { className: 'no-spells', textContent: `A level ${c.Level} ${charClass} doesn’t cast spells. Any spells from a race are under Features.` }),
       ])),
     panel('Character',
+      appearance,
       section('Personality', facts([
         ['Trait', c.Personality['Personality Trait']],
         ['Ideal', c.Personality.Ideals],
         ['Bond', c.Personality.Bond],
         ['Flaw', c.Personality.Flaws],
       ])),
-      appearance),
+      section('Portrait')),
     panel('About', about),
   );
   for (const trait of sheet.querySelectorAll('.trait')) {

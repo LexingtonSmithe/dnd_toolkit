@@ -136,8 +136,12 @@ summary::before { content: "+ "; }
 .tabs [aria-selected="true"] { background: var(--fore); color: var(--back); }
 
 .panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
-#panel-core { grid-template-columns: 27rem minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto 1fr; }
-#panel-core .numbers { grid-row: 1 / 3; }
+#panel-core { grid-template-columns: 27rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+#panel-core .numbers { grid-row: 1 / 4; }
+#panel-spells, #panel-character { grid-template-rows: auto 1fr; }
+#panel-character { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+#box-spell-slots, #box-portrait { grid-row: 1 / 3; }
+#box-portrait { grid-column: 2; align-self: stretch; min-height: 26rem; }
 #box-equipped, #box-backpack, .about, .no-spells { grid-column: 1 / -1; }
 .features { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
 
@@ -159,7 +163,7 @@ summary::before { content: "+ "; }
 .octagon::before { content: ""; position: absolute; z-index: -1; inset: 2px; background: var(--back); }
 .octagon, .octagon::before { clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%); }
 
-.vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
+.vitals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
 .vitals .box { align-content: space-between; }
 
 .bonuses li { display: flex; gap: 0.5rem; padding: 0.05rem 0; }
@@ -173,10 +177,9 @@ summary::before { content: "+ "; }
 
 .facts { display: grid; gap: 0.6rem; }
 .stacked dt { text-decoration: underline; text-underline-offset: 0.2em; }
-.inline { gap: 0.2rem; }
-.inline div { display: flex; justify-content: space-between; gap: 1rem; }
-.inline dd { text-align: right; }
-.equipped { display: grid; gap: 0.2rem; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; }
+.row div { display: flex; gap: 0.75rem; }
+.equipped { display: grid; grid-template: repeat(2, auto) / repeat(3, minmax(0, 1fr)); grid-auto-flow: column; gap: 0.2rem 2.5rem; }
 .equipped div { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); }
 .equipped dd { display: flex; justify-content: space-between; gap: 0.75rem; }
 .dots { letter-spacing: 0.14em; white-space: nowrap; }
@@ -190,6 +193,10 @@ summary::before { content: "+ "; }
 .spell-counts th, .spell-counts td { padding: 0; }
 .spell-counts th { border-bottom: 2px solid var(--fore); font-weight: 700; }
 .spell-counts td { padding-top: 0.3rem; }
+.slots { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
+.slots th { padding: 0 0 0.3rem; font-weight: 700; }
+.slots abbr { text-decoration: none; }
+.slots td { height: 2.25rem; padding: 0; border: 2px solid var(--fore); }
 .items { display: grid; gap: 0.1rem 1.5rem; padding-bottom: 8rem; }
 .items li { padding-left: 1rem; text-indent: -1rem; }
 .items li::before { content: "- "; }
@@ -201,7 +208,7 @@ summary::before { content: "+ "; }
 .trait-choices span:not(.visually-hidden) { flex: none; width: 9rem; }
 .trait-choices select { flex: 1; min-width: 0; max-width: 20rem; }
 
-footer { display: grid; gap: 0.25rem; font-size: 1rem; }
+footer { display: grid; gap: 0.25rem; padding-top: 1rem; border-top: var(--frame); font-size: 1rem; }
 footer a { color: inherit; overflow-wrap: anywhere; }
 
 /* Dice tray */
@@ -253,15 +260,19 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 .commands u { text-underline-offset: 0.15em; }
 
 @media screen and (max-width: 1300px) {
-  #panel-core { grid-template-columns: 27rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
-  #panel-core .numbers { grid-row: 1 / 4; }
+  .vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Each slot's name goes above its item, as the columns are too narrow for both. */
+  .equipped { row-gap: 0.75rem; }
+  .equipped div { grid-template-columns: minmax(0, 1fr); }
   #sheet header { grid-template-columns: minmax(0, 1fr); }
 }
 @media screen and (max-width: 850px) {
   .layout { padding: 1rem 0.75rem 2rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .panel, #panel-core, .locks { grid-template-columns: minmax(0, 1fr); }
-  #panel-core .numbers { grid-row: auto; }
+  .panel, #panel-core, #panel-character, .locks { grid-template-columns: minmax(0, 1fr); }
+  #panel-core .numbers, #box-spell-slots, #box-portrait { grid-area: auto; }
+  .equipped { grid-template: none; grid-auto-flow: row; row-gap: 0.2rem; }
+  .equipped div { grid-template-columns: 7.25rem minmax(0, 1fr); }
   .tabs button { flex: 1; padding-inline: 0.25rem; }
   .prompt { padding-inline: 0.75rem; }
   .commands button { padding-inline: 0.6rem; }
@@ -294,27 +305,31 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .layout { display: block; max-width: none; padding: 0; }
   dt, .score span:first-child { letter-spacing: 0; }
   .window { break-inside: avoid; }
-  /* Every tab is printed, in one grid. The middle column stacks Combat, Equipped, Weapons and Spellcasting beside the
-     taller Numbers, and the last of its rows takes up any slack. Personality and the spell counts fill the third column. */
-  #sheet { grid-template-columns: 27rem minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: repeat(4, auto) 1fr; align-items: start; }
-  #sheet > .window { grid-column: 1 / -1; grid-row: 1; }
+  /* Every tab is printed, in one grid. Numbers run down the left, with the rest beside them in halves or thirds. The
+     last of those rows takes up any slack, which goes to the portrait. The second page starts with Appearance. */
+  #sheet { grid-template-columns: 27rem repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(5, auto) 1fr; align-items: start; }
+  #sheet > .window, #box-equipped, #box-backpack, .appearance, .features { grid-column: 1 / -1; }
+  #sheet > .window { grid-row: 1; }
   .panel, .panel[hidden] { display: contents !important; }
-  #panel-core .numbers { grid-row: 2 / 6; }
-  #box-personality { grid-row: 2 / 4; }
-  #panel-core .numbers { grid-column: 1; }
-  #box-personality, #box-spells-known, #box-spells-prepared { grid-column: 3; }
-  #box-combat, #box-equipped, #box-weapons, #box-spellcasting { grid-column: 2; }
-  #box-combat { grid-row: 2; }
-  #box-equipped { grid-row: 3; }
-  #box-weapons, #box-spells-known { grid-row: 4; }
-  #box-spellcasting, #box-spells-prepared { grid-row: 5; }
-  #box-backpack { grid-column: 1 / -1; grid-row: 6; }
-  .appearance { grid-column: 1 / -1; grid-row: 7; }
-  .features { grid-column: 1 / -1; grid-row: 9; }
-  .features:first-child { grid-row: 8; break-before: page; }
+  #panel-core .numbers { grid-area: 2 / 1 / 7 / 2; }
+  #box-combat { grid-area: 2 / 2 / 3 / -1; }
+  #box-weapons { grid-area: 3 / 2 / 4 / -1; }
+  #box-spellcasting { grid-area: 4 / 2 / 5 / -1; }
+  #box-spell-slots { grid-area: 5 / 2 / 6 / 4; }
+  #box-spells-known { grid-area: 5 / 4 / 6 / 6; }
+  #box-spells-prepared { grid-area: 5 / 6 / 6 / 8; }
+  #box-personality { grid-area: 6 / 2 / 7 / 5; }
+  #box-portrait { grid-area: 6 / 5 / 7 / 8; min-height: 0; }
+  #sheet:has(.no-spells) #box-personality, #sheet:has(.no-spells) #box-portrait { grid-row: 4 / 7; }
+  #box-equipped { grid-row: 7; }
+  #box-backpack { grid-row: 8; }
+  .appearance { grid-row: 9; break-before: page; }
+  .features:first-child { grid-row: 10; }
+  .features { grid-row: 11; }
+  .slots td { height: 1.8rem; }
   .features .window { columns: 2; column-gap: 2.5rem; }
   /* Columns leave room to write in more. The space below is about the most that fits. */
-  .items { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); padding-bottom: 6.5rem; }
+  .items { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); padding-bottom: 8rem; }
   .trait, .trait-choices { break-inside: avoid; }
   .trait:has(+ .trait-choices) { break-after: avoid; }
   .trait-choices select { min-height: 0; padding: 0; border: 0; background: none; }

@@ -147,7 +147,7 @@ function greet() {
 }
 
 function section(title, ...children) {
-  return el('section', { className: 'window' }, el('h3', { textContent: title }), ...children);
+  return el('section', { id: `box-${title.toLowerCase().replaceAll(' ', '-')}`, className: 'window' }, el('h3', { textContent: title }), ...children);
 }
 
 // Layout is 'stacked' (label above) or 'inline' (label beside).
@@ -265,6 +265,83 @@ function lockRow(name, value, parent = {}) {
   return el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: value }), button));
 }
 
+// How many spells there are of each level, cantrips first.
+function spellCounts(cantrips, firstLevel) {
+  const columns = [['C', 'Cantrips', cantrips], ['1', 'Level 1', firstLevel], ...['2', '3', '4'].map((n) => [n, `Level ${n}`, '-'])];
+  return el('table', { className: 'spell-counts' },
+    el('thead', {}, el('tr', {}, ...columns.map(([short, title]) => (
+      el('th', { scope: 'col' }, el('abbr', { title, textContent: short })))))),
+    el('tbody', {}, el('tr', {}, ...columns.map(([, , count]) => el('td', { textContent: count })))));
+}
+
+function spellcasting(spells, known) {
+  const attack = spells['Spell attack modifier'];
+  const modifier = attack - character.Stats['Proficiency Bonus'];
+  return section('Spellcasting', facts([
+    ['Ability modifier', known(`${spells.Modifier} ${signed(modifier)}`)],
+    ['Attack bonus', known(signed(attack))],
+    ['Save DC', known(spells['Spell save DC'])],
+    ['Level 1 slots', spells['First level slots']],
+  ], 'inline'));
+}
+
+function spellBoxes(spells, known) {
+  return [
+    // A wizard knows what is in their book. Others who prepare spells choose from their class's whole list.
+    section('Spells known', spellCounts(spells.Cantrips, spells['First level known'] ?? spells.Spellbook ?? 'All')),
+    // Cantrips never need preparing, so they are always ready.
+    'Prepared' in spells ? section('Spells prepared', spellCounts(spells.Cantrips, known(spells.Prepared))) : null,
+  ];
+}
+
+// ---------- Tabs ----------
+// Every panel stays in the page, so that printing can include them all.
+const TABS = ['Core', 'Equipment', 'Features', 'Spells', 'Character', 'About'];
+let currentTab = TABS[0];
+
+function panel(name, ...children) {
+  const id = name.toLowerCase();
+  const element = el('div', { id: `panel-${id}`, className: 'panel', hidden: name !== currentTab }, ...children);
+  element.setAttribute('role', 'tabpanel');
+  element.setAttribute('aria-labelledby', `tab-${id}`);
+  return element;
+}
+
+function openTab(name) {
+  currentTab = name;
+  for (const tab of sheet.querySelectorAll('[role="tab"]')) {
+    const selected = tab.textContent === name;
+    tab.setAttribute('aria-selected', selected);
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+
+function tabBar() {
+  const tabs = TABS.map((name) => {
+    const id = name.toLowerCase();
+    const tab = el('button', { type: 'button', id: `tab-${id}`, textContent: name, tabIndex: name === currentTab ? 0 : -1 });
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', name === currentTab);
+    tab.setAttribute('aria-controls', `panel-${id}`);
+    tab.addEventListener('click', () => openTab(name));
+    return tab;
+  });
+  const bar = el('div', { className: 'tabs' }, ...tabs);
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Character sheet');
+  bar.addEventListener('keydown', (event) => {
+    const from = tabs.indexOf(event.target);
+    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (from < 0 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    openTab(next.textContent);
+    next.focus();
+  });
+  return bar;
+}
+
 function render() {
   const c = character;
   const { Race: race, 'Sub-Race': subrace } = c.Race;
@@ -314,7 +391,7 @@ function render() {
   ]));
   proficiencies.classList.add('proficiencies');
 
-  // Kept in their own wrapper so that printing can move them to the second page.
+  // Kept in their own wrapper so that printing can start them on the second page.
   const features = (...groups) => el('div', { className: 'features' }, ...groups
     .filter(([, traits]) => traits.length)
     .map(([title, traits]) => section(title, ...traitList(traits, { open: true }))));
@@ -324,7 +401,7 @@ function render() {
     { name: charClass, description: c.Class.Description },
     { name: c.Background.Name, description: c.Background.Description },
     { name: c.Alignment.Alignment, description: c.Alignment.Description },
-  ]));
+  ], { open: true }));
   about.classList.add('about');
 
   // Changing something shouldn't open or close descriptions the player has already set.
@@ -333,8 +410,8 @@ function render() {
   sheet.replaceChildren(
     el('header', { className: 'window' },
       el('div', { className: 'title' },
-        el('h2', { textContent: c.Name }),
-        el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', { textContent: c.Level }))),
+        el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', { textContent: c.Level })),
+        el('h2', { textContent: c.Name })),
       el('dl', { className: 'locks' },
         lockRow('race', race),
         isSet(subrace) ? lockRow('subrace', subrace, { race }) : null,
@@ -342,49 +419,45 @@ function render() {
         isSet(subclass) ? lockRow('subclass', subclass, { class: charClass }) : null,
         lockRow('background', c.Background.Name),
         lockRow('alignment', c.Alignment.Alignment))),
-    el('div', { className: 'columns' },
-      el('div', { className: 'column' },
-        el('div', { className: 'numbers' },
-          el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
-          el('div', { className: 'ability-side' }, rollButton, abilities),
-          section('Saving throws', bonusList(c['Saving Throws'], c['Proficient Saves'])),
-          section('Skills', bonusList(c.Skills, c['Proficient Skills'], {
-            note: (skill) => SKILLS[skill].slice(0, 3),
-            expert: c['Expert Skills'],
-          })),
-          proficiencies),
-        features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]])),
-      el('div', { className: 'column' },
-        section('Combat', vitals, facts([
-          ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
-          ['Passive Perception', known(stats['Passive Perception'])],
-          ['Passive Insight', known(stats['Passive Insight'])],
-        ], 'inline')),
-        section('Equipped', equippedList(c.Equipped)),
-        section('Weapons', weaponTable(c.Weapons)),
-        spells.Modifier ? section('Spellcasting', facts([
-          ['Ability', spells.Modifier],
-          ['Save DC', known(spells['Spell save DC'])],
-          ['Attack', known(signed(spells['Spell attack modifier']))],
-          ['Cantrips', spells.Cantrips],
-          ['1st-level slots', spells['First level slots']],
-          ...('First level known' in spells ? [['Spells known', spells['First level known']]] : []),
-          ...('Spellbook' in spells ? [['Spells in book', spells.Spellbook]] : []),
-          ...('Prepared' in spells ? [['Spells prepared', known(spells.Prepared)]] : []),
-        ], 'inline')) : null),
-      el('div', { className: 'column' },
-        section('Personality', facts([
-          ['Trait', c.Personality['Personality Trait']],
-          ['Ideal', c.Personality.Ideals],
-          ['Bond', c.Personality.Bond],
-          ['Flaw', c.Personality.Flaws],
-        ])),
-        features(['Class features', c['Class Abilities']]))),
-    section('Backpack', el('ul', { className: 'items' },
-      ...c.Backpack.map((item) => el('li', { textContent: item })),
-      el('li', { textContent: `${Gold} gold, ${Silver} silver, ${Copper} copper` }))),
-    appearance,
-    about,
+    tabBar(),
+    panel('Core',
+      el('div', { className: 'numbers' },
+        el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
+        el('div', { className: 'ability-side' }, rollButton, abilities),
+        section('Saving throws', bonusList(c['Saving Throws'], c['Proficient Saves'])),
+        section('Skills', bonusList(c.Skills, c['Proficient Skills'], {
+          note: (skill) => SKILLS[skill].slice(0, 3),
+          expert: c['Expert Skills'],
+        })),
+        proficiencies),
+      section('Combat', vitals, facts([
+        ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
+        ['Passive Perception', known(stats['Passive Perception'])],
+        ['Passive Insight', known(stats['Passive Insight'])],
+      ], 'inline')),
+      section('Weapons', weaponTable(c.Weapons)),
+      spells.Modifier ? spellcasting(spells, known) : null),
+    panel('Equipment',
+      section('Equipped', equippedList(c.Equipped)),
+      section('Backpack', el('ul', { className: 'items' },
+        ...c.Backpack.map((item) => el('li', { textContent: item })),
+        el('li', { textContent: `${Gold} gold, ${Silver} silver, ${Copper} copper` })))),
+    panel('Features',
+      features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]]),
+      features(['Class features', c['Class Abilities']])),
+    panel('Spells',
+      ...(spells.Modifier ? spellBoxes(spells, known) : [
+        el('p', { className: 'no-spells', textContent: `A level ${c.Level} ${charClass} doesn’t cast spells. Any spells from a race are under Features.` }),
+      ])),
+    panel('Character',
+      section('Personality', facts([
+        ['Trait', c.Personality['Personality Trait']],
+        ['Ideal', c.Personality.Ideals],
+        ['Bond', c.Personality.Bond],
+        ['Flaw', c.Personality.Flaws],
+      ])),
+      appearance),
+    panel('About', about),
   );
   for (const trait of sheet.querySelectorAll('.trait')) {
     trait.open = wasOpen.get(trait.firstChild.textContent) ?? trait.open;
@@ -434,6 +507,7 @@ form.addEventListener('submit', (event) => {
   clearScores();
   picks = {};
   show(readForm(createSeed()));
+  if (needsScores()) openTab('Core');
   greet();
 });
 
@@ -442,7 +516,10 @@ form.addEventListener('change', (event) => {
   if (event.target.name === 'stat_generation') clearScores();
   updateDependents();
   show(readForm(character.Seed));
-  if (event.target.name === 'stat_generation' && needsScores()) say('Roll the ability scores to finish.');
+  if (event.target.name === 'stat_generation' && needsScores()) {
+    openTab('Core');
+    say('Roll the ability scores to finish.');
+  }
 });
 
 document.getElementById('clear').addEventListener('click', () => {

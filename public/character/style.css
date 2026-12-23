@@ -1,4 +1,4 @@
-/* Black and white only. Inverted means selected or usable; plain facts are marked with an asterisk in brackets. */
+/* Black and white only. Inverted means selected or usable; plain facts are marked with a letter in brackets. */
 @font-face {
   font-family: "Handjet";
   src: url("fonts/handjet.woff2") format("woff2");
@@ -38,7 +38,7 @@ body {
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
 b { font-weight: inherit; }
 /* Labels are bold, so they stand apart from their values. Any heavier, or closer together, and the letters fill in. */
-dt, .abilities span:first-child { font-weight: 700; letter-spacing: 0.05em; }
+dt, .score span:first-child { font-weight: 700; letter-spacing: 0.05em; }
 ul { list-style: none; }
 ::selection { background: var(--fore); color: var(--back); }
 
@@ -113,7 +113,9 @@ summary::before { content: "+ "; }
 #sheet { display: grid; gap: 1.5rem; }
 #sheet h2 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1; overflow-wrap: anywhere; }
 #sheet header { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.5rem 2.5rem; align-items: center; padding: 1rem; }
-.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.25rem; }
+.title { display: flex; align-items: center; gap: 0.5rem 1.5rem; }
+.level { flex: none; display: grid; justify-items: center; gap: 0.2rem; }
+.level dd { display: grid; place-items: center; width: 4.25rem; height: 4.25rem; border: var(--frame); border-radius: 50%; font-size: 2rem; line-height: 1; }
 .locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 .locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
 .locks dt { text-transform: capitalize; }
@@ -123,12 +125,12 @@ summary::before { content: "+ "; }
 .lock::after { content: "]"; }
 .lock[aria-pressed="true"] { background: var(--fore); color: var(--back); }
 
-/* Name, modifier and score in a box, as on a paper sheet */
+/* A name over its value, as on a paper sheet */
 .box { display: grid; justify-items: center; align-content: center; border: 2px solid var(--fore); padding: 0.4rem 0; text-align: center; line-height: 1.05; }
-.box b, .box dd { font-size: 2.5rem; line-height: 1; }
+.box dd { font-size: 2.5rem; line-height: 1; }
 
 .columns { display: grid; grid-template-columns: 27rem minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem; }
-.column { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
+.column, .features { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
 
 /* Ability boxes run down the side of the saves and skills */
 .numbers { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 1.5rem 1rem; align-self: start; }
@@ -139,17 +141,24 @@ summary::before { content: "+ "; }
 #roll-scores.wanted:hover, #roll-scores.wanted:focus-visible { background-color: var(--back) !important; color: var(--fore) !important; }
 .numbers section { grid-column: 2; }
 .numbers .proficiencies { grid-column: 1 / -1; }
-.abilities { display: grid; grid-auto-rows: 1fr; gap: 0.75rem; }
+.abilities { display: grid; align-content: space-between; gap: 0.75rem; }
+.abilities li { display: grid; justify-items: center; }
+.score { display: flex; justify-content: center; gap: 0.4rem; }
+/* Each outline is a filled octagon with a slightly smaller one cut out of it. One sits inside another for a double line. */
+.octagon { position: relative; z-index: 0; display: grid; place-items: center; width: 4.25rem; height: 4.25rem; margin-top: 0.2rem; font-size: 2rem; line-height: 1; background: var(--fore); }
+.octagon .octagon { position: absolute; inset: 4px; width: auto; height: auto; margin: 0; }
+.octagon::before { content: ""; position: absolute; z-index: -1; inset: 2px; background: var(--back); }
+.octagon, .octagon::before { clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%); }
 
 .vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
 .vitals .box { align-content: space-between; }
 
-.bonuses li { display: flex; gap: 0.6rem; padding: 0.05rem 0.5rem; }
+.bonuses li { display: flex; gap: 0.5rem; padding: 0.05rem 0; }
 .bonuses b { width: 1.6rem; text-align: right; }
 .bonuses small { margin-left: auto; font-size: inherit; text-transform: uppercase; }
 
-/* A box that is blank, or holds one or two asterisks. Screen readers get hidden wording instead. */
-.mark { display: inline-flex; flex: none; justify-content: space-between; width: 2rem; }
+/* A box that is blank, or holds X, or E for expertise. Screen readers get hidden wording instead. */
+.mark { display: inline-flex; flex: none; justify-content: space-between; width: 1.4rem; }
 .mark::before { content: "["; }
 .mark::after { content: "]"; }
 
@@ -159,8 +168,9 @@ summary::before { content: "+ "; }
 .inline div { display: flex; justify-content: space-between; gap: 1rem; }
 .inline dd { text-align: right; }
 .equipped { display: grid; gap: 0.2rem; }
-.equipped div { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); }
+.equipped div { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); }
 .equipped dd { display: flex; justify-content: space-between; gap: 0.75rem; }
+.dots { letter-spacing: 0.14em; white-space: nowrap; }
 .attuned { display: flex; flex: none; gap: 0.4rem; }
 .weapons { width: 100%; border-collapse: collapse; }
 .weapons th, .weapons td { padding: 0 0.6rem 0 0; text-align: left; font-weight: inherit; vertical-align: top; }
@@ -253,20 +263,30 @@ html { scroll-padding-top: 6rem; }
   .numbers { grid-template-columns: minmax(0, 1fr); }
   .ability-side, .numbers section, .numbers .proficiencies { grid-area: auto; }
   .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .score { flex-direction: column; align-items: center; gap: 0; }
   .commands button { padding-inline: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cursor, .rolling .die { animation: none; }
 }
 
-/* Everything is sized in rem, so a smaller root fits the whole sheet on paper */
+/* Everything is sized in rem, so a smaller root fits the sheet on one page. Features follow on the next, at full width. */
 @media print {
   @page { margin: 10mm; }
   :root { color-scheme: light; --back: #fff; --fore: #000; font-size: 9px; }
   h1, form, dialog, #roll-scores, #saved, .menu, .lock, .about, footer { display: none; }
   .layout { display: block; max-width: none; padding: 0; }
-  dt, .abilities span:first-child { letter-spacing: 0; }
+  dt, .score span:first-child { letter-spacing: 0; }
   .window { break-inside: avoid; }
+  #sheet { grid-template-columns: 27rem minmax(0, 1fr) minmax(0, 1.15fr); }
+  #sheet > .window { grid-column: 1 / -1; }
+  .columns, .columns > :first-child, .columns > :last-child { display: contents; }
+  .columns > :last-child > .window { align-self: start; }
+  .features { grid-column: 1 / -1; order: 1; }
+  .columns > :first-child > .features { break-before: page; }
+  .features .window { columns: 2; column-gap: 2.5rem; }
+  .trait, .trait-choices { break-inside: avoid; }
+  .trait:has(+ .trait-choices) { break-after: avoid; }
   .trait-choices select { min-height: 0; padding: 0; border: 0; background: none; }
   * { print-color-adjust: exact; }
 }

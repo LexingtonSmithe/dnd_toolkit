@@ -33,6 +33,11 @@ function el(tag, props = {}, ...children) {
 const signed = (number) => (number < 0 ? `−${-number}` : `+${number}`);
 const isSet = (value) => value && value !== 'None';
 
+// A dotted line to write on, for anything the character doesn't have.
+const blank = () => el('span', {},
+  el('span', { className: 'dots', 'aria-hidden': 'true', textContent: '..............' }),
+  el('span', { className: 'visually-hidden', textContent: 'None' }));
+
 function say(message) {
   statusLine.textContent = message;
 }
@@ -148,7 +153,7 @@ function section(title, ...children) {
 // Layout is 'stacked' (label above) or 'inline' (label beside).
 function facts(entries, layout = 'stacked') {
   return el('dl', { className: `facts ${layout}` }, ...entries.map(([term, value]) => el('div', {},
-    el('dt', { textContent: term }), el('dd', { textContent: value }))));
+    el('dt', { textContent: term }), el('dd', {}, value))));
 }
 
 // A dropdown for each thing a feature asks the player to choose. The label is hidden
@@ -164,11 +169,11 @@ function choiceField({ name, label, value, options: values }, title) {
   return el('label', {}, el('span', { className: label === title ? 'visually-hidden' : '', textContent: label }), select);
 }
 
-function traitList(traits) {
+function traitList(traits, { open = false } = {}) {
   return traits.flatMap((trait) => {
     // The dropdown already says which one, so "Fighting Style: Archery" loses its ending.
     const title = trait.choices ? trait.name.split(':')[0] : trait.name;
-    const details = el('details', { className: 'trait' },
+    const details = el('details', { className: 'trait', open },
       el('summary', { textContent: title }), el('p', { textContent: trait.description }));
     if (!trait.choices) return [details];
     return [details, el('div', { className: 'trait-choices' }, ...trait.choices.map((choice) => choiceField(choice, title)))];
@@ -180,10 +185,10 @@ function bonusList(bonuses, proficient, { note, expert = [] } = {}) {
     const trained = proficient.includes(name);
     const doubled = expert.includes(name);
     return el('li', {},
-      el('span', { className: 'mark', 'aria-hidden': 'true', textContent: doubled ? '* *' : trained ? '*' : '' }),
+      el('span', { className: 'mark', 'aria-hidden': 'true', textContent: doubled ? 'E' : trained ? 'X' : '' }),
       el('b', { textContent: needsScores() ? UNKNOWN : signed(value) }),
       el('span', { textContent: name }),
-      trained ? el('span', { className: 'visually-hidden', textContent: doubled ? ' (proficient, doubled)' : ' (proficient)' }) : null,
+      trained ? el('span', { className: 'visually-hidden', textContent: doubled ? ' (expertise)' : ' (proficient)' }) : null,
       note ? el('small', { textContent: note(name) }) : null);
   }));
 }
@@ -227,9 +232,9 @@ function equippedList(slots) {
   return el('dl', { className: 'equipped' }, ...slots.map(({ Slot: slot, Item: item, Attuned: attuned }) => el('div', {},
     el('dt', { textContent: slot }),
     el('dd', {},
-      el('span', { textContent: item }),
+      isSet(item) ? el('span', { textContent: item }) : blank(),
       el('span', { className: 'attuned' },
-        el('span', { className: 'mark', 'aria-hidden': 'true', textContent: attuned ? '*' : '' }),
+        el('span', { className: 'mark', 'aria-hidden': 'true', textContent: attuned ? 'X' : '' }),
         attuned ? null : el('span', { className: 'visually-hidden', textContent: 'Not ' }),
         'Attuned')))));
 }
@@ -280,10 +285,9 @@ function render() {
 
   const abilities = el('ul', { className: 'abilities' }, ...ABILITIES.map((name) => {
     const score = c['Ability Scores'][name];
-    return el('li', { className: 'box' },
-      el('span', { textContent: name }),
-      el('b', { textContent: known(signed(Math.floor((score - 10) / 2))) }),
-      el('span', { textContent: known(score) }));
+    return el('li', {},
+      el('div', { className: 'score' }, el('span', { textContent: name }), ' ', el('span', { textContent: known(score) })),
+      el('b', { className: 'octagon' }, el('span', { className: 'octagon', textContent: known(signed(Math.floor((score - 10) / 2))) })));
   }));
 
   const stats = c.Stats;
@@ -304,17 +308,16 @@ function render() {
   appearance.classList.add('appearance');
 
   const proficiencies = section('Proficiencies', facts([
-    ['Weapons and armour', c.Proficiencies.join(', ') || 'None'],
-    ['Tools', c['Tool Proficiencies'].join(', ') || 'None'],
+    ['Weapons and armour', c.Proficiencies.join(', ') || blank()],
+    ['Tools', c['Tool Proficiencies'].join(', ') || blank()],
     ['Languages', c.Languages.join(', ')],
   ]));
   proficiencies.classList.add('proficiencies');
 
-  const features = [
-    ['Background features', [c['Background Feature']]],
-    ['Class features', c['Class Abilities']],
-    ['Racial traits', c['Racial Abilities']],
-  ].filter(([, traits]) => traits.length).map(([title, traits]) => section(title, ...traitList(traits)));
+  // Kept in their own wrapper so that printing can move them to the second page.
+  const features = (...groups) => el('div', { className: 'features' }, ...groups
+    .filter(([, traits]) => traits.length)
+    .map(([title, traits]) => section(title, ...traitList(traits, { open: true }))));
 
   const about = section('About', ...traitList([
     { name: race, description: c.Race.Description },
@@ -324,14 +327,14 @@ function render() {
   ]));
   about.classList.add('about');
 
-  // Changing something shouldn't close the descriptions being read.
-  const opened = [...sheet.querySelectorAll('.trait[open] > summary')].map((summary) => summary.textContent);
+  // Changing something shouldn't open or close descriptions the player has already set.
+  const wasOpen = new Map([...sheet.querySelectorAll('.trait')].map((trait) => [trait.firstChild.textContent, trait.open]));
 
   sheet.replaceChildren(
     el('header', { className: 'window' },
       el('div', { className: 'title' },
         el('h2', { textContent: c.Name }),
-        el('p', { textContent: `Level ${c.Level}` })),
+        el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', { textContent: c.Level }))),
       el('dl', { className: 'locks' },
         lockRow('race', race),
         isSet(subrace) ? lockRow('subrace', subrace, { race }) : null,
@@ -340,15 +343,17 @@ function render() {
         lockRow('background', c.Background.Name),
         lockRow('alignment', c.Alignment.Alignment))),
     el('div', { className: 'columns' },
-      el('div', { className: 'numbers' },
-        el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
-        el('div', { className: 'ability-side' }, rollButton, abilities),
-        section('Saving throws', bonusList(c['Saving Throws'], c['Proficient Saves'])),
-        section('Skills', bonusList(c.Skills, c['Proficient Skills'], {
-          note: (skill) => SKILLS[skill].slice(0, 3),
-          expert: c['Expert Skills'],
-        })),
-        proficiencies),
+      el('div', { className: 'column' },
+        el('div', { className: 'numbers' },
+          el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
+          el('div', { className: 'ability-side' }, rollButton, abilities),
+          section('Saving throws', bonusList(c['Saving Throws'], c['Proficient Saves'])),
+          section('Skills', bonusList(c.Skills, c['Proficient Skills'], {
+            note: (skill) => SKILLS[skill].slice(0, 3),
+            expert: c['Expert Skills'],
+          })),
+          proficiencies),
+        features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]])),
       el('div', { className: 'column' },
         section('Combat', vitals, facts([
           ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
@@ -372,15 +377,15 @@ function render() {
           ['Bond', c.Personality.Bond],
           ['Flaw', c.Personality.Flaws],
         ])),
-        ...features)),
+        features(['Class features', c['Class Abilities']]))),
     section('Backpack', el('ul', { className: 'items' },
       ...c.Backpack.map((item) => el('li', { textContent: item })),
       el('li', { textContent: `${Gold} gold, ${Silver} silver, ${Copper} copper` }))),
     appearance,
     about,
   );
-  for (const summary of sheet.querySelectorAll('.trait > summary')) {
-    if (opened.includes(summary.textContent)) summary.parentElement.open = true;
+  for (const trait of sheet.querySelectorAll('.trait')) {
+    trait.open = wasOpen.get(trait.firstChild.textContent) ?? trait.open;
   }
 }
 

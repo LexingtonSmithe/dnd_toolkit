@@ -12,19 +12,24 @@ const person = (title, n) => [
   lead('Secret', `${capital(n.secret)}.`),
 ];
 
-const encounter = (e) => [
-  ['| Enemy | No. | CR | Stat block |', '| --- | --- | --- | --- |', ...e.enemies.map((m) => (
-    `| ${m.name}${m.leader ? ' (leads)' : ''} | ${m.count} | ${m.cr} | ${m.statblock}${m.inSrd ? '' : ' (not in SRD)'} |`))].join('\n'),
+const event = (e) => [
   lead(e.tactic.name, e.tactic.text),
   ...(e.specialRule ? [lead(e.threat.name, e.specialRule)] : []),
+];
+
+const enemies = (e) => [
+  '### Enemies',
+  ['| Enemy | No. | CR | Stat block |', '| --- | --- | --- | --- |', ...e.enemies.map((m) => (
+    `| ${m.name}${m.leader ? ' (leads)' : ''} | ${m.count} | ${m.cr} | ${m.statblock}${m.inSrd ? '' : ' (not in SRD)'} |`))].join('\n'),
   ...e.notes.map((note) => `*${note}*`),
 ];
 
-function room(r) {
-  const parts = [`## ${r.number}. ${r.name}`];
+// What to say, what happens, then who is there.
+function room(r, before = [], after = []) {
+  const parts = [`## ${r.number}. ${r.name}`, ...before];
   if (r.readAloud) parts.push(read(r.readAloud));
-  if (r.encounter) parts.push(...encounter(r.encounter));
-  for (const text of [r.villainRole, r.clue]) if (text) parts.push(text);
+  if (r.encounter) parts.push(...event(r.encounter));
+  if (r.clue) parts.push(lead('Clue', r.clue));
   if (r.challenge) {
     const c = r.challenge;
     parts.push(lead(c.name, c.text));
@@ -33,21 +38,22 @@ function room(r) {
   }
   if (r.setback) parts.push(lead(r.setback.name, r.setback.text), lead('Way out', r.setback.out), lead('Cost', r.setback.cost));
   if (r.reward) parts.push(lead(r.reward.name, r.reward.text), lead('Treasure', r.reward.treasure), lead('Next adventure', r.reward.hook));
-  return parts;
+  if (r.encounter) parts.push(...enemies(r.encounter));
+  if (r.villainRole) parts.push(r.villainRole);
+  return [...parts, ...after];
 }
 
 export function toMarkdown(o) {
-  const talker = o.rooms.find((r) => r.challenge)?.challenge.npc;
+  const [entrance, challenge, setback, climax, ending] = o.rooms;
+  const talker = challenge.challenge.npc;
   return `${[
     `# ${o.title}`,
-    `Level ${o.settings.level}, ${o.settings.partySize} players. ${o.setup.setting.name}, ${o.setup.time.name.toLowerCase()}. ${o.setup.faction.name}.`,
-    lead('Their goal', `${o.setup.goal.name}. ${o.setup.goal.stakes}`),
-    lead(`Hazard, ${o.setup.hazard.name}`, o.setup.hazard.effect),
-    '## Intro', read(o.scripts.intro),
-    ...o.rooms.flatMap(room),
-    '## People',
-    ...person('Quest giver', o.setup.patron), ...person('Villain', o.setup.villain), ...(talker ? person('Room 2', talker) : []),
-    '## Outro if they win', read(o.scripts.outro.success),
-    '## Outro if they lose', read(o.scripts.outro.failure),
+    `Level ${o.settings.level}, ${o.settings.partySize} players. ${o.setup.setting.name}. ${o.setup.faction.name}.`,
+    ...room(entrance, ['### Intro script', read(o.scripts.intro), '### The premise', lead('Time', entrance.time.name), lead('Their goal', `${o.setup.goal.name}. ${o.setup.goal.stakes}`)],
+      person('Quest giver', o.setup.patron)),
+    ...room(challenge, [], talker ? person('Who they meet', talker) : []),
+    ...room(setback, [], [lead(`Hazard, ${setback.hazard.name}`, setback.hazard.effect)]),
+    ...room(climax, [], person('Villain', o.setup.villain)),
+    ...room(ending, [], ['### Outro if they win', read(o.scripts.outro.success), '### Outro if they lose', read(o.scripts.outro.failure)]),
   ].join('\n\n')}\n`;
 }

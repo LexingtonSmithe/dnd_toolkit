@@ -16,12 +16,11 @@ npm test
 ## The site
 
 - **Roll** makes a new one. Anything picked under Choices, or locked, is kept.
-- **Lock** keeps the goal, setting, enemies, time, hazard, or type of room 2 or 5 when you roll again.
+- **Lock** keeps the goal, setting or enemies when you roll again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
 - **Level up** goes to the next preset (1, 3, 5, 10, 15) and keeps the story. You can also change the number in the circle.
-- **Rooms**: use the dropdown to swap in a particular entry, or the button beside it to roll another.
-- **People**: each has a button to roll somebody new.
+- **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
+- **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
-- **Scripts**: the intro and outro, with their wording open to edit. Your wording stays in this browser.
 - Shortcuts: `R` roll, `L` level up, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
 
 Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
@@ -54,17 +53,17 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 
 ## How threat scales
 
-`level` sets the XP budget, DCs, damage and gold. `danger` sets how much of it is used. `threat` decides where it goes:
+`level` and `danger` set the size of the fights, the DCs and the damage. `level` sets the gold. `threat` decides where the danger comes from:
 
-| Threat | Enemy budget | Instead |
+| Threat | Enemy strength | Instead |
 | --- | --- | --- |
 | `enemies` | 100% | |
-| `balanced` | 85% | Hazard every other round in the climax |
+| `balanced` | 85% | The climax room hurts one character every other round |
 | `damage` | 70% | Enemy hits do extra damage |
-| `environment` | 70% | Stronger hazard, every round in the climax |
+| `environment` | 70% | Stronger hazard in room 3, and the climax room hurts two characters every round |
 | `risk` | 70% | Five-round countdown |
 
-XP budgets follow the 2024 rules. Deadly (1.3 times the high budget), hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/generator/library/`, and in `public/generator/encounter.js`.
+Fights are sized with the 2024 encounter budgets, which are never shown. Deadly (1.3 times the high budget), hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/generator/library/`, and in `public/generator/encounter.js`.
 
 ## Changing the content
 

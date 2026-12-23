@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
 import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
-import { generateEncounter } from '../public/generator/encounter.js';
+import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
@@ -20,6 +20,8 @@ const post = async (path, body, type = 'application/json') => {
 };
 const oneShot = (extra = {}) => generateOneShot({ seed: 's', level: '3', partySize: 4, danger: 'moderate', threat: 'balanced', rerolls: {}, ...extra });
 
+const spentOn = (e) => e.enemies.reduce((n, g) => n + g.count * CR_XP[g.cr], 0);
+
 test('data tables are consistent', () => {
   const variants = new Set(hazards.flatMap((h) => h.variants.map((v) => v.id)));
   for (const s of settings) for (const h of s.hazards) assert.ok(variants.has(h), `${s.id}: ${h}`);
@@ -31,15 +33,14 @@ test('data tables are consistent', () => {
 
 test('every encounter stays in budget, or says why not', () => {
   let over = 0, total = 0;
-  for (const level of Object.keys(levels)) for (const { id: danger } of dangers) for (const { id: threat } of threats)
+  for (const level of Object.keys(levels)) for (const { id: danger } of dangers) for (const { id: threat, enemyShare } of threats)
     for (const { id: faction } of factions) for (const partySize of [1, 4, 8]) for (const role of ['guardian', 'climax']) {
       const e = generateEncounter({ seed: 'x', level, danger, threat, faction, partySize, role });
       const count = e.enemies.reduce((n, g) => n + g.count, 0);
-      assert.equal(e.xp.spent, e.enemies.reduce((n, g) => n + g.count * g.xpEach, 0));
       assert.ok(count >= 1 && count <= partySize * 2);
       assert.equal(e.enemies.filter((g) => g.leader).length, 1);
       total++;
-      if (e.xp.spent > e.xp.enemyBudget) { over++; assert.ok(e.notes[0].startsWith('Over budget')); assert.equal(count, 1); }
+      if (spentOn(e) > Math.floor(partyBudget(level, partySize, e.danger) * enemyShare)) { over++; assert.ok(e.notes[0].startsWith('Tough fight')); assert.equal(count, 1); }
     }
   assert.ok(over / total < 0.05, `${over} of ${total} over budget`);
 });
@@ -67,7 +68,7 @@ test('choices are honoured', async () => {
   assert.equal(body.setup.setting.id, 'lava-caves');
   assert.equal(body.setup.faction.id, 'drow');
   assert.equal(body.setup.goal.id, 'revenge');
-  assert.equal(body.setup.hazard.id, 'traps');
+  assert.equal(body.rooms[2].hazard.id, 'traps');
   assert.equal(body.rooms[1].challenge.type, 'roleplay');
   assert.equal(body.rooms[4].reward.type, 'twist');
   assert.equal(body.rooms.length, 5);
@@ -93,7 +94,8 @@ test('locking what was rolled changes nothing', () => {
     const extra = { seed: `lock${i}`, rerolls: { hazard: i % 7, challenge: i % 13, reward: i % 11 } };
     const rolled = oneShot(extra);
     const pins = {
-      ...Object.fromEntries(['setting', 'faction', 'goal', 'time', 'hazard'].map((k) => [k, rolled.setup[k].id])),
+      ...Object.fromEntries(['setting', 'faction', 'goal'].map((k) => [k, rolled.setup[k].id])),
+      time: rolled.rooms[0].time.id, hazard: rolled.rooms[2].hazard.id,
       challenge: rolled.rooms[1].type, reward: rolled.rooms[4].type,
     };
     assert.deepEqual(same(oneShot({ ...extra, ...pins })), same(rolled));
@@ -116,8 +118,29 @@ test('rooms can be swapped and the title typed', async () => {
   assert.equal((await get('/api/v1/oneshots?challenge=puzzle&challengePick=the-trial')).status, 400);
 });
 
+test('time only affects room 1, and the hazard only room 3', () => {
+  for (const { id: threat } of threats) {
+    const original = oneShot({ threat });
+    for (const [part, number] of [['time', 1], ['hazard', 3]]) {
+      const changed = oneShot({ threat, rerolls: { [part]: 1 } });
+      const others = ({ rooms }) => rooms.filter((room) => room.number !== number);
+      assert.notDeepEqual(changed.rooms[number - 1], original.rooms[number - 1]);
+      assert.deepEqual(others(changed), others(original));
+      assert.equal(changed.title, original.title);
+      assert.deepEqual(changed.scripts.outro, original.scripts.outro);
+    }
+  }
+});
+
+test('XP is never shown', () => {
+  for (const level of Object.keys(levels)) for (const { id: danger } of dangers) for (const { id: threat } of threats) {
+    const shot = oneShot({ level, danger, threat });
+    assert.doesNotMatch(JSON.stringify(shot) + toMarkdown(shot), /xp\b|"xp|budget/i);
+  }
+});
+
 test('threat scales with level and danger', () => {
-  const spent = (level, danger) => generateEncounter({ seed: 'x', level, danger, threat: 'enemies', faction: 'goblins', partySize: 4 }).xp.spent;
+  const spent = (level, danger) => spentOn(generateEncounter({ seed: 'x', level, danger, threat: 'enemies', faction: 'goblins', partySize: 4 }));
   const byLevel = Object.keys(levels).map((l) => spent(l, 'moderate'));
   assert.deepEqual(byLevel, [...byLevel].sort((a, b) => a - b));
   assert.ok(spent('5', 'low') < spent('5', 'deadly'));
@@ -155,6 +178,12 @@ test('NPC setting and mood shape the character', async () => {
   assert.deepEqual(Object.keys((await at('mood=purple&setting=moon')).body.error.fields).sort(), ['mood', 'setting']);
   const shot = oneShot({ challenge: 'roleplay' });
   for (const n of [shot.setup.patron, shot.setup.villain, shot.rooms[1].challenge.npc]) assert.equal(n.setting.id, shot.setup.setting.id);
+});
+
+test('there is something to read out in every room before the last', () => {
+  for (const challenge of ['puzzle', 'roleplay']) {
+    for (const room of oneShot({ challenge }).rooms.slice(0, 4)) assert.ok(room.readAloud.length > 40, room.key);
+  }
 });
 
 test('no two people in a one-shot are alike', () => {

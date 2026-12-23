@@ -4,12 +4,7 @@ import { render, renderAll } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hazardText } from './encounter.js';
 import { generateNpc } from './npc.js';
 
-const TIME_AFTER = {
-  midday: 'The light outside is softer than you remember.',
-  midnight: 'The sky is just beginning to pale.',
-  dawn: 'The sun is fully up by now.',
-  dusk: 'The stars are out by now.',
-};
+const withArticle = (noun) => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 
 export function generateOneShot(params) {
   const seed = params.seed ?? newSeed();
@@ -37,9 +32,9 @@ export function generateOneShot(params) {
     settingName: setting.name.split(' / ').at(-1), setting: setting.the, entrance: setting.entrance, senses: setting.senses,
     faction: faction.name, factionLower: faction.name.toLowerCase(),
     goal: goal.goal, stakes: goal.stakes, clue: goal.clue, goalSuccess: goal.success, goalFailure: goal.failure,
-    timeName: time.name, timeLight: time.light, timeAfter: TIME_AFTER[time.id],
+    timeName: time.name, timeLight: time.light,
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look,
-    patronOccupationA: `${/^[aeiou]/i.test(patron.occupation) ? 'an' : 'a'} ${patron.occupation}`,
+    patronOccupationA: withArticle(patron.occupation),
     villain: villain.name, villainShort: villain.name.split(' ').slice(0, /^(Lord|Old) /.test(villain.name) ? 2 : 1).join(' '),
     villainOccupation: villain.occupation, villainWant: villain.want,
     hazard: hazard.name, hazardEffect: hazardText(hazard, diff),
@@ -49,7 +44,8 @@ export function generateOneShot(params) {
   values.title = params.title ?? render(pick(seed, 'title', scripts.titles, turn('title')), values);
 
   const fight = (role) => {
-    const { seed: _seed, ...rest } = generateEncounter({
+    // The hazard belongs to room 3, so the fights leave it out.
+    const { seed: _seed, hazard: _hazard, ...rest } = generateEncounter({
       seed, level, partySize, danger, threat, role, setting: setting.id, faction: faction.id,
       hazardVariant: hazard, tactic: params[`${role}Pick`], turn: turn(role === 'guardian' ? 'guardian' : 'climax'), values,
     });
@@ -61,11 +57,13 @@ export function generateOneShot(params) {
     ? byId(challenges, params.challengePick)
     : pickGrouped(seed, 'challenge', Object.groupBy(challenges, (c) => c.type), { pinned: params.challenge, turn: turn('challenge') }).entry;
   let challenge;
+  let challengeScript = render(scripts.rooms.puzzle, values);
   if (chosen.type === 'puzzle') {
     challenge = renderAll(chosen, values);
   } else {
     const speaker = npc('neutral', 'challenge-npc', 'person');
     challenge = { ...renderAll(chosen, { ...values, npc: speaker.name }), npc: speaker };
+    challengeScript = render(scripts.rooms.roleplay, { ...values, npcOccupationA: withArticle(speaker.occupation), npcLook: speaker.look });
   }
 
   // Room 5
@@ -103,15 +101,13 @@ export function generateOneShot(params) {
       setting: { id: setting.id, name: setting.name },
       faction: { id: faction.id, name: faction.name },
       goal: { id: goal.id, name: goal.name, stakes: render(goal.stakes, values) },
-      time: { id: time.id, name: time.name },
-      hazard: { id: hazard.category, name: hazard.name, category: byId(hazards, hazard.category).name, effect: values.hazardEffect },
       patron,
       villain,
     },
     rooms: [
-      { number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, readAloud: `${setting.entrance} ${setting.senses}`, clue: `On the guards or nearby: ${render(goal.clue, values)}.`, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics) },
-      { number: 2, key: 'challenge', type: chosen.type, name: chosen.type === 'puzzle' ? 'Puzzle' : 'Roleplay challenge', minutes: 30, challenge, choice: swap('challengePick', chosen.id, params.challenge ? challenges.filter((c) => c.type === params.challenge) : challenges) },
-      { number: 3, key: 'setback', name: 'Trick or setback', minutes: 20, setback, choice: swap('setbackPick', setback.id, rooms.setbacks) },
+      { number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, time: { id: time.id, name: time.name }, readAloud: `${setting.entrance} ${setting.senses}`, clue: `On the guards or nearby: ${render(goal.clue, values)}.`, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics) },
+      { number: 2, key: 'challenge', type: chosen.type, name: chosen.type === 'puzzle' ? 'Puzzle' : 'Roleplay challenge', minutes: 30, readAloud: challengeScript, challenge, choice: swap('challengePick', chosen.id, params.challenge ? challenges.filter((c) => c.type === params.challenge) : challenges) },
+      { number: 3, key: 'setback', name: 'Trick or setback', minutes: 20, hazard: { id: hazard.category, name: hazard.name, category: byId(hazards, hazard.category).name, effect: values.hazardEffect }, readAloud: render(scripts.rooms.setback, values), setback, choice: swap('setbackPick', setback.id, rooms.setbacks) },
       { number: 4, key: 'climax', name: 'Climax', minutes: 60, readAloud: `${setting.arena} ${villain.name} is waiting.`, villainRole, encounter: climax, choice: swap('climaxPick', climax.tactic.id, rooms.climaxTactics) },
       { number: 5, key: 'reward', type: reward.type, name: { treasure: 'Reward', revelation: 'Revelation', twist: 'Plot twist' }[reward.type], minutes: 15, reward: { ...reward, treasure: `${values.gold} gp in total, plus ${levels[level].item}.` }, choice: swap('rewardPick', reward.id, params.reward ? rooms.rewards.filter((r) => r.type === params.reward) : rooms.rewards) },
     ],

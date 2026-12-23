@@ -2,7 +2,7 @@ import { byId, CR_XP, dangers, factions, hazards, levels, rooms, settings, threa
 import { newSeed, pick, pickGrouped, stream } from './random.js';
 import { render } from './template.js';
 
-/** XP budget for the whole party. "Deadly" is a house rule: 1.3 times the high budget. */
+/** XP budget for the whole party, only used to size the fight and never shown. "Deadly" is a house rule: 1.3 times the high budget. */
 export function partyBudget(level, partySize, danger) {
   const { xp } = levels[level];
   return Math.round((danger === 'deadly' ? xp.high * 1.3 : xp[danger]) * partySize);
@@ -72,8 +72,7 @@ export function generateEncounter(params) {
   // Room 1 is a warm-up, so it is one danger step below the one-shot itself.
   const order = dangers.map((d) => d.id);
   const fightDanger = role === 'guardian' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
-  const fullBudget = partyBudget(level, partySize, fightDanger);
-  const budget = Math.floor(fullBudget * lever.enemyShare);
+  const budget = Math.floor(partyBudget(level, partySize, fightDanger) * lever.enemyShare);
   const members = faction.members.filter((m) => m.tier <= Number(level));
   const { groups, spent } = buildGroups({ members, budget, partySize, role, next: stream(seed, `encounter:${role}:${turn}`) });
 
@@ -84,8 +83,8 @@ export function generateEncounter(params) {
   const tactics = role === 'guardian' ? rooms.guardianTactics : rooms.climaxTactics;
   const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, tactics, turn);
   const notes = [];
-  if (spent > budget) notes.push('Over budget: even one of these is a lot for this party. Halve its hit points.');
-  if (spent < budget * 0.6) notes.push('Under budget: if it feels easy, bring the same group back as a second wave.');
+  if (spent > budget) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
+  if (spent < budget * 0.6) notes.push('Light fight: if it feels easy, bring the same group back as a second wave.');
   if (groups.some((g) => g.member.srd === false)) notes.push('Some stat blocks are not in the free SRD. You need the published book, or swap in another creature of the same CR.');
 
   return {
@@ -98,10 +97,9 @@ export function generateEncounter(params) {
     setting: { id: settingId, name: byId(settings, settingId).name, arena: byId(settings, settingId).arena },
     faction: { id: faction.id, name: faction.name },
     enemies: groups.map(({ member, count, leader }) => ({
-      name: member.name, count, cr: member.cr, xpEach: CR_XP[member.cr],
+      name: member.name, count, cr: member.cr,
       statblock: member.statblock ?? member.name, inSrd: member.srd !== false, beast: Boolean(member.beast), leader,
     })),
-    xp: { partyBudget: fullBudget, enemyBudget: budget, spent },
     tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },
     hazard: { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,

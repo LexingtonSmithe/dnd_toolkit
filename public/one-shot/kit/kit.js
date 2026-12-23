@@ -72,42 +72,43 @@ export function titleField({ value, label, max, onChange }) {
   return field;
 }
 
-/** Tabs that keep every panel in the page, so that printing includes them all. */
-export function createTabs(names, label) {
+/** Tabs, as { id: label }, that keep every panel in the page, so that printing includes them all. */
+export function createTabs(labels, title) {
+  const names = Object.keys(labels);
   let current = names[0];
-  const id = (name) => name.toLowerCase();
   const open = (name) => {
     current = name;
     for (const each of names) {
-      const tab = document.getElementById(`tab-${id(each)}`);
+      const tab = document.getElementById(`tab-${each}`);
       tab.setAttribute('aria-selected', each === name);
       tab.tabIndex = each === name ? 0 : -1;
-      document.getElementById(`panel-${id(each)}`).hidden = each !== name;
+      document.getElementById(`panel-${each}`).hidden = each !== name;
     }
   };
   const bar = () => {
     const tabs = names.map((name) => {
       const tab = el('button', {
-        type: 'button', id: `tab-${id(name)}`, textContent: name, tabIndex: name === current ? 0 : -1,
-        role: 'tab', 'aria-selected': name === current, 'aria-controls': `panel-${id(name)}`,
+        type: 'button', id: `tab-${name}`, textContent: labels[name], tabIndex: name === current ? 0 : -1,
+        role: 'tab', 'aria-selected': name === current, 'aria-controls': `panel-${name}`,
       });
       tab.addEventListener('click', () => open(name));
       return tab;
     });
-    const list = el('div', { className: 'tabs', role: 'tablist', 'aria-label': label }, ...tabs);
+    const list = el('div', { className: 'tabs', role: 'tablist', 'aria-label': title }, ...tabs);
     list.addEventListener('keydown', (event) => {
       const from = tabs.indexOf(event.target);
       const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: tabs.length - 1 }[event.key];
       if (from < 0 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
-      const next = tabs[(to + tabs.length) % tabs.length];
-      open(next.textContent);
-      next.focus();
+      const next = (to + tabs.length) % tabs.length;
+      open(names[next]);
+      tabs[next].focus();
     });
     return list;
   };
   const panel = (name, ...children) => el('div', {
-    id: `panel-${id(name)}`, className: 'panel', hidden: name !== current, role: 'tabpanel', 'aria-labelledby': `tab-${id(name)}`,
+    id: `panel-${name}`, className: 'panel', hidden: name !== current, role: 'tabpanel', 'aria-labelledby': `tab-${name}`,
+    'data-title': labels[name], // for a heading in print
   }, ...children);
   return { bar, panel, open };
 }

@@ -202,7 +202,12 @@ test('everything carried is either equipped or in the backpack', () => {
       const main = c.Weapons.find((weapon) => slots['Weapon 1'].split(' x')[0] === weapon.Name);
       const held = c.Weapons.filter((weapon) => weapon.Name !== 'Unarmed Strike');
       if (slots.Shield !== 'None' && !held.every(twoHanded)) assert.ok(!twoHanded(main), `${seed} ${name}`);
-      for (const weapon of c.Weapons) assert.match(weapon.Range, /^(Melee|\d+\/\d+ft)$/);
+      for (const weapon of c.Weapons) {
+        assert.match(weapon.Range, /^(Melee|(Melee or )?\d+\/\d+ft)$/);
+        if (weapon.Properties.some((property) => property.startsWith('Thrown'))) assert.match(weapon.Range, /ft$/, weapon.Name);
+      }
+      const near = c.Weapons.map((weapon) => Number(weapon.Range.match(/\d+/)?.[0] ?? 0));
+      assert.deepEqual(near, [...near].sort((a, b) => a - b), `${seed} ${name}`);
       assert.equal(c.Stats['Passive Insight'], 10 + c.Skills.Insight);
     }
   }

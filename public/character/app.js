@@ -21,6 +21,7 @@ let character;
 let level = 1;
 let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
 let picks = {}; // options chosen on the sheet, from dropdowns on features or by marking spells
+let pressed = false; // whether the mouse is down on the sheet
 let onlyPrepared = false; // whether the Spells tab leaves out what isn't prepared
 
 // ---------- Small helpers ----------
@@ -40,9 +41,14 @@ const signed = (number) => (number < 0 ? `−${-number}` : `+${number}`);
 const isSet = (value) => value && value !== 'None';
 
 // A dotted line to write on, for anything the character doesn't have.
-const blank = () => el('span', {},
-  el('span', { className: 'dots', 'aria-hidden': 'true', textContent: '..............' }),
-  el('span', { className: 'visually-hidden', textContent: 'None' }));
+const dots = (count = 14) => el('span', { className: 'dots', 'aria-hidden': 'true', textContent: '.'.repeat(count) });
+const none = () => el('span', { className: 'visually-hidden', textContent: 'None' });
+const blank = () => el('span', {}, dots(), none());
+
+// A value written on a dotted line, or just the line if there isn't one.
+// The line fills the space there is, so there are always more dots than will show.
+const onLine = (value) => el('span', { className: 'on-line' }, dots(200),
+  isSet(value) ? el('span', { textContent: value }) : none());
 
 function say(message) {
   statusLine.textContent = message;
@@ -155,24 +161,50 @@ function addSpellPicks(query) {
 
 // ---------- Showing a character ----------
 
-// Every choice that comes with the new level is made for the player, and can be changed after.
-function levelUp() {
-  if (level >= MAX_LEVEL) {
-    say(`${character.Name} is already level ${MAX_LEVEL}, the highest there is.`);
-    return;
-  }
+// Every choice that comes with a new level is made for the player, and can be changed after.
+// Goes a level at a time, so that skipping ahead gives the same character as levelling up to there.
+function changeLevel(target) {
   // Which scores to raise depends on what they are.
-  if (needsScores()) {
+  if (target > level && needsScores()) {
     say('Roll the ability scores before levelling up.');
     return;
   }
   const before = character;
-  level += 1;
-  updateDependents();
-  const query = readForm(character.Seed);
-  for (const [name, spells] of Object.entries(fillSpells(readOptions(query)))) picks[name] = joinNames(spells);
+  while (level !== target) {
+    level += Math.sign(target - level);
+    updateDependents();
+    const query = readForm(character.Seed);
+    for (const [name, spells] of Object.entries(fillSpells(readOptions(query)))) picks[name] = joinNames(spells);
+  }
   show(readForm(character.Seed));
-  say(describeLevel(before, character));
+  const gained = level - before.Level;
+  if (gained === 1) say(describeLevel(before, character));
+  else if (gained > 1) say(`${character.Name} goes from level ${before.Level} to level ${level}. What they gained is on the Features tab.`);
+  else say(`${character.Name} goes back to level ${level}.`);
+}
+
+function levelUp() {
+  if (level < MAX_LEVEL) changeLevel(level + 1);
+  else say(`${character.Name} is already level ${MAX_LEVEL}, the highest there is.`);
+}
+
+function levelField() {
+  const input = el('input', { type: 'number', min: 1, max: MAX_LEVEL, value: level, 'aria-label': 'Level', title: 'Type a level' });
+  input.addEventListener('click', () => input.select());
+  const apply = () => {
+    const target = Number(input.value);
+    const inUse = input.matches(':focus');
+    if (!Number.isInteger(target) || target < 1 || target > MAX_LEVEL) say(`Levels go from 1 to ${MAX_LEVEL}.`);
+    else if (target !== level) changeLevel(target);
+    input.value = level;
+    if (inUse) sheet.querySelector('.level input').focus();
+  };
+  // Redrawing the sheet partway through a click on it, such as on a tab, would lose the click.
+  input.addEventListener('change', () => {
+    if (pressed) document.addEventListener('mouseup', () => setTimeout(apply), { once: true });
+    else apply();
+  });
+  return input;
 }
 
 // The address always describes the character on screen, so it can be shared.
@@ -281,6 +313,12 @@ function rollScores() {
   });
 }
 
+// The range has a column of its own, so it isn't repeated here.
+const weaponProperties = (weapon) => weapon.Properties
+  .filter((property) => !property.startsWith('Range '))
+  .map((property) => (property.startsWith('Thrown ') ? 'Thrown' : property))
+  .join(', ');
+
 // Until the scores are rolled, only the weapon's own dice are known.
 function weaponTable(list) {
   const row = (weapon) => {
@@ -291,10 +329,11 @@ function weaponTable(list) {
         el('td', { textContent: weapon.Range }),
         el('td', { textContent: needsScores() ? UNKNOWN : signed(weapon['To Hit']) }),
         el('td', { textContent: needsScores() ? weapon.Dice : weapon.Damage }),
-        el('td', {}, el('abbr', { title: weapon['Damage Type'], textContent: weapon['Damage Code'] }))));
+        el('td', {}, el('abbr', { title: weapon['Damage Type'], textContent: weapon['Damage Code'] })),
+        el('td', { textContent: weaponProperties(weapon) })));
   };
   return el('table', { className: 'weapons' },
-    el('thead', {}, el('tr', {}, ...['Weapon', 'Range', 'Hit', 'Damage', 'Type'].map((heading) => (
+    el('thead', {}, el('tr', {}, ...['Weapon', 'Range', 'Hit', 'Damage', 'Type', 'Properties'].map((heading) => (
       el('th', { scope: 'col', textContent: heading }))))),
     ...list.map(row));
 }
@@ -326,7 +365,7 @@ function equippedList(slots) {
   return el('dl', { className: 'equipped' }, ...ordered.map(({ Slot: slot, Item: item, Attuned: attuned }) => el('div', {},
     el('dt', { textContent: slot }),
     el('dd', {},
-      isSet(item) ? el('span', { textContent: item }) : blank(),
+      onLine(item),
       el('span', { className: 'attuned' },
         el('span', { className: 'mark', 'aria-hidden': 'true', textContent: attuned ? 'X' : '' }),
         attuned ? null : el('span', { className: 'visually-hidden', textContent: 'Not ' }),
@@ -337,7 +376,7 @@ function equippedList(slots) {
 // Locking sets the matching choice in the form, so the two always agree.
 // A row with nothing to lock stays, left blank, so the box keeps its size from one roll to the next.
 function lockRow(name, value, parent = {}) {
-  if (!isSet(value)) return el('div', {}, el('dt', { textContent: name }), el('dd', {}, blank()));
+  if (!isSet(value)) return el('div', {}, el('dt', { textContent: name }), el('dd', {}, onLine(value)));
   const locked = form.elements[name].value === value;
   const button = el('button', {
     type: 'button',
@@ -358,7 +397,7 @@ function lockRow(name, value, parent = {}) {
     say(locked ? `Unlocked ${name}.` : `Locked ${name}: ${value}. Roll to change the rest.`);
     sheet.querySelector(`.lock[data-part="${name}"]`).focus();
   });
-  return el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: value }), button));
+  return el('div', {}, el('dt', { textContent: name }), el('dd', {}, onLine(value), button));
 }
 
 const highestSlot = (spells) => Math.max(...Object.keys(spells.Slots));
@@ -544,11 +583,10 @@ function spellList(spells, list) {
   return box;
 }
 
+// Groups start closed. The trait class keeps them as the player left them when the sheet is redrawn.
 function glossary() {
-  return section('Glossary', ...Object.entries(GLOSSARY).flatMap(([group, terms]) => [
-    el('h4', { textContent: group }),
-    facts(Object.entries(terms)),
-  ]));
+  return section('Glossary', ...Object.entries(GLOSSARY).map(([group, terms]) => el('details', { className: 'trait' },
+    el('summary', { textContent: group }), facts(Object.entries(terms)))));
 }
 
 // ---------- Tabs ----------
@@ -636,7 +674,6 @@ function render() {
     el('dt', { textContent: term }), el('dd', { textContent: value }))));
 
   const look = Object.entries(c.Appearance).filter(([, value]) => isSet(value));
-  const { Gold, Silver, Copper } = c.Money;
 
   const appearance = section('Appearance', facts(look));
   appearance.classList.add('appearance');
@@ -646,7 +683,15 @@ function render() {
     ['Tools', c['Tool Proficiencies'].join(', ') || blank()],
     ['Languages', c.Languages.join(', ')],
   ]));
-  proficiencies.classList.add('proficiencies');
+
+  // A spellcaster's first printed page has no room for this across the right, so it is printed under the skills.
+  const printedProficiencies = proficiencies.cloneNode(true);
+  printedProficiencies.id = 'printed-proficiencies';
+
+  // An empty box in whatever space is left under the proficiencies, on screen and in print.
+  const notes = el('div', { className: 'notes' }, section('Notes'));
+  const printedNotes = notes.cloneNode(true);
+  printedNotes.firstChild.id = 'printed-notes';
 
   // Kept in their own wrapper so that printing can start them on the second page.
   const features = (...groups) => el('div', { className: 'features' }, ...groups
@@ -667,7 +712,7 @@ function render() {
   sheet.replaceChildren(
     el('header', { className: 'window' },
       el('div', { className: 'title' },
-        el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', { textContent: c.Level })),
+        el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', {}, levelField())),
         el('h2', { textContent: c.Name })),
       el('dl', { className: 'locks' },
         lockRow('race', race),
@@ -686,21 +731,27 @@ function render() {
           note: (skill) => SKILLS[skill].slice(0, 3),
           expert: c['Expert Skills'],
         })),
-        proficiencies),
-      section('Combat', vitals, facts([
-        ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
-        ['Passive Perception', known(stats['Passive Perception'])],
-        ['Passive Insight', known(stats['Passive Insight'])],
-      ], 'row')),
-      section('Weapons', weaponTable(c.Weapons)),
-      spells.Modifier ? spellcasting(spells, known) : null,
-      spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
-      spells.Modifier ? section('Spell slots', slotTable(spells.Slots)) : null),
+        printedProficiencies,
+        printedNotes),
+      el('div', { className: 'beside' },
+        section('Combat', vitals, facts([
+          ['Passive Perception', known(stats['Passive Perception'])],
+          ['Passive Insight', known(stats['Passive Insight'])],
+          // Always listed, so that heavy armour doesn't add a row.
+          ['Stealth', onLine(stats['Stealth Disadvantage'] && 'Disadvantage')],
+        ], 'row')),
+        section('Weapons', weaponTable(c.Weapons)),
+        spells.Modifier ? spellcasting(spells, known) : null,
+        spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
+        spells.Modifier ? section('Spell slots', slotTable(spells.Slots)) : null,
+        proficiencies,
+        notes)),
     panel('Equipment',
       section('Equipped', equippedList(c.Equipped)),
+      section('Money', el('dl', { className: 'money' }, ...['Platinum', 'Gold', 'Silver', 'Copper'].map((coin) => (
+        el('div', {}, el('dt', { textContent: `${coin}:` }), el('dd', {}, onLine(c.Money[coin]))))))),
       section('Backpack', el('ul', { className: 'items' },
-        ...c.Backpack.map((item) => el('li', { textContent: item })),
-        el('li', { textContent: `${Gold} gold, ${Silver} silver, ${Copper} copper` })))),
+        ...c.Backpack.map((item) => el('li', { textContent: item }))))),
     panel('Features',
       features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]]),
       features(['Class features', c['Class Abilities']])),
@@ -796,6 +847,8 @@ document.getElementById('clear').addEventListener('click', () => {
 });
 
 document.getElementById('level-up').addEventListener('click', levelUp);
+sheet.addEventListener('mousedown', () => { pressed = true; });
+document.addEventListener('mouseup', () => { pressed = false; });
 
 document.getElementById('save').addEventListener('click', () => {
   const query = readForm(character.Seed);

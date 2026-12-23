@@ -11,7 +11,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **Roll a character** makes a new one. Anything picked under Choices is respected; the rest is random.
 - **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
 - **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again.
-- **Level up** takes the character up a level and makes every choice that comes with it: ability scores or a feat, subclass, spells, expertise and so on. Use the dropdowns on the Features tab to change any of them, or the browser's Back button to undo it. Rolling a new character starts again at level 1.
+- **Level up** takes the character up a level and makes every choice that comes with it: ability scores or a feat, subclass, spells, expertise and so on. Use the dropdowns on the Features tab to change any of them, or the browser's Back button to undo it. You can also type a level, higher or lower, over the one beside the character's name. Rolling a new character starts again at level 1.
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
 - **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
 - **Copy link** shares the exact character on screen.

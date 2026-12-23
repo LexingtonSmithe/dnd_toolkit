@@ -93,6 +93,12 @@ function properties(entry) {
 // The larger of two single dice, such as 1d6 and 1d8.
 const largerDie = (dice, other) => (Number(other.split('d')[1]) > Number(dice.split('d')[1]) ? other : dice);
 
+// A melee weapon that can be thrown has two ranges.
+function reachOf(entry) {
+  if (entry.kind !== 'melee') return `${entry.range || entry.thrown}ft`;
+  return entry.thrown ? `Melee or ${entry.thrown}ft` : 'Melee';
+}
+
 function attack(name, entry, count, mods, { proficient, isMonk, traits, bonus, martialDie }) {
   const isMelee = entry.kind === 'melee';
   // Monks can use Dexterity with shortswords and simple one-handed melee weapons.
@@ -107,7 +113,7 @@ function attack(name, entry, count, mods, { proficient, isMonk, traits, bonus, m
   return {
     'Name': name,
     'Quantity': count,
-    'Range': isMelee ? 'Melee' : `${entry.range || entry.thrown}ft`,
+    'Range': reachOf(entry),
     'To Hit': modifier + archery + (proficient ? bonus : 0),
     'Dice': dice,
     'Damage': withBonus(dice, modifier + dueling),
@@ -115,6 +121,16 @@ function attack(name, entry, count, mods, { proficient, isMonk, traits, bonus, m
     'Damage Code': damageCodes[entry.type],
     'Properties': properties(entry),
   };
+}
+
+// Normal range, then long range. Weapons that can't leave the hand have neither.
+const distances = ({ Range: range }) => (range.match(/\d+/g) ?? [0, 0]).map(Number);
+
+// Shortest range first. At the same distance, one that also works in melee goes ahead.
+function byRange(a, b) {
+  const [near, far] = distances(a);
+  const [otherNear, otherFar] = distances(b);
+  return near - otherNear || far - otherFar || b.Range.startsWith('Melee') - a.Range.startsWith('Melee');
 }
 
 function attacks(items, mods, proficiencies, { className, traits, bonus, martialDie }) {
@@ -128,7 +144,7 @@ function attacks(items, mods, proficiencies, { className, traits, bonus, martial
     const fist = { category: 'Simple', kind: 'melee', dice: '1d4', type: 'Bludgeoning' };
     list.push(attack('Unarmed Strike', fist, 1, mods, { proficient: true, isMonk, traits, bonus, martialDie }));
   }
-  return list;
+  return list.sort(byRange);
 }
 
 const label = (name, count) => (count > 1 ? `${name} x${count}` : name);

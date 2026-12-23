@@ -114,15 +114,23 @@ summary::before { content: "+ "; }
 #sheet { display: grid; gap: 1.5rem; }
 #sheet h2 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1; overflow-wrap: anywhere; }
 #sheet header { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.5rem 2.5rem; align-items: center; padding: 1rem; }
+/* Tall enough for a name on two lines, and each choice for two lines too, so the box is the same size for everyone. */
+#sheet header { min-height: 11.4rem; }
 .title { display: flex; align-items: center; gap: 0.5rem 1.5rem; }
 .title h2 { flex: 1; min-width: 0; padding-bottom: 0.4rem; border-bottom: 3px dotted var(--fore); }
 .level { flex: none; display: grid; justify-items: center; gap: 0.2rem; }
 .level dt { order: 1; }
 .level dd { display: grid; place-items: center; width: 4.25rem; height: 4.25rem; border: var(--frame); border-radius: 50%; font-size: 2rem; line-height: 1; }
+.level input { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; font: inherit; line-height: 1; text-align: center; color: inherit; background: none; appearance: textfield; }
+.level input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+@media screen { .level input:hover, .level input:focus { outline: none; background: var(--fore); color: var(--back); } }
+.level input::selection { background: var(--back); color: var(--fore); }
 .locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 .locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
-.locks dt { text-transform: capitalize; }
-.locks dd { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; }
+.locks dt { text-transform: capitalize; line-height: 1; }
+.locks dd { display: flex; align-items: center; gap: 0.5rem; min-height: 2.7rem; line-height: 1; }
+/* Level with the wording on the button, whether or not the row has one */
+.locks dd:not(:has(button)) { padding-right: 5.75rem; } /* keeps the line as long as those beside a button */
 .lock { flex: none; width: 5.25rem; }
 .lock::before { content: "["; }
 .lock::after { content: "]"; }
@@ -137,12 +145,17 @@ summary::before { content: "+ "; }
 .tabs [aria-selected="true"] { background: var(--fore); color: var(--back); }
 
 .panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
-#panel-core { grid-template-columns: 27rem minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; }
-#panel-core .numbers { grid-row: 1 / 6; }
+#panel-core { grid-template-columns: 27rem minmax(0, 1fr); }
+.beside { display: flex; flex-direction: column; gap: 1.5rem; align-self: stretch; min-width: 0; }
+/* Fills the space left beside the skills, and isn't shown if there is too little to write in. Its size never depends on
+   the box inside, so it can't make the page longer. The margin takes back the gap above, for when it isn't shown. */
+.notes { flex: 1; container-type: size; margin-top: -1.5rem; }
+.notes .window { display: none; height: calc(100% - 1.5rem); margin-top: 1.5rem; }
+@container (min-height: 7rem) { .notes .window { display: block; } }
 #panel-character { grid-template-rows: auto 1fr; }
 #panel-character { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 #box-portrait { grid-area: 1 / 2 / 3 / 3; align-self: stretch; min-height: 26rem; }
-#box-equipped, #box-backpack, #box-glossary, .about, .no-spells, .spell-list { grid-column: 1 / -1; }
+#box-equipped, #box-money, #box-backpack, #box-glossary, .about, .no-spells, .spell-list { grid-column: 1 / -1; }
 .features { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
 
 /* Ability boxes run down the side of the saves and skills */
@@ -153,7 +166,7 @@ summary::before { content: "+ "; }
 #roll-scores.wanted { background: var(--fore); color: var(--back); min-height: 3.5rem; }
 #roll-scores.wanted:hover, #roll-scores.wanted:focus-visible { background-color: var(--back) !important; color: var(--fore) !important; }
 .numbers section { grid-column: 2; }
-.numbers .proficiencies { grid-column: 1 / -1; }
+.numbers #printed-proficiencies { grid-column: 1 / -1; }
 .abilities { display: grid; align-content: space-between; gap: 0.75rem; }
 .abilities li { display: grid; justify-items: center; }
 .score { display: flex; justify-content: center; gap: 0.4rem; }
@@ -165,6 +178,10 @@ summary::before { content: "+ "; }
 
 .vitals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
 .vitals .box { align-content: space-between; }
+.money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem 1.5rem; }
+.money div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; min-height: 2rem; }
+@media screen and (max-width: 1000px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print, screen and (max-width: 600px) { .money { grid-template-columns: minmax(0, 1fr); } }
 
 .bonuses li { display: flex; gap: 0.5rem; padding: 0.05rem 0; }
 .bonuses b { width: 1.6rem; text-align: right; }
@@ -186,12 +203,19 @@ summary::before { content: "+ "; }
 .equipped div:nth-child(n + 5) { padding-right: 0; }
 .equipped dd { display: flex; justify-content: space-between; gap: 0.75rem; }
 .dots { letter-spacing: 0.14em; white-space: nowrap; }
+/* The value covers the start of the line, and the dots carry on after it. */
+.on-line { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
+.on-line > * { grid-area: 1 / 1; align-self: end; justify-self: start; }
+.on-line .dots { height: 1lh; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.on-line :not(.dots, .visually-hidden) { position: relative; padding-right: 0.3em; background: var(--back); }
+.row .on-line { width: 7.5rem; }
 .attuned { display: flex; flex: none; gap: 0.4rem; }
 .weapons { width: 100%; border-collapse: collapse; }
 .weapons th, .weapons td { padding: 0 0.6rem 0 0; text-align: left; font-weight: inherit; vertical-align: top; }
 .weapons th:last-child, .weapons td:last-child { padding-right: 0; text-align: right; }
 .weapons thead th { text-decoration: underline; text-underline-offset: 0.2em; padding-bottom: 0.3rem; }
 .weapons abbr { text-decoration: none; }
+#box-proficiencies .facts { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.5rem; }
 #box-spell-summary td:last-child { white-space: nowrap; }
 .spell-counts { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
 .spell-counts th, .spell-counts td { padding: 0; }
@@ -228,9 +252,7 @@ summary::before { content: "+ "; }
 .trait-text li { position: relative; padding-left: 1.25rem; }
 .trait-text li::before { content: "*"; position: absolute; left: 0; }
 
-#box-glossary h4 { margin: 1.5rem 0 0.6rem; font-size: inherit; font-weight: 700; text-transform: uppercase; }
-#box-glossary h4:first-of-type { margin-top: 0; }
-#box-glossary .facts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.9rem 2rem; }
+#box-glossary .facts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.9rem 2rem; padding: 0.4rem 0 1.25rem 1.25rem; }
 .trait-choices { display: grid; gap: 0.35rem; padding: 0.1rem 0 0.6rem 1.25rem; }
 .trait-choices label { display: flex; align-items: center; gap: 0.75rem; }
 .trait-choices span:not(.visually-hidden) { flex: none; width: 9rem; }
@@ -288,6 +310,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 .commands u { text-underline-offset: 0.15em; }
 
 @media screen {
+  #printed-proficiencies, .numbers .notes { display: none; }
   #box-spell-summary tbody tr > * { padding-bottom: 0.3rem; }
 }
 @media screen and (max-width: 1300px) {
@@ -300,7 +323,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .layout { padding: 1rem 0.75rem 2rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel, #panel-core, #panel-character, .locks { grid-template-columns: minmax(0, 1fr); }
-  #panel-core .numbers, #box-portrait { grid-area: auto; }
+  #box-portrait { grid-area: auto; }
   .equipped { grid-template: none; grid-auto-flow: row; }
   .equipped div:nth-child(n) { grid-template-columns: 7.25rem minmax(0, 1fr); padding: 0.1rem 0; border: 0; }
   .tabs button { flex: 1; padding-inline: 0.25rem; }
@@ -318,20 +341,35 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   #dice-hint { min-height: 0; }
   .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .numbers { grid-template-columns: minmax(0, 1fr); }
-  .ability-side, .numbers section, .numbers .proficiencies { grid-area: auto; }
+  .ability-side, .numbers section { grid-area: auto; }
   .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
   .score { flex-direction: column; align-items: center; gap: 0; }
   .commands button { padding-inline: 0.3rem; }
+}
+/* Where the spell boxes are narrow */
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1060px) {
   /* Room for all nine levels of slots */
   .slots:has(thead th:nth-child(6)) { width: 100%; table-layout: fixed; }
   .slots:has(thead th:nth-child(6)) tr > :first-child { width: 3.25rem; padding-right: 0; }
   .slots:has(thead th:nth-child(6)) td { min-width: 0; }
   .slots:has(thead th:nth-child(6)) .circles span { width: 1.2rem; height: 1.2rem; }
   /* The effect goes on a line of its own, under the rest of the row. */
-  #box-spell-summary tr { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3.75rem 6.5rem; }
+  #box-spell-summary tr { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr) 3.75rem 5.5rem; }
   #box-spell-summary tr > :nth-child(4) { grid-area: 2 / 2 / 3 / -1; }
   #box-spell-summary thead :nth-child(4) { display: none; }
   #box-spell-summary td:last-child { white-space: normal; }
+}
+/* Where the table is narrow, properties and damage type go on a second line. */
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1300px) {
+  #box-weapons tr { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 2.25rem 4rem; padding-bottom: 0.3rem; }
+  #box-weapons tr > :nth-child(n + 4) { padding-right: 0; text-align: right; }
+  #box-weapons tr > :nth-child(5) { grid-area: 2 / 4; }
+  #box-weapons tr > :nth-child(6) { grid-area: 2 / 1 / 3 / 4; padding-left: 1rem; text-align: left; }
+  #box-proficiencies .facts { grid-template-columns: minmax(0, 1fr); }
+}
+/* Room for both ranges of a thrown weapon on one line */
+@media screen and (min-width: 950px) and (max-width: 1300px) {
+  #box-weapons tr { grid-template-columns: minmax(0, 1fr) 9rem 2.25rem 4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cursor, .rolling .die { animation: none; }
@@ -341,17 +379,22 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 @media print {
   @page { size: A4; margin: 10mm; }
   :root { color-scheme: light; --back: #fff; --fore: #000; font-size: 9px; }
-  h1, form, dialog, #roll-scores, #show-prepared, #saved, .menu, .tabs, .lock, .about, #box-glossary, .no-spells, footer { display: none; }
+  h1, form, dialog, #roll-scores, #box-proficiencies, #show-prepared, #saved, .menu, .tabs, .lock, .about, #box-glossary, .no-spells, footer { display: none; }
   .layout { display: block; max-width: none; padding: 0; }
   dt, .score span:first-child { letter-spacing: 0; }
   .window { break-inside: avoid; }
+  #sheet header, .locks dd { min-height: 0; }
+  .locks { row-gap: 0.7rem; }
+  .locks dd:not(:has(button)) { padding-right: 0; }
   /* Every tab is printed, in one grid. Numbers run down the left, with the rest beside them in halves or thirds. The
      last of those rows takes up any slack, which goes to the portrait. The second page starts with Appearance. */
   #sheet { grid-template-columns: 27rem repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, auto) 1fr; align-items: start; }
   #sheet > .window, #box-equipped, #box-backpack, .appearance, .features { grid-column: 1 / -1; }
   #sheet > .window { grid-row: 1; }
-  .panel, .panel[hidden] { display: contents !important; }
-  #panel-core .numbers { grid-area: 2 / 1 / 8 / 2; }
+  .panel, .panel[hidden], .beside { display: contents !important; }
+  .beside .notes { display: none; }
+  #panel-core .numbers { grid-area: 2 / 1 / 8 / 2; grid-template-rows: repeat(3, auto) 1fr; align-self: stretch; }
+  .numbers .notes { grid-column: 1 / -1; }
   #box-combat { grid-area: 2 / 2 / 3 / -1; }
   #box-weapons { grid-area: 3 / 2 / 4 / -1; }
   #box-spellcasting { grid-area: 4 / 2 / 5 / -1; }
@@ -363,7 +406,8 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   #box-portrait { grid-area: 7 / 5 / 8 / 8; min-height: 0; }
   #sheet:has(.no-spells) #box-personality, #sheet:has(.no-spells) #box-portrait { grid-row: 4 / 8; }
   #box-equipped { grid-row: 8; }
-  #box-backpack { grid-row: 9; }
+  #box-backpack { grid-area: 9 / 1 / 10 / 6; }
+  #box-money { grid-area: 9 / 6 / 10 / 8; }
   .appearance { grid-row: 10; break-before: page; }
   .features:first-child { grid-row: 11; }
   .features { grid-row: 12; }
@@ -375,7 +419,6 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .spell-list h4 { break-after: avoid; }
   .features .window { columns: 2; column-gap: 2.5rem; }
   /* Columns leave room to write in more. The space below is about the most that fits. */
-  .locks dd { min-height: 0; }
   .items { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); padding-bottom: 8rem; }
   /* Spells take up more of the first page, so everything on it sits closer together. */
   #sheet:has(#box-spell-summary) { row-gap: 0.8rem; }

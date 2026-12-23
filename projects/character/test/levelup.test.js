@@ -120,7 +120,7 @@ test('features that grow are worded for the level', () => {
     return [...c['Racial Abilities'], ...c['Class Abilities']].find((trait) => trait.name.startsWith(name)).description;
   };
   const sources = {
-    'Tools Required': { class: 'Artificer' }, 'Rage': { class: 'Barbarian' }, 'Bardic Inspiration': { class: 'Bard' },
+    'Recipes': { class: 'Chef' }, 'Tools Required': { class: 'Artificer' }, 'Rage': { class: 'Barbarian' }, 'Bardic Inspiration': { class: 'Bard' },
     'Second Wind': { class: 'Fighter' }, 'Martial Arts': { class: 'Monk' }, 'Lay On Hands': { class: 'Paladin' },
     'Favoured Enemy': { class: 'Ranger' }, 'Natural Explorer': { class: 'Ranger' }, 'Expertise': { class: 'Rogue' },
     'Sneak Attack': { class: 'Rogue' }, 'Spellbook': { class: 'Wizard' }, 'Arcane Recovery': { class: 'Wizard' },

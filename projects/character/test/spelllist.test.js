@@ -19,7 +19,7 @@ test('every class and level gets the right number of spells', () => {
     for (const level of levels) {
       for (const seed of ['a', 'b', 'c', 'd', 'e']) {
         const limits = spellLimits(name, level, 3);
-        const spells = list(name, level, 3, seed);
+        const spells = list(name, level, 3, seed).filter((spell) => !spell.granted_by);
         const label = `${name} ${level} ${seed}`;
         const highest = Math.max(0, ...Object.keys(limits.slots));
         const levelled = spells.filter((spell) => spell.level > 0 && !spell.once_a_day);

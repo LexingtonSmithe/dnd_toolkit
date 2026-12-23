@@ -212,6 +212,10 @@ function attacks(items, mods, proficiencies, { className, traits, bonus, martial
     const fist = { category: 'Simple', kind: 'melee', dice: '1d4', type: 'Bludgeoning' };
     list.push(attack('Unarmed Strike', fist, 1, mods, { proficient: true, isMonk, traits, bonus, martialDie }));
   }
+  // A war chef's blade comes with the subclass, so it isn't in their starting equipment.
+  if (traits.includes('Butcher\'s Blade')) {
+    list.push(attack('Butcher\'s Blade', weapons.Greatsword, 1, mods, { proficient: true, isMonk, traits, bonus, martialDie }));
+  }
   return list.sort(byRange);
 }
 

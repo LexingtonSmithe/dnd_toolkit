@@ -9,10 +9,19 @@ import { druidCantrips } from './library/choices.js';
 import progression, {
   HIGH_ELF_CANTRIP, landSpells, racialSpells as racialLibrary, subclassExtras, subclassSpells,
 } from './library/spellcasting.js';
-import spells from './library/spells.js';
+import officialSpells from './library/spells.js';
+import recipes, { coreRecipes, recipeDuration } from './library/recipes.js';
 
 const MAX_TEXT_LENGTH = 64;
 const SPELL_CHOICES = ['random', 'optimal', 'none'];
+
+// Recipes go in among the 1st-level spells. The official ones stay in the order they were,
+// since random picks depend on it.
+const isRecipe = (spell) => recipes.includes(spell);
+const spells = [...officialSpells];
+for (const recipe of recipes) {
+  spells.splice(spells.findIndex((spell) => spell.level > 1 || (spell.level === 1 && spell.name > recipe.name)), 0, recipe);
+}
 
 const highestSlot = (limits) => Math.max(0, ...Object.keys(limits.slots).map(Number));
 
@@ -31,6 +40,7 @@ function pickSpells(rng, options, howMany, wanted) {
 // What to pick first when choosing optimally on reaching a level: the class's entry from
 // corespells.js to begin with, then strong spells, the highest that can be cast first.
 function wantedAt(className, now, highest) {
+  if (className === 'Chef') return coreRecipes;
   if (now === 1) return coreSpells[className];
   const strong = spells.filter((spell) => strongSpells.includes(spell.name));
   return {
@@ -69,7 +79,7 @@ function learnSpells(rng, className, subclass, level, total, { extra = [], optim
     learned = learned.filter((spell) => !isFree(spell, now));
     const learn = (howMany, anyClass) => {
       const options = spells.filter((spell) => spell.level >= 1 && spell.level <= highest
-        && (anyClass || spell.classes.includes(className) || extra.includes(spell.name))
+        && ((anyClass && !isRecipe(spell)) || spell.classes.includes(className) || extra.includes(spell.name))
         && !learned.includes(spell) && !isFree(spell, now));
       learned.push(...pickSpells(rng, options, howMany, wanted));
     };
@@ -168,13 +178,14 @@ function freeSpellList(allFree, level) {
  * `once_a_day` marks a warlock's high-level spells, which don't use slots.
  */
 function createSpellList({
-  class: className, subclass, level, modifier, modifierAt = () => modifier, natureCantrip, land, free = [], choice = 'random', chosen = {}, seed = createSeed(),
+  class: className, subclass, level, modifier, modifierAt = () => modifier, natureCantrip, land, free: given = [], choice = 'random', chosen = {}, seed = createSeed(),
 }) {
   const limitsAt = (now) => spellLimits(className, now, modifierAt(now), subclass);
   const limits = spellLimits(className, level, modifier, subclass);
   if (!limits) throw new OptionError(`${className} doesn't cast spells`);
   const stream = (part) => createRng(`${seed}:${part}`);
-  const { rituals } = progression[className];
+  const { rituals, gives = [] } = progression[className];
+  const free = [...given, ...gives];
   const onList = spells.filter((spell) => spell.classes.includes(className));
 
   const extra = [...(subclassSpells[subclass] || [])];
@@ -197,7 +208,7 @@ function createSpellList({
   const isOwn = (spell) => onList.includes(spell) || (limits.known !== null && extra.includes(spell.name));
   const secrets = secretsBy(className, subclass, level);
   const canLearn = learns === null ? [] : toChoose(spells.filter((spell) => spell.level >= 1 && spell.level <= highest
-    && (secrets > 0 || isOwn(spell))));
+    && ((secrets > 0 && !isRecipe(spell)) || isOwn(spell))));
   const cantripOptions = toChoose(onList.filter((spell) => spell.level === 0));
 
   const isCantrip = (name) => cantripOptions.some((spell) => spell.name === name);
@@ -257,6 +268,7 @@ function createSpellList({
       .filter((spell) => known.has(spell) || onOffer.includes(spell))
       .map((spell) => ({
         ...spell,
+        ...(isRecipe(spell) && { duration: recipeDuration(spell, level) }),
         description: spellText(spell, level, highest),
         known: known.has(spell),
         prepared: prepared.has(spell),

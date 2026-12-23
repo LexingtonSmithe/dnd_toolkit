@@ -164,6 +164,56 @@ export default [
       "Lore"
     ]
   },
+  // chef
+  {
+    "name": "Chef",
+    "added_later": true,
+    "description": "Chefs go adventuring for the ingredients. They work magic into their food, so a slice of cake can close a wound and a bowl of curry can join minds. In a pinch, the pan and the knives do a good deal more than cook.\nThis is a homebrew class, not one from the official books.",
+    "primary_ability": "Wisdom",
+    "stat_weighting": ['Wisdom', 'Dexterity', 'Constitution', 'Strength', 'Charisma', 'Intelligence'],
+    "hit_die": 8,
+    "starting_proficiencies": [
+      "Light Armour",
+      "Simple Weapons",
+      "Cooking Weapons"
+    ],
+    "proficiency_choices": {
+      "how_many": 2,
+      "choices": [
+        "Medicine",
+        "Nature",
+        "Perception",
+        "Performance",
+        "Sleight Of Hand",
+        "Survival"
+      ]
+    },
+    "tool_proficiencies": [
+      "Cooks utensils"
+    ],
+    "traits": [
+      {
+        "name": "Recipes",
+        "description": "Your recipes are listed as spells. Each spell slot is one recipe you can make during a long rest with your cookbook and chef's pouch to hand.\nYou can make your Wisdom modifier + 1 (minimum of 1), choosing any you know and repeating them if you like. Making new ones spoils any that are left.\nAnyone holding a recipe can use a bonus action and a free hand to eat it, or to feed it to a willing, conscious creature within 5 feet.\nDifferent recipes work together, but the same one eaten twice doesn't add up. They always use your spell save DC and attack bonus, and their damage is magical."
+      },
+      {
+        "name": "Culinary Arts",
+        "description": "Your proficiency bonus is doubled for ability checks that use your cook's utensils.\nYou can also fight with them:\n* Pan: adds 2 to your AC while you wield it, which the AC on this sheet leaves out\n* Chef's knives: when you fight with one in each hand, you add your ability modifier to the damage of the second attack\n* Ladle: while you hold it, you can feed a recipe to a creature up to 30 feet away, which uses its reaction to catch and eat it"
+      }
+    ],
+    "spellcasting":{
+      "modifier": "Wisdom"
+    },
+    "saving_throws": [
+      "Dexterity",
+      "Wisdom"
+    ],
+    "subclass_level": 3,
+    "subclasses": [
+      "Head Chef",
+      "War Chef"
+    ]
+  },
   // cleric
   {
     "name": "Cleric",

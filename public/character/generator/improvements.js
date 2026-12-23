@@ -85,4 +85,4 @@ function settleImprovement({ choose, picked }, stream, known, level, later) {
   return { name: `Level ${level} Improvement: ${feat.name}`, description, choices };
 }
 
-export { SCORES, suggestPoints, settleImprovement };
+export { SCORES, suggestPoints, suggestFeatAbility, settleImprovement };

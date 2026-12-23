@@ -41,9 +41,10 @@ function cantripShorthand({ name, description }, effect, level) {
 /**
  * A spell's description for a character of this level. `highestSlot` is the level of
  * their best spell slot: with nothing above the spell's own level, what a higher slot
- * would do is left out.
+ * would do is left out. A Chef's recipes word themselves.
  */
 function spellText(spell, level, highestSlot) {
+  if (typeof spell.description === 'function') return spell.description(level);
   if (spell.level === 0) return cantripText(spell, level);
   if (highestSlot > spell.level) return spell.description;
   return spell.description.split(/(?<=\.) /)

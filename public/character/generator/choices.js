@@ -3,6 +3,7 @@
 // it can be changed.
 import { SKILLS, MAX_LEVEL } from './character.js';
 import spells from './library/spells.js';
+import { suggestFeatAbility } from './improvements.js';
 import { pools, boons } from './library/options.js';
 import {
   languages, enemies, humanoids, HUMANOIDS, terrains, dragons, knowledgeSkills, natureSkills, druidCantrips,
@@ -23,7 +24,9 @@ const CHOICE_NAMES = [
   'fighting_style_2', 'circle_land', 'pact_boon',
   ...numbered('metamagic', 4), ...numbered('invocation', 8), ...numbered('infusion', 12),
   'hunters_prey', 'defensive_tactics', 'multiattack', 'hunters_defence',
-  ...IMPROVEMENT_LEVELS.flatMap((level) => [`improvement_${level}`, ...numbered(`ability_${level}`, 2)]),
+  ...IMPROVEMENT_LEVELS.flatMap((level) => [
+    `improvement_${level}`, ...numbered(`ability_${level}`, 2), ...(level === 4 ? ['practised_ability'] : []), // gained at level 5
+  ]),
   ...numbered('mastered_spell', 2), ...numbered('signature_spell', 2),
 ];
 
@@ -201,6 +204,16 @@ const SETTLE = {
     return { choices };
   },
 
+  'Practised Chef': ({ choose }, known) => {
+    const options = ['Constitution', 'Wisdom'].filter((ability) => known.scores[ability] < 20);
+    if (!options.length) return {};
+    const choices = choose([{ name: 'practised_ability', label: 'Ability' }], options, {
+      order: [suggestFeatAbility(known.scores, known.priority, options)],
+    });
+    known.scores[choices[0].value] += 1;
+    return { choices, extra: `+1 ${choices[0].value}. The scores on this sheet already include this.` };
+  },
+
   'Pact Boon': ({ choose }, known, stream) => {
     const choices = choose([{ name: 'pact_boon', label: 'Boon' }], Object.keys(boons));
     known.boon = choices[0].value;
@@ -279,7 +292,7 @@ function settleTrait(chooser, known, stream, trait) {
   if (trait.pool) return settlePool(chooser, known, stream, trait);
   if (!Object.hasOwn(SETTLE, trait.name)) return trait;
   const { choices, extra } = SETTLE[trait.name](chooser, known, stream);
-  return { ...trait, description: [trait.description, extra].filter(Boolean).join('\n'), choices };
+  return { ...trait, description: [trait.description, extra].filter(Boolean).join('\n'), ...(choices && { choices }) };
 }
 
 export { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, settleFromSpells };

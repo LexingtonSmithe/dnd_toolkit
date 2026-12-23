@@ -269,6 +269,20 @@ export default [
     "starting_proficiencies": [],
     "traits": []
   },
+  // chef - head chef
+  {
+    "name": "Head Chef",
+    "description": "Head Chefs run a battle the way they run a kitchen: loudly, precisely and with everyone where they should be. Their friends hit harder for it, and nobody goes hungry.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // chef - war chef
+  {
+    "name": "War Chef",
+    "description": "War Chefs see little difference between a kitchen and a battlefield. They carry a carving knife the size of a greatsword, and they know exactly where to cut.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
   // druid - land
   {
     "name": "Land",

@@ -1,12 +1,14 @@
 import { cantripShorthand } from './spelltext.js';
 import shorthand from './library/spellshorthand.js';
 import spells from './library/spells.js';
+import { recipeShorthand } from './library/recipes.js';
 
 const MOST_SHOWN = 5;
 const MOST_CANTRIPS = 2; // above level 1, while there are other spells to show
 
 // Damage and healing matter most in a fight, then other spells that use a slot, then minor cantrips.
 function rank({ level, name }) {
+  if (Object.hasOwn(recipeShorthand, name)) return /^\d/.test(recipeShorthand[name](1)[0]) ? 0 : 1;
   if (!Object.hasOwn(shorthand, name) || /^(\d|Weapon attack)/.test(shorthand[name][0])) return 0;
   return level ? 1 : 2;
 }
@@ -31,7 +33,10 @@ function readShorthand({ description, range }) {
   return [`${dice}${(plus ?? '').replaceAll(' ', '')} ${type}${ending}`, size ? `${size}ft ${shape}` : 'See Spells'];
 }
 
-const shorthandFor = (spell) => (Object.hasOwn(shorthand, spell.name) ? shorthand[spell.name] : readShorthand(spell));
+function shorthandFor(spell, characterLevel) {
+  if (Object.hasOwn(recipeShorthand, spell.name)) return recipeShorthand[spell.name](characterLevel);
+  return Object.hasOwn(shorthand, spell.name) ? shorthand[spell.name] : readShorthand(spell);
+}
 
 /**
  * Up to five spells in shorthand, in the order given. `modifier` is the spellcasting
@@ -39,7 +44,7 @@ const shorthandFor = (spell) => (Object.hasOwn(shorthand, spell.name) ? shorthan
  * character's.
  */
 function summariseSpells(list, modifier, characterLevel = 1) {
-  const known = list.filter(shorthandFor);
+  const known = list.filter((spell) => shorthandFor(spell, characterLevel));
   const sorted = [...known].sort(compare);
   const spare = characterLevel > 1 ? sorted.filter((spell) => spell.level === 0).slice(MOST_CANTRIPS) : [];
   const shown = new Set([...sorted.filter((spell) => !spare.includes(spell)), ...spare].slice(0, MOST_SHOWN));
@@ -47,7 +52,7 @@ function summariseSpells(list, modifier, characterLevel = 1) {
   if (modifier) sum = modifier > 0 ? `+${modifier}` : `${modifier}`;
   return known.filter((spell) => shown.has(spell)).map((spell) => {
     const { level, name, range } = spell;
-    const [words, targets, reach] = shorthandFor(spell);
+    const [words, targets, reach] = shorthandFor(spell, characterLevel);
     // The character's own copy of a cantrip no longer says how its dice grow, so look it up.
     const effect = level ? words : cantripShorthand(spells.find((entry) => entry.name === name), words, characterLevel);
     return {

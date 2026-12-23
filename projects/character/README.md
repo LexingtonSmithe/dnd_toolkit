@@ -1,6 +1,6 @@
 # Rapid Character Maker
 
-Rolls random D&D characters using the Player's Handbook options, plus the artificer. Keep the parts you like, reroll the rest, then level them up as far as 20.
+Rolls random D&D characters using the Player's Handbook options, plus the artificer and a homebrew chef. Keep the parts you like, reroll the rest, then level them up as far as 20.
 
 Ability scores can be arranged to suit the class, or rolled in order if you want a dragonborn rogue with no dexterity and high wisdom. Probably just use it as inspiration...
 
@@ -72,9 +72,13 @@ Both character endpoints accept these optional parameters. Unknown values return
 - Hit points go up by the average of the hit die, rounded up, plus the Constitution modifier.
 - An improvement raises the class's most important ability until it reaches 20, then the next. If one point is enough to raise its modifier, the other point goes to another ability, ideally one whose modifier it also raises.
 - About a third of improvements are a feat instead, and all of them once the most important ability is 20. Random feats are ones that suit the character. Any they qualify for can be chosen.
-- Classes that choose a subclass after level 1 have one each, from the SRD where it has one. Multiclassing isn't covered.
+- Classes that choose a subclass after level 1 have one each, from the SRD where it has one. The chef has two. Multiclassing isn't covered.
 
 Later features are in `public/generator/library/advancement.js`, feats in `feats.js` and the lists some features choose from in `options.js`.
+
+### Chef
+
+A chef's recipes are 1st-level spells, in `public/generator/library/recipes.js`. They are kept apart from `spells.js` so that no other class can learn them. The number known is on the class table, and each spell slot is one recipe to make during a long rest. Recipes have no school, so theirs is `Recipe`, and their source is `D&D Wiki`.
 
 ### Spell lists
 
@@ -110,6 +114,8 @@ On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the li
 The typeface is Handjet, used under the SIL Open Font License (`public/fonts/handjet-LICENSE.txt`).
 
 ## Credits
+
+The Chef's rules follow the [Chef (5e Class)](https://www.dandwiki.com/wiki/Chef_(5e_Class)) page by the contributors to D&D Wiki, available under the GNU Free Documentation License 1.3. The wording here is original. This credit is also at the foot of the site.
 
 This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

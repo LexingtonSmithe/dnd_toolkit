@@ -124,6 +124,7 @@ export const racialSpells = {
 // `rituals` is where a class with Ritual Casting can cast them from: spells it has
 // ready ('prepared', which includes spells known) or anything in its 'spellbook'.
 // `magical_secrets` are the levels when new spells can come from any class.
+// `gives` lists spells that come free with the class, as { spell, by, from }.
 export default {
   Artificer: { caster: 'half', starts: 1, cantrips: 2, more_cantrips: [10, 14], prepares: 1 / 2, rituals: 'prepared' },
   Bard: {
@@ -134,6 +135,15 @@ export default {
     known: [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 15, 16, 18, 19, 19, 20, 22, 22, 22],
     rituals: 'prepared',
     magical_secrets: [10, 14, 18],
+  },
+  // Recipes are 1st-level spells, one more at every level.
+  Chef: {
+    caster: 'recipes',
+    starts: 1,
+    cantrips: 0,
+    more_cantrips: [],
+    known: Array.from({ length: 20 }, (_, i) => i + 3),
+    gives: [{ spell: 'Goodberry', by: 'Chef (Healing Dish)', from: 3 }],
   },
   Cleric: { caster: 'full', starts: 1, cantrips: 3, more_cantrips: [4, 10], prepares: 1, rituals: 'prepared' },
   Druid: { caster: 'full', starts: 1, cantrips: 2, more_cantrips: [4, 10], prepares: 1, rituals: 'prepared' },

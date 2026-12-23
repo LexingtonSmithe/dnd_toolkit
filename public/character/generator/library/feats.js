@@ -37,5 +37,5 @@ export default [
   { name: 'Skulker', needs: ({ scores }) => scores.Dexterity >= 13, suits: ({ skills }) => skills.includes('Stealth'), description: 'You can hide when only lightly obscured, missing with a ranged weapon doesn\'t give you away, and dim light doesn\'t hinder your Perception checks that rely on sight.' },
   { name: 'Tavern Brawler', abilities: ['Strength', 'Constitution'], suits: fights, description: 'You are proficient with improvised weapons, your unarmed strikes deal at least 1d4 damage, and you can try to grapple as a bonus action after hitting with either.' },
   { name: 'Tough', description: 'Your hit point maximum increases by twice your level. The hit points on this sheet already include it.' },
-  { name: 'War Caster', needs: ({ casts }) => casts, description: 'You have advantage on saves to keep concentration, can perform a spell\'s gestures with your hands full, and can cast a 1-action spell at a single creature as an opportunity attack.' },
+  { name: 'War Caster', needs: ({ casts }) => casts, suits: ({ className }) => className !== 'Chef', description: 'You have advantage on saves to keep concentration, can perform a spell\'s gestures with your hands full, and can cast a 1-action spell at a single creature as an opportunity attack.' },
 ];

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import spells from '../public/generator/library/spells.js';
+import recipes from '../public/generator/library/recipes.js';
 import classes from '../public/generator/library/classes.js';
 import { spellLimits } from '../public/generator/spellcasting.js';
 import { createCharacter } from '../public/generator/builder.js';
@@ -40,7 +41,7 @@ test('every spell is complete', () => {
 test('every spellcasting class has enough cantrips and first level spells to choose from', () => {
   for (const { name, spellcasting } of classes) {
     if (!spellcasting.modifier) continue;
-    const known = (level) => spells.filter((spell) => spell.level === level && spell.classes.includes(name)).length;
+    const known = (level) => [...spells, ...recipes].filter((spell) => spell.level === level && spell.classes.includes(name)).length;
     const limits = spellLimits(name, 1, 5);
     assert.ok(known(0) >= limits.cantrips, name);
     assert.ok(known(1) >= (limits.spellbook ?? limits.known ?? limits.prepared), name);

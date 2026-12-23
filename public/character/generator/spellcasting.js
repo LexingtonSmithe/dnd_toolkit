@@ -7,7 +7,11 @@ function pactSlots(level) {
   return { [Math.min(5, Math.ceil(level / 2))]: count };
 }
 
-function slotsFor(caster, level) {
+// A chef's slots are the recipes they can make in a long rest.
+const recipeSlots = (level, abilityModifier) => ({ 1: Math.max(1, abilityModifier + Math.ceil(level / 2)) });
+
+function slotsFor(caster, level, abilityModifier) {
+  if (caster === 'recipes') return recipeSlots(level, abilityModifier);
   if (caster === 'pact') return pactSlots(level);
   const row = fullCasterSlots[(caster === 'half' ? Math.ceil(level / 2) : level) - 1];
   return Object.fromEntries(row.map((count, i) => [i + 1, count]));
@@ -43,7 +47,7 @@ function spellLimits(className, level, abilityModifier, subclass) {
 
   return {
     cantrips: rules.cantrips + rules.more_cantrips.filter((from) => level >= from).length + extra('cantrips'),
-    slots: casting ? slotsFor(rules.caster, level) : {},
+    slots: casting ? slotsFor(rules.caster, level, abilityModifier) : {},
     slots_return_on: pact ? 'short rest' : 'long rest',
     known: rules.known ? rules.known[level - 1] + extra('known') : null,
     prepared,

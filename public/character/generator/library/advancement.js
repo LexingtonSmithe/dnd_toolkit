@@ -26,6 +26,11 @@ const strike = (type) => ({
 });
 const potentSpellcasting = { level: 8, name: 'Potent Spellcasting', description: 'You add your Wisdom modifier to the damage you deal with any cleric cantrip.' };
 
+// How good a chef's treats are, and how many they make.
+const proficiency = (level) => 1 + Math.ceil(level / 4);
+const CHEF_SKILLS = ['Medicine', 'Nature', 'Perception', 'Performance', 'Sleight Of Hand', 'Survival'];
+
+// A feature can also have `saves` and `skills` it makes the character proficient in.
 const classFeatures = {
   Artificer: [
     { level: 2, name: 'Infuse Item', pool: 'infusions', at: [2, 2, 2, 2, 6, 6, 10, 10, 14, 14, 18, 18], description: ({ level }) => `After a long rest, you can turn nonmagical objects into magic items by touching them. Up to ${by(level, [[2, 'two'], [6, 'three'], [10, 'four'], [14, 'five'], [18, 'six']])} can be infused at once, each with a different infusion you know.` },
@@ -57,6 +62,16 @@ const classFeatures = {
     { level: 6, name: 'Countercharm', description: 'As an action, you can perform until the end of your next turn. You and friendly creatures within 30 feet who can hear you have advantage on saving throws against being frightened or charmed.' },
     { level: 10, name: 'Magical Secrets', description: ({ level }) => `You have learned ${by(level, [[10, 'two'], [14, 'four'], [18, 'six']])} spells that can come from any class. They count as bard spells for you, and are included in your spells known.` },
     { level: 20, name: 'Superior Inspiration', description: 'When you roll initiative and have no uses of Bardic Inspiration left, you regain one use.' },
+  ],
+  Chef: [
+    { level: 2, name: 'Gourmet Senses', description: 'You have advantage on Wisdom and Intelligence checks that rely on smell or taste.' },
+    { level: 3, name: 'Healing Dish', description: ({ level }) => `You can cast goodberry without a slot, ${Math.floor(level / 2) === 1 ? 'once' : `${Math.floor(level / 2)} times`} between long rests. ${level >= 5 ? `Each of your berries restores ${by(level, [[5, 2], [10, 3], [15, 4], [20, 5]])} hit points instead of 1.` : 'It is included in your spell list.'}` },
+    { level: 5, name: 'Practised Chef', description: ({ level }) => `You have the benefits of the Chef feat.\nDuring a short rest, you can cook for up to ${4 + proficiency(level)} creatures. Each that spends a Hit Die to regain hit points regains an extra 1d8.\nWith an hour's work, or during a long rest, you can bake ${level >= 8 ? 'treats, as described under Speedy Treats' : `${proficiency(level)} treats that last 8 hours. Eating one is a bonus action and gives ${proficiency(level)} temporary hit points`}.` },
+    { level: 8, name: 'Speedy Treats', description: ({ level }) => `You make ${2 * proficiency(level)} treats at a time, and they never go off. Eating one is a bonus action and gives ${Math.floor(1.5 * proficiency(level))} temporary hit points.` },
+    { level: 10, name: 'Fast Food', description: 'During a long rest, you can make extra recipes equal to half your Wisdom modifier, rounded down (at least one). They spoil 10 minutes after the rest ends.\nThe spell slots on this sheet leave these out.' },
+    { level: 12, name: 'Well Fed Soldiers Will Win The War', description: 'While you are with your party, they travel twice as fast, finish long rests in half the time and can\'t be surprised.' },
+    { level: 16, name: 'Enchanted Entrée', description: 'You can make up to three entrées between long rests. Whoever eats one:\n* Regains the use of one ability that returns after a short rest\n* Regains one spell slot of 5th level or lower\n* Adds 2 to one ability score of their choice for 5 minutes' },
+    { level: 20, name: 'Master Chef', skills: CHEF_SKILLS, description: 'Once a day during a short rest, you can replace as many recipes eaten since your last long rest as your Wisdom modifier.\nYou are proficient in every skill a chef can choose, which are already included on this sheet.' },
   ],
   Cleric: [
     { level: 2, name: 'Channel Divinity', description: ({ level }) => `You can channel divine energy to fuel magical effects: Turn Undead, and one from your domain.\nYou can do this ${by(level, [[2, 'once'], [6, 'twice'], [18, 'three times']])} between rests. You regain expended uses after a short or long rest.` },
@@ -161,6 +176,21 @@ const subclassFeatures = {
     { level: 3, name: 'Cutting Words', description: 'When a creature you can see within 60 feet makes an attack roll, ability check or damage roll, you can use your reaction and a use of Bardic Inspiration to subtract the die from it.\nIt has no effect if the creature can\'t hear you or can\'t be charmed.' },
     { level: 6, name: 'Additional Magical Secrets', description: 'You have learned two more spells that can come from any class. They count as bard spells for you, and are included in your spells known.' },
     { level: 14, name: 'Peerless Skill', description: 'When you make an ability check, you can use Bardic Inspiration on yourself, adding the die to the check. You can choose to after rolling, but before you are told whether you succeed.' },
+  ],
+  // chef
+  'Head Chef': [
+    { level: 3, name: 'Leading Chef', saves: ['Charisma'], description: 'You are proficient in Charisma saving throws. The saves on this sheet already include it.\nYou have advantage on attack rolls while an ally is within 5 feet of you.' },
+    { level: 5, name: 'Cook Commander', description: ({ level }) => `When you take the Attack action, you can give up one of your attacks and use a bonus action to direct a friendly creature who can see or hear you. It makes one weapon attack at once, adding your proficiency bonus to the damage.\nYou can do this ${proficiency(level)} times between long rests.` },
+    { level: 10, name: 'Chef\'s Assistant', description: 'A willing creature can use an action to help you prepare food. You then make twice as many treats, goodberries or recipes, or three times as many if it is proficient with cook\'s utensils.' },
+    { level: 14, name: 'Chef Patron', skills: ['Deception', 'Intimidation', 'Persuasion'], description: ({ level }) => `You are proficient in Deception, Intimidation and Persuasion, which are already included on this sheet.\nYou can summon ${level >= 17 ? 'two chef assistants, who act' : 'a chef assistant, who acts'} on your turn and can be given orders as a bonus action. ${level >= 17 ? 'They have' : 'It has'} the statistics of a thug, but with your alignment, proficiency with cook's utensils, and chef's knives and a pan for weapons.` },
+    { level: 17, name: 'Culinary Captain', description: 'Two creatures can help you prepare food at once. You then make three times as many items, or four times as many if either is proficient with cook\'s utensils.' },
+  ],
+  'War Chef': [
+    { level: 3, name: 'Butcher\'s Blade', saves: ['Strength'], description: 'You have a greatsword in the shape of a carving knife, and are proficient with it. It is listed with your weapons.\nWhen you score a critical hit with it, the target must succeed on a DC 14 Constitution saving throw or bleed, taking 1d6 damage at the start of its next turn.\nYou are also proficient in Strength saving throws. The saves on this sheet already include it.' },
+    { level: 5, name: 'Salt In The Wound', description: ({ level }) => `Your chef's knives deal an extra ${by(level, [[5, 2], [10, 3], [14, 4], [17, 5]])}d4 acid damage, but only on the first hit if you attack more than once. A creature hit this way has disadvantage on the saving throw to keep its concentration.` },
+    { level: 10, name: 'Violent Chopping', description: 'You can attack twice, instead of once, whenever you take the Attack action on your turn.' },
+    { level: 14, name: 'Dextrous Hands', description: 'You can fight with two weapons using any melee weapons that aren\'t two-handed.\nYou can draw or stow two of your cook\'s utensils at a time instead of one.' },
+    { level: 17, name: 'Corpse Butcher', description: 'Whenever you kill a creature that isn\'t a construct, you can have a creature near you regain hit points equal to half the slain creature\'s hit point maximum.' },
   ],
   // cleric
   Knowledge: [
@@ -291,6 +321,7 @@ const grown = {
   // classes
   'Tools Required': (text, { level }) => text
     .replace('new set of 1st-level artificer spells. The number is your Intelligence modifier (minimum of 1).', `new set of artificer spells, of any level you have slots for. The number is your Intelligence modifier + ${Math.floor(level / 2)} (minimum of 1).`),
+  'Recipes': (text, { level }) => text.replace('Wisdom modifier + 1 (', `Wisdom modifier + ${Math.ceil(level / 2)} (`),
   'Rage': (text, { level }) => text
     .replace('gain a +2 bonus', `gain a +${by(level, [[1, 2], [9, 3], [16, 4]])} bonus`)
     .replace('You can rage twice before you must finish a long rest.', level >= 20

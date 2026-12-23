@@ -40,6 +40,10 @@ export const weapons = {
   'Whip': weapon('Martial', 'melee', '1d4', 'Slashing', { finesse: true, reach: true }),
   // Martial ranged
   'Longbow': weapon('Martial', 'ranged', '1d8', 'Piercing', { heavy: true, range: '150/600', twoHanded: true }),
+  // From a chef's utensils
+  'Pan': weapon('Cooking', 'melee', '1d8', 'Bludgeoning', { twoHanded: true }),
+  'Chef\'s Knife': weapon('Cooking', 'melee', '1d4', 'Slashing', { finesse: true, light: true, thrown: '30/90' }),
+  'Ladle': weapon('Cooking', 'ranged', '1d4', 'Bludgeoning', { range: '30/120' }),
 };
 
 export const damageCodes = { Bludgeoning: 'BLUD', Piercing: 'PIER', Slashing: 'SLSH' };
@@ -80,6 +84,10 @@ export const kits = {
       packs("Diplomat's", "Entertainer's"),
       [['Lute'], ['Flute'], ['Drum'], ['Lyre']],
     ],
+  },
+  Chef: {
+    always: ['Pan', ["Chef's Knife", 10], 'Ladle', "Cook's utensils", 'Cookbook', "Chef's pouch"],
+    choices: [[['Iron pot'], [['Rations', 5]]], packs("Scholar's", "Explorer's")],
   },
   Cleric: {
     always: ['Shield', 'A holy symbol'],

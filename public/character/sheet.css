@@ -9,10 +9,13 @@
   #printed-proficiencies, .numbers .notes { display: none; }
   #box-spell-summary tbody tr > * { padding-bottom: 0.3rem; }
 }
-@media screen and (max-width: 1300px) {
+/* Too narrow for all five in a row at the same size */
+@media screen and (max-width: 1350px) {
   .vitals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .vitals .box { grid-column: span 2; }
   .vitals .tally { grid-column: span 3; }
+}
+@media screen and (max-width: 1300px) {
   /* Each slot's name goes above its item, as the columns are too narrow for both. */
   .equipped div { grid-template-columns: minmax(0, 1fr); padding-block: 0.35rem; }
   #sheet header { grid-template-columns: minmax(0, 1fr); }
@@ -95,6 +98,8 @@
   #panel-core .numbers { grid-area: 2 / 1 / 8 / 2; grid-template-rows: repeat(3, auto) 1fr; align-self: stretch; }
   .numbers .notes { grid-column: 1 / -1; }
   .combat-row { grid-area: 2 / 2 / 3 / -1; }
+  .vitals { gap: 0.4rem; }
+  .tally small { font-size: 1.2rem; }
   #box-weapons { grid-area: 3 / 2 / 4 / -1; }
   #box-spellcasting { grid-area: 4 / 2 / 5 / -1; }
   #box-spell-summary { grid-area: 5 / 2 / 6 / -1; }

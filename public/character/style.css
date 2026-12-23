@@ -187,12 +187,10 @@ summary::before { content: "+ "; }
 .combat-row { display: grid; grid-template-columns: minmax(0, 1fr) 14.5rem; gap: 1.5rem; }
 .facts.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.2rem 2rem; }
 .pairs div { display: flex; justify-content: space-between; gap: 0.5rem; }
-.vitals { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr) repeat(2, minmax(0, 1.8fr)); gap: 0.6rem; }
+.vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, 1.55fr)); gap: 0.6rem; }
 .vitals abbr { text-decoration: none; }
 .vitals .box { position: relative; }
 .shield-mark { position: absolute; right: 0.1em; bottom: 0.1em; line-height: 0; }
-/* Moves the number over to make room. */
-.vitals dd:has(.shield-mark) { padding-right: 0.4em; }
 .shield-mark svg { width: 0.36em; height: 0.42em; fill: currentColor; fill-rule: evenodd; shape-rendering: crispEdges; }
 #box-combat { display: grid; } /* its boxes fill the height */
 .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -250,6 +248,9 @@ summary::before { content: "+ "; }
 .slots td { min-width: 3rem; padding: 0; vertical-align: top; }
 .circles { display: grid; justify-items: center; gap: 0.35rem; }
 .circles span { width: 1.6rem; height: 1.6rem; border: 2px solid var(--fore); border-radius: 50%; }
+/* Only a chef has more than four of one level, so there is room to go across. */
+.slots .circles.many { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+.slots:has(.many) thead td, .slots:has(.many) thead th { text-align: left; }
 /* Outlined rather than filled, to go easy on ink */
 .spell-list h4, .spell-list h5 { margin: 0; font-size: inherit; font-weight: 700; }
 .spell-list h4 { margin: 1.25rem 0 0.5rem; text-decoration: underline; text-underline-offset: 0.2em; }

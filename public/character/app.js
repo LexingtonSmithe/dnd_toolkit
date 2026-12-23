@@ -465,15 +465,16 @@ function spellCounts(cantrips, others) {
 }
 
 // A circle to fill in as each slot is spent, under each spell level the character has slots for.
-function slotTable(slots) {
+// A chef's depend on an ability score, so `waiting` says when that is still to be rolled.
+function slotTable(slots, waiting) {
   const levels = Object.entries(slots);
   const row = (title, cell) => el('tr', {}, el('th', { scope: 'row', textContent: title }), ...levels.map(cell));
   return el('table', { className: 'slots' },
     el('thead', {}, row('Level', ([level]) => el('th', { scope: 'col', textContent: level }))),
     el('tbody', {},
-      row('Slots', ([, count]) => el('td', {},
+      row('Slots', ([, count]) => (waiting ? el('td', { textContent: UNKNOWN }) : el('td', {},
         el('span', { className: 'visually-hidden', textContent: count }),
-        el('div', { className: 'circles', 'aria-hidden': 'true' }, ...Array.from({ length: count }, () => el('span')))))));
+        el('div', { className: count > 4 ? 'circles many' : 'circles', 'aria-hidden': 'true' }, ...Array.from({ length: count }, () => el('span'))))))));
 }
 
 function spellcasting(spells, known) {
@@ -604,7 +605,8 @@ function spellList(spells, list) {
   // How many can be prepared depends on an ability score, so nothing is marked before rolling.
   const waiting = prepares && needsScores();
   const notes = [];
-  if (spells.Modifier && !prepares) notes.push(`Every spell a ${character.Class.Class} knows is always prepared.`);
+  if (character.Class.Class === 'Chef') notes.push('Each spell slot is one recipe to make during a long rest. Choose any you know, more than once if you like.');
+  else if (spells.Modifier && !prepares) notes.push(`Every spell a ${character.Class.Class} knows is always prepared.`);
   if (waiting) notes.push('Roll the ability scores to see which spells are prepared.');
   if ('Spellbook' in spells) notes.push('Rituals can be cast from the spellbook without being prepared.');
   const filtered = Boolean(spells.Modifier) && onlyPrepared;
@@ -790,7 +792,7 @@ function render() {
         section('Weapons', weaponTable(c.Weapons)),
         spells.Modifier ? spellcasting(spells, known) : null,
         spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
-        spells.Modifier ? section('Spell slots', slotTable(spells.Slots)) : null,
+        spells.Modifier ? section('Spell slots', slotTable(spells.Slots, charClass === 'Chef' && needsScores())) : null,
         proficiencies,
         notes)),
     panel('Equipment',

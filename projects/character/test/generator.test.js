@@ -80,7 +80,7 @@ test('subraces and subclasses appear only where they belong, and all turn up', (
     const c = createCharacter({ seed: 'a', class: name, level });
     assert.ok(later.includes(c.Class['Sub-Class']), name);
     assert.equal(createCharacter({ seed: 'a', class: name, level: level - 1 }).Class['Sub-Class'], 'None');
-    seen.add(c.Class['Sub-Class']);
+    for (const seed of seeds.slice(0, 20)) seen.add(createCharacter({ seed, class: name, level }).Class['Sub-Class']);
   }
   for (const entry of [...subraces, ...subclasses]) assert.ok(seen.has(entry.name), entry.name);
 });
@@ -92,13 +92,13 @@ test('high elves receive their cantrip', () => {
 
 // Saved characters pick from these lists by position, so their lengths must not change.
 test('adding a class leaves most old characters in theirs', () => {
-  // Classes these seeds gave before the artificer was added.
+  // Classes these seeds gave before the artificer and chef were added.
   const before = {
-    'old-0': 'Wizard',
     'old-1': 'Bard',
     'old-2': 'Warlock',
     'old-3': 'Bard',
     'old-4': 'Sorcerer',
+    'old-5': 'Monk',
   };
   for (const [seed, name] of Object.entries(before)) assert.equal(createCharacter({ seed }).Class.Class, name, seed);
   const counts = {};
@@ -308,7 +308,7 @@ test('every choice is made, and every option offered can be picked', () => {
     { class: 'Fighter' }, { class: 'Rogue' }, { class: 'Ranger' }, { class: 'Ranger', favoured_enemy: 'Humanoids (two kinds)' },
     { class: 'Cleric', subclass: 'Knowledge' }, { class: 'Cleric', subclass: 'Nature' },
     { class: 'Sorcerer', subclass: 'Draconic Bloodline' }, { class: 'Barbarian', race: 'Elf', subrace: 'High Elf' },
-    ...['Artificer', 'Bard', 'Druid', 'Fighter', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'].map((name) => ({ class: name, level: 20 })),
+    ...['Artificer', 'Bard', 'Chef', 'Druid', 'Fighter', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'].map((name) => ({ class: name, level: 20 })),
   ]) {
     for (const seed of seeds.slice(0, base.level ? 2 : 15)) {
       const first = createCharacter({ seed, ...base });

@@ -199,8 +199,10 @@ function chooseLaterTraits(chooser, stream, known, charClass, subclass, settle) 
     const gained = [...classFeatures[charClass.name], ...((subclass && subclassFeatures[subclass.name]) || [])]
       .filter((trait) => trait.level === now);
     for (const trait of gained) {
-      const { level, ...rest } = settle(describeTrait(trait, known.level));
+      const { level, saves = [], skills = [], ...rest } = settle(describeTrait(trait, known.level));
       traits.push(rest);
+      known.saves = unique(known.saves, saves);
+      known.skills.push(...skills.filter((skill) => !known.skills.includes(skill)));
     }
     for (const { skill } of known.laterSkills.filter(({ from }) => from === now)) {
       if (!known.skills.includes(skill)) known.skills.push(skill);

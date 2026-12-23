@@ -18,12 +18,12 @@ function summariseSpells(list, modifier) {
   let sum = '';
   if (modifier) sum = modifier > 0 ? `+${modifier}` : `${modifier}`;
   return known.filter((spell) => shown.has(spell)).map(({ level, name, range }) => {
-    const [effect, targets] = shorthand[name];
+    const [effect, targets, reach] = shorthand[name];
     return {
       level,
       name,
       // The size of an area is in its targets.
-      range: range.replace(/ \(.*\)$/, '').replace(/ feet$/, 'ft'),
+      range: reach ?? range.replace(/ \(.*\)$/, '').replace(/ feet$/, 'ft'),
       effect: effect.replace('{mod}', sum),
       targets,
     };

@@ -9,7 +9,7 @@ const named = (...names) => spells.filter((spell) => names.includes(spell.name))
 test('every cantrip and 1st-level spell has a short effect and targets', () => {
   assert.deepEqual(Object.keys(shorthand), spells.filter((spell) => spell.level < 2).map((spell) => spell.name));
   for (const [name, entry] of Object.entries(shorthand)) {
-    assert.equal(entry.length, 2, name);
+    assert.ok(entry.length === 2 || entry.length === 3, name);
     assert.ok(entry.every((text) => text && text.length <= 28), name);
   }
 });
@@ -26,6 +26,14 @@ test('the summary shows five at most, damage and healing first', () => {
   const list = named('Guidance', 'Light', 'Sacred Flame', 'Bane', 'Bless', 'Burning Hands', 'Cure Wounds', 'Command');
   assert.deepEqual(summariseSpells(list, 3).map((spell) => spell.name), ['Sacred Flame', 'Bane', 'Bless', 'Burning Hands', 'Cure Wounds']);
   assert.deepEqual(summariseSpells([], 3), []);
+});
+
+test('a range of Self only goes with the caster or an area around them', () => {
+  for (const spell of spells.filter(({ name }) => Object.hasOwn(shorthand, name))) {
+    const [{ range, targets }] = summariseSpells([spell], 0);
+    if (range === 'Self') assert.match(targets, /^Self|within|cone|cube|line$/i, spell.name);
+  }
+  assert.equal(summariseSpells(named('Lightning Lure'), 0)[0].range, '15ft');
 });
 
 test('ranges are short and healing includes the modifier', () => {

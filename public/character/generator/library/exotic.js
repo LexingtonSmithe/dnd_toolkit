@@ -15,11 +15,10 @@
 // - `looks`: replaces parts of the appearance, each picked from a list
 // A trait can have a `level` when it arrives after level 1.
 import { proficiency } from './steps.js';
-import { languages as allLanguages } from './choices.js';
+import { darkvision, anyLanguage } from './shared.js';
 
 const trait = (name, description, more) => ({ name, description, ...more });
 
-const darkvision = trait('Darkvision', "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey.");
 const superiorDarkvision = trait('Superior Darkvision', "You can see in dim light within 120 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey.");
 const amphibious = trait('Amphibious', 'You can breathe air and water.');
 const powerfulBuild = trait('Powerful Build', 'You count as one size larger when working out how much you can carry, push, drag or lift.');
@@ -27,8 +26,6 @@ const sunlightSensitivity = trait('Sunlight Sensitivity', 'You have disadvantage
 const flight = trait('Flight', "Your wings give you a flying speed equal to your walking speed. You can't use it while wearing medium or heavy armour.");
 const feyKind = trait('Fey', 'Your creature type is fey rather than humanoid, so spells that only affect humanoids don\'t work on you.');
 const resistance = (name, type) => trait(name, `You have resistance to ${type} damage.`);
-
-const anyLanguage = (number = 1) => ({ number, languages: allLanguages.filter((language) => language !== 'Common') });
 
 // Spells from a race: a cantrip to begin with, then others once a day each.
 const innate = (name, ability, { start, later = [], note }) => trait(name, ({ level }) => {
@@ -286,7 +283,7 @@ export const exoticRaces = [
     ages: [24, 200], feet: [3, 3], kilos: [20, 40], abilities: [0, 0, 1, 0, 0, 2], size: 'Small',
     grows: { level: 5, size: 'Medium', inches: 24, kilos: 25 },
     skill_bonuses: ['Persuasion'], languages: ['Common', 'Goblin'],
-    additional_languages: { number: 1, languages: allLanguages.filter((language) => !['Common', 'Goblin'].includes(language)) },
+    additional_languages: anyLanguage(),
     looks: { Skin: ['Green', 'Pale Green', 'Blue Green', 'Dark Green'] },
     traits: [
       trait('Black Blood Healing', 'When you roll a 1 or 2 on a hit die you spend during a short rest, you can reroll it and must use the new roll.'),

@@ -17,7 +17,7 @@ const words = {
   Rogue: { word: 'Archetype' },
   Sorcerer: { word: 'Origin' },
   Warlock: { word: 'Patron' },
-  Wizard: { word: 'Tradition' },
+  Wizard: { word: 'School' },
 };
 
 const subclassWord = (className) => words[className]?.word ?? 'Subclass';

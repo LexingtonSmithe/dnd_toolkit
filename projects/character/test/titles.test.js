@@ -20,7 +20,7 @@ test('subclasses use the word their class does', () => {
     'Life domain': ['Cleric', 'Life'], 'Circle of the Land': ['Druid', 'Land'], 'Circle of Dreams': ['Druid', 'Dreams'],
     'Path of the Berserker': ['Barbarian', 'Berserker'], 'Path of Wild Magic': ['Barbarian', 'Path Of Wild Magic'],
     'Way of Mercy': ['Monk', 'Mercy'], 'Oath of the Crown': ['Paladin', 'Crown'], 'College of Lore': ['Bard', 'Lore'],
-    'The Fiend patron': ['Warlock', 'The Fiend'], 'Head Chef subclass': ['Chef', 'Head Chef'],
+    'The Fiend patron': ['Warlock', 'The Fiend'], 'Evocation school': ['Wizard', 'Evocation'], 'Head Chef subclass': ['Chef', 'Head Chef'],
   };
   for (const [title, parts] of Object.entries(titles)) assert.equal(subclassTitle(...parts), title);
   assert.equal(subclassLabel('Druid', 'None'), 'Circle');

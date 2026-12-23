@@ -1,6 +1,7 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
 import { exoticRaces } from './exotic.js';
+import { darkvision, anyLanguage } from './shared.js';
 
 // `type` is 'standard' for the Player's Handbook races, or 'exotic' for those in exotic.js.
 const standardRaces = [
@@ -33,10 +34,7 @@ const standardRaces = [
     ],
     "additional_languages": {},
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Dwarven Resilience",
         "description": "You have advantage on saving throws against poison, and you have resistance against poison damage."
@@ -77,10 +75,7 @@ const standardRaces = [
     ],
     "additional_languages": {},
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Fey Ancestry",
         "description": "You have advantage on saving throws against being charmed, and magic can't put you to sleep."
@@ -161,26 +156,7 @@ const standardRaces = [
     "languages": [
       "Common"
     ],
-    "additional_languages": {
-      "number": 1,
-      "languages": [
-        "Dwarvish",
-        "Elvish",
-        "Giant",
-        "Gnomish",
-        "Goblin",
-        "Halfling",
-        "Orc",
-        "Abyssal",
-        "Celestial",
-        "Draconic",
-        "Deep Speech",
-        "Infernal",
-        "Primordial",
-        "Sylvan",
-        "Undercommon"
-      ]
-    },
+    "additional_languages": anyLanguage(),
     "traits": [],
     "subraces": []},
   // dragonborn
@@ -249,10 +225,7 @@ const standardRaces = [
     ],
     "additional_languages": {},
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Gnome Cunning",
         "description": "You have advantage on all Intelligence, Wisdom, and Charisma saving throws against magic."
@@ -288,31 +261,9 @@ const standardRaces = [
       "Elvish",
       "Common"
     ],
-    "additional_languages": {
-      "number": 1,
-      "languages": [
-        "Dwarvish",
-        "Elvish",
-        "Giant",
-        "Gnomish",
-        "Goblin",
-        "Halfling",
-        "Orc",
-        "Abyssal",
-        "Celestial",
-        "Draconic",
-        "Deep Speech",
-        "Infernal",
-        "Primordial",
-        "Sylvan",
-        "Undercommon"
-      ]
-    },
+    "additional_languages": anyLanguage(),
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Fey Ancestry",
         "description": "You have advantage on saving throws against being charmed, and magic can't put you to sleep."
@@ -346,10 +297,7 @@ const standardRaces = [
     ],
     "additional_languages": {},
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Savage Attacks",
         "description": "When you score a critical hit with a melee weapon attack, you can roll one of the weapon's damage dice one additional time and add it to the extra damage of the critical hit."
@@ -385,10 +333,7 @@ const standardRaces = [
     ],
     "additional_languages": {},
     "traits": [
-      {
-        "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
-      },
+      darkvision,
       {
         "name": "Hellish Resistance",
         "description": "You have resistance to fire damage."

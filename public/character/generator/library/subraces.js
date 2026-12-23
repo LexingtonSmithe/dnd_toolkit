@@ -1,6 +1,7 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
 import { exoticSubraces } from './exotic.js';
+import { anyLanguage } from './shared.js';
 
 const standardSubraces = [
   // hill dwarf
@@ -49,25 +50,7 @@ const standardSubraces = [
       "Longbows"
     ],
     "languages": [],
-    "additional_languages": {
-      "number": 1,
-      "languages": [
-        "Dwarvish",
-        "Giant",
-        "Gnomish",
-        "Goblin",
-        "Halfling",
-        "Orc",
-        "Abyssal",
-        "Celestial",
-        "Draconic",
-        "Deep Speech",
-        "Infernal",
-        "Primordial",
-        "Sylvan",
-        "Undercommon"
-      ]
-    },
+    "additional_languages": anyLanguage(),
     "traits": [],
     "choice": "high_elf_cantrip",
     "choose_one": [

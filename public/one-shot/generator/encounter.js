@@ -1,4 +1,4 @@
-import { byId, CR_XP, dangers, factions, hazards, levels, rooms, settings, statblock, suits, threats } from './tables.js';
+import { byId, CR_XP, dangers, describe, factions, hazards, levels, rooms, settings, statblock, suits, threats } from './tables.js';
 import { newSeed, pick, pickGrouped, stream } from './random.js';
 import { render } from './template.js';
 
@@ -67,6 +67,23 @@ function buildGroups({ members, budget, partySize, role, next }) {
   return { groups: [...counts].map(([member, count]) => ({ member, count, leader: member === leader })), spent };
 }
 
+const SAME = /(folk|Drow|Merrow|Sahuagin|Spawn|Oni|Erinyes|Triceratops)$/;
+const ODD = { 'Animated Armor': 'Suits of Animated Armor', Efreeti: 'Efreet', 'Violet Fungus': 'Violet Fungi', 'Knife in the Dark': 'Knives in the Dark' };
+export function plural(name) {
+  if (ODD[name]) return ODD[name];
+  const [, first, rest = ''] = name.match(/^(.*?)( of .*)?$/);
+  if (SAME.test(first)) return name;
+  if (/olf$/.test(first)) return `${first.slice(0, -1)}ves${rest}`;
+  if (/[^aeiou]y$/.test(first)) return `${first.slice(0, -1)}ies${rest}`;
+  return `${first}${/(s|x|ch|sh)$/.test(first) ? 'es' : 's'}${rest}`;
+}
+
+/** How many of each there are, such as "2 Imps and 6 Lemures". */
+function groupText(groups) {
+  const each = groups.map(({ member, count }) => (member.unique ? member.name : `${count} ${count === 1 ? member.name : plural(member.name)}`));
+  return [each.slice(0, -1).join(', '), each.at(-1)].filter(Boolean).join(' and ');
+}
+
 export function generateEncounter(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, role = 'climax', turn = 0 } = params;
@@ -102,8 +119,9 @@ export function generateEncounter(params) {
     threat: { id: lever.id, name: lever.name, summary: lever.summary },
     setting: { id: settingId, name: byId(settings, settingId).name, arena: byId(settings, settingId).arena },
     faction: { id: faction.id, name: faction.name, style: faction.style },
+    group: groupText(groups),
     enemies: groups.map(({ member, count, leader }) => ({
-      name: member.name, count, cr: member.cr,
+      name: member.name, description: describe(member.name), count, cr: member.cr,
       beast: member.beast, leader, statblock: member.block,
     })),
     tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },

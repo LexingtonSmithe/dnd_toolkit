@@ -47,7 +47,8 @@ function condense(m) {
     scores: ABILITIES.map((a) => m[a]),
     saves: proficient('saving-throw'), skills: proficient('skill'),
     vulnerable: list(m.damage_vulnerabilities), resists: list(m.damage_resistances), immune: list(m.damage_immunities),
-    unaffected: m.condition_immunities.map((c) => c.name.toLowerCase()).join(', ') || undefined,
+    // The source sometimes lists blinded twice, where the rules say blinded and deafened.
+    unaffected: m.condition_immunities.map((c) => c.name.toLowerCase()).map((c, i, all) => (c === 'blinded' && all.indexOf(c) < i ? 'deafened' : c)).join(', ') || undefined,
     senses: Object.entries(m.senses).map(([k, v]) => `${k.replaceAll('_', ' ').replace('perception', 'Perception')} ${v}`).join(', '),
     languages: m.languages || 'none',
     cr: CR[m.challenge_rating] ?? String(m.challenge_rating),

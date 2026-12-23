@@ -2,8 +2,9 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
+import { details, vitals } from '../public/stats.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
@@ -321,5 +322,33 @@ test('the Markdown download has every room and no gaps', () => {
     const text = toMarkdown(oneShot({ challenge }));
     assert.deepEqual(text.match(/^## (\w+)/gm), ['## Script', '## 1', '## 2', '## 3', '## 4', '## 5']);
     assert.doesNotMatch(text, /undefined|\[object/);
+  }
+});
+
+test('every enemy has a one-line description', () => {
+  for (const { members } of factions) for (const { name } of members) {
+    assert.ok(describe(name)?.length <= 100, name);
+    assert.match(describe(name), /^[A-Z].*\.$/);
+  }
+});
+
+test('stat blocks say everything once', () => {
+  const said = (name) => Object.fromEntries([...vitals(statblock(name)), ...details(statblock(name))]);
+  assert.deepEqual([said('Imp')['Immune to'], said('Imp').AC, said('Imp').HP], ['fire, poison', '13', '10 (3d4 + 3)']);
+  assert.equal(said('Lemure')['Immune to'], 'fire, poison, charmed, frightened');
+  assert.equal(said('Mage').AC, '12, 15 (with mage armour)');
+  for (const { members } of factions) for (const m of members) {
+    const block = statblock(m.block ?? m.name);
+    const facts = Object.fromEntries(details(block));
+    assert.ok(!('Skills' in facts) && !/poisoned/.test(facts['Immune to']), m.name);
+    const list = block.unaffected?.split(', ') ?? [];
+    assert.equal(new Set(list).size, list.length, m.name);
+  }
+});
+
+test('the room says how many enemies there are', () => {
+  for (const { id } of factions) for (const role of ['guardian', 'climax']) {
+    const { group, enemies } = generateEncounter({ seed: 'n', level: 5, partySize: 4, danger: 'moderate', threat: 'balanced', faction: id, role });
+    for (const { name, count } of enemies) assert.ok(group.includes(count > 1 ? `${count} ` : name), group);
   }
 });

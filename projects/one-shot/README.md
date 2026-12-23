@@ -19,7 +19,7 @@ npm test
 - **Lock** keeps the goal, setting, enemies, tone or villain when you generate again. The hook and time of day have their own locks on the Script tab, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
 - **Tabs**: the first is the script, with the intro, both outros, the premise and the quest giver. The wording can be edited. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Your wording stays in this browser.
-- **Stat blocks**: every enemy has its full stat block.
+- **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
@@ -75,11 +75,11 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 - Room 2 has `obstacles` (skill checks as a group), `roleplay` (social, one person or a `crowd`) and `puzzles`. Each has ways through and a cost.
 - Nobody wants or hides anything that isn't in the story. `stakes.js` has the quest giver's side: a line for the intro, a want, a secret and the room where it turns up. Each social challenge in `rooms.js` has a `person` with their own, and `npcs.js` has the villain's.
 - `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
-- For a new enemy, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
+- For a new enemy, add a line about it to `descriptions.js`, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
 
 ## Making another app like this
 
-Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js` and `public/statblock.js` can go too, if it needs them.
+Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js`, `public/stats.js` and `public/statblock.js` can go too, if it needs them.
 
 - `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs, dark mode and print.
 - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.

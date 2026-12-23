@@ -219,7 +219,7 @@ const fightNotes = ({ encounter, villainRole }) => [
   villainRole ? lead('The villain', villainRole) : null,
   encounter.notes.length ? el('p', { textContent: encounter.notes.join(' ') }) : null,
 ];
-const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, `${enemy.name} × ${enemy.count}`));
+const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description));
 
 // The dropdown swaps in one particular entry. The button rolls another.
 function swap(room) {
@@ -250,7 +250,7 @@ function eventBox(title, room, ...rest) {
 }
 
 function entranceBoxes(room) {
-  return pair(eventBox('At the entrance', room, lead(room.encounter.tactic.name, room.encounter.tactic.text)),
+  return pair(eventBox('At the entrance', room, lead('Enemies', `${room.encounter.group}.`), lead(room.encounter.tactic.name, room.encounter.tactic.text)),
     section('The guards', stack(...fightNotes(room), ...room.checks.map((check) => lead(check.name, check.text)))));
 }
 
@@ -269,7 +269,7 @@ function setbackBoxes(room) {
 
 function climaxBoxes(room) {
   const { tactic, specialRule, threat } = room.encounter;
-  return pair(eventBox(room.name, room, lead(tactic.name, tactic.text),
+  return pair(eventBox(room.name, room, lead('Enemies', `${room.encounter.group}.`), lead(tactic.name, tactic.text),
     specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null),
   section('The fight', stack(...fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)))));
 }

@@ -39,12 +39,11 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
 /* Stat blocks */
 .statblock > p { margin-bottom: 0.7rem; }
-.scores { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
-.scores .box { align-content: start; }
-.scores dd { font-size: 2rem; }
-.scores .dice { width: 100%; text-decoration-thickness: 2px; }
-.scores .score { font-size: inherit; }
-.scores .box:nth-child(-n + 2) { align-content: space-evenly; background: var(--fore); color: var(--back); }
+.vitals, .abilities { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.vitals { font-size: 1.25em; }
+.abilities { margin-bottom: 0.7rem; font-size: 0.85em; }
+:is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
+:is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
 .columns { columns: 2; column-gap: 2.5rem; }
 .columns > * { margin-bottom: 0.6rem; }
 .columns > :last-child { margin-bottom: 0; }
@@ -58,7 +57,6 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 }
 @media screen and (max-width: 700px) {
   .swap p:first-of-type { margin-left: 0; }
-  .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
@@ -76,11 +74,11 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .panel > .swap { margin-top: 0.4rem; break-after: avoid; }
   .pair { break-inside: avoid; gap: 1.2rem; }
   .statblock:has(.columns > :nth-child(9)) { break-inside: auto; } /* the long ones can run on to the next page */
-  .scores, .entry { break-inside: avoid; }
+  .entry { break-inside: avoid; }
   select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
   .swap select { flex: none; width: auto; min-width: 0; }
   .dice { text-decoration: none; font-weight: inherit; }
-  .boxes dd, .scores dd { font-size: 1.5rem; }
+  .boxes dd { font-size: 1.5rem; }
   textarea { min-height: 14rem; border: 0; }
   textarea::placeholder { color: transparent; }
 }

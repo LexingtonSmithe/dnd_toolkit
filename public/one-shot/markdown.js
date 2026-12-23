@@ -1,4 +1,6 @@
 // The Markdown download.
+import { abilities, details, signed, vitals } from './stats.js';
+
 const read = (text) => text.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n');
 const lead = (label, text) => `**${label}${label.endsWith('?') ? '' : ':'}** ${text}`;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -12,34 +14,23 @@ const person = (title, n) => [
   ...(n.scene ? [lead(n.scene.name, `This comes up in room ${n.scene.room}.`)] : []),
 ];
 
-const ABILITIES = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
-const withModifier = (score) => {
-  const bonus = Math.floor((score - 10) / 2);
-  return `${score} (${bonus < 0 ? '−' : '+'}${Math.abs(bonus)})`;
-};
-
-function statBlock(title, b) {
+function statBlock({ name: title, description, statblock: b }) {
   const group = (name, list) => (list ? [`**${name}**`, ...list.map((e) => `***${e.name}.*** ${e.text.replaceAll('\n', '  \n')}`)] : []);
-  const lines = [
-    ['Armour class', b.armour], ['Hit points', `${b.hp} (${b.dice})`], ['Speed', b.speed], ['Saves', b.saves], ['Skills', b.skills],
-    ['Weak to', b.vulnerable], ['Resists', b.resists], ['Immune to', b.immune], ['Can’t be', b.unaffected], ['Senses', b.senses], ['Languages', b.languages],
-  ].filter(([, value]) => value);
   return [
-    `#### ${title}`, `*${b.name} stat block. ${b.kind}. CR ${b.cr}*`,
-    lines.map(([name, value]) => `- ${lead(name, value)}`).join('\n'),
-    [ABILITIES, ABILITIES.map(() => '---'), b.scores.map(withModifier)].map((row) => `| ${row.join(' | ')} |`).join('\n'),
+    `#### ${title}`, description,
+    vitals(b).map(([name, value]) => `**${name}** ${value}`).join(' · '),
+    abilities(b).map(({ short, bonus }) => `${short} ${signed(bonus)}`).join(' · '),
+    details(b).map(([name, value]) => `- ${lead(name, value)}`).join('\n'),
     ...group('Traits', b.traits), ...group('Actions', b.actions), ...group('Reactions', b.reactions), ...group('Legendary actions, 3 a round', b.legendary),
   ];
 }
 
 const fight = ({ encounter: e, villainRole }) => [
-  '### Enemies',
-  ['| Enemy | No. | AC | HP | CR |', '| --- | --- | --- | --- | --- |', ...e.enemies.map((m) => (
-    `| ${m.name}${m.leader ? ' (leads)' : ''} | ${m.count} | ${m.statblock.ac} | ${m.statblock.hp} | ${m.cr} |`))].join('\n'),
+  '### Enemies', `${e.group}.`,
   lead('How they fight', e.faction.style),
   ...(villainRole ? [lead('The villain', villainRole)] : []),
   ...e.notes,
-  ...e.enemies.flatMap((m) => statBlock(m.name, m.statblock)),
+  ...e.enemies.flatMap((m) => statBlock(m)),
 ];
 
 // What to say, what happens, then who is there.

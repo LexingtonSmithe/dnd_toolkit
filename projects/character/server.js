@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createCharacter, listOptions, readOptions, OptionError } from './public/generator/builder.js';
+import { createSpellList, readSpellListOptions } from './public/generator/spelllist.js';
 import { createRng, createSeed, rollStatDice } from './public/generator/utils.js';
 import { ABILITIES, skillModifiers } from './public/generator/character.js';
 
@@ -39,6 +40,10 @@ api.get('/generateCharacterLite', (req, res) => {
       'Starting Equipment': character['Starting Equipment'],
     },
   });
+});
+
+api.get('/generateSpellList', (req, res) => {
+  res.json({ data: createSpellList(readSpellListOptions(req.query)) });
 });
 
 api.get('/rollStats', (req, res) => {

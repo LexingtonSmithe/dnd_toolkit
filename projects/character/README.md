@@ -45,6 +45,7 @@ Security headers are set in `public/_headers`. The JSON API below is not part of
 | `/api/options` | Every race, class, background, alignment and score method |
 | `/api/generateCharacter` | A full character with descriptions and stats |
 | `/api/generateCharacterLite` | No stats, for using your own system |
+| `/api/generateSpellList` | Random spells for a class at any level |
 | `/api/rollStats` | Just ability scores and skills |
 
 Both character endpoints accept these optional parameters. Unknown values return a 400 error.
@@ -57,6 +58,23 @@ Both character endpoints accept these optional parameters. Unknown values return
 | `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
 | `seed` | Up to 64 characters. The same seed and choices give the same character |
 | `fighting_style`, `favoured_enemy`, `expertise_1` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
+
+### Spell lists
+
+For example, `/api/generateSpellList?class=Wizard&level=5&modifier=4`. Missing or unknown values return a 400 error, as does a class that doesn't cast spells.
+
+| Parameter | Values |
+| --- | --- |
+| `class` | A spellcasting class from `/api/options` |
+| `level` | 1 to 20 |
+| `modifier` | The class's spellcasting ability modifier, -5 to 10 |
+| `seed` | Optional. The same seed and values give the same list |
+
+The result has the spell `slots` and a list of `spells`: the ones a Bard, Ranger, Sorcerer or Warlock knows, a Wizard's spellbook, or every spell another class can prepare. Known cantrips are included. Each spell has these flags:
+
+- `prepared`: ready to cast. Always true for cantrips and for classes that know their spells; otherwise chosen at random.
+- `ritual_casting`: can be cast as a ritual now. Wizards can do this with any ritual in their book, so other spells are prepared first. Other classes with Ritual Casting need the spell prepared or known.
+- `once_a_day`: a Warlock's 6th to 9th-level spell, cast without a slot.
 
 ## Shortcuts and font
 

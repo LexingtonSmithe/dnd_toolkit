@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import app from '../server.js';
+import { createSpellList } from '../public/generator/spelllist.js';
+import { spellLimits } from '../public/generator/spellcasting.js';
+import progression from '../public/generator/library/spellcasting.js';
+
+const levels = Array.from({ length: 20 }, (_, i) => i + 1);
+const list = (className, level, modifier = 3, seed = 'a') => (
+  createSpellList({ class: className, level, modifier, seed }).spells);
+const count = (spells, test) => spells.filter(test).length;
+
+test('every class and level gets the right number of spells', () => {
+  for (const name of Object.keys(progression)) {
+    for (const level of levels) {
+      for (const seed of ['a', 'b', 'c', 'd', 'e']) {
+        const limits = spellLimits(name, level, 3);
+        const spells = list(name, level, 3, seed);
+        const label = `${name} ${level} ${seed}`;
+        const highest = Math.max(0, ...Object.keys(limits.slots));
+        const levelled = spells.filter((spell) => spell.level > 0 && !spell.once_a_day);
+
+        assert.equal(new Set(spells.map((spell) => spell.name)).size, spells.length, label);
+        assert.equal(count(spells, (spell) => spell.level === 0), limits.cantrips, label);
+        assert.ok(spells.every((spell) => spell.level > 0 || spell.prepared), label);
+        assert.ok(levelled.every((spell) => spell.level <= highest), label);
+        assert.equal(count(levelled, (spell) => spell.prepared), limits.known ?? limits.prepared, label);
+        if (limits.known !== null) assert.equal(levelled.length, limits.known, label);
+        if (limits.spellbook !== null) assert.equal(levelled.length, limits.spellbook, label);
+        assert.deepEqual(spells.filter((spell) => spell.once_a_day).map((spell) => spell.level), limits.once_a_day, label);
+        if (name !== 'Bard' || level < 10) assert.ok(spells.every((spell) => spell.classes.includes(name)), label);
+      }
+    }
+  }
+});
+
+test('spells are only learned once they could be cast', () => {
+  for (let i = 0; i < 200; i++) {
+    for (const [name, total] of [['Wizard', (level) => 6 + 2 * (level - 1)], ['Sorcerer', (level) => level + 1]]) {
+      // By level 9, only what was learned at that level can be 5th level.
+      const high = count(list(name, 9, 3, `s${i}`), (spell) => spell.level === 5);
+      assert.ok(high <= total(9) - total(8), `${name} s${i}`);
+    }
+  }
+});
+
+test('ritual casting follows the class', () => {
+  const rituals = (name) => levels.flatMap((level) => list(name, level)).filter((spell) => spell.ritual);
+  for (const name of ['Artificer', 'Bard', 'Cleric', 'Druid']) {
+    assert.ok(rituals(name).some((spell) => spell.ritual_casting), name);
+    assert.ok(rituals(name).every((spell) => spell.ritual_casting === spell.prepared), name);
+  }
+  assert.ok(rituals('Wizard').length && rituals('Wizard').every((spell) => spell.ritual_casting));
+  for (const name of ['Paladin', 'Ranger', 'Sorcerer', 'Warlock']) {
+    assert.ok(rituals(name).every((spell) => !spell.ritual_casting), name);
+  }
+});
+
+test('wizards prepare rituals only when nothing else is left', () => {
+  for (const level of levels) {
+    for (const modifier of [0, 5, 10]) {
+      const spells = list('Wizard', level, modifier).filter((spell) => spell.level > 0);
+      if (spells.some((spell) => spell.ritual && spell.prepared)) {
+        assert.ok(spells.every((spell) => spell.ritual || spell.prepared));
+      }
+      const { prepared, spellbook } = spellLimits('Wizard', level, modifier);
+      assert.equal(count(spells, (spell) => spell.prepared), Math.min(prepared, spellbook));
+    }
+  }
+});
+
+test('spell list API', async (t) => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => server.close());
+  const get = async (query) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/generateSpellList?${query}`);
+    return { status: res.status, body: await res.json() };
+  };
+
+  const { status, body } = await get('class=Cleric&level=3&modifier=-1&seed=x');
+  assert.equal(status, 200);
+  assert.deepEqual([body.data.class, body.data.level, body.data.modifier], ['Cleric', 3, -1]);
+  assert.deepEqual(body.data.slots, { 1: 4, 2: 2 });
+  assert.equal(count(body.data.spells, (spell) => spell.prepared), 3 + 2);
+  assert.deepEqual((await get('class=Cleric&level=3&modifier=-1&seed=x')).body, body);
+  assert.notDeepEqual((await get('class=Cleric&level=3&modifier=-1&seed=y')).body.data.spells, body.data.spells);
+  assert.ok((await get('class=Bard&level=1&modifier=3')).body.data.seed);
+  assert.deepEqual((await get('class=Paladin&level=1&modifier=3')).body.data.spells, []);
+
+  for (const query of [
+    '', 'class=Wizard', 'class=Wizard&level=1', 'class=Robot&level=1&modifier=1', 'class=Fighter&level=1&modifier=1',
+    'class=__proto__&level=1&modifier=1', 'class=Wizard&level=0&modifier=1', 'class=Wizard&level=21&modifier=1',
+    'class=Wizard&level=1.5&modifier=1', 'class=Wizard&level=1&modifier=11', 'class=Wizard&level=1&modifier=x',
+    'class=Wizard&class=Bard&level=1&modifier=1', `class=Wizard&level=1&modifier=1&seed=${'x'.repeat(65)}`,
+  ]) {
+    const bad = await get(query);
+    assert.equal(bad.status, 400, query);
+    assert.ok(bad.body.error, query);
+  }
+});

@@ -1,6 +1,6 @@
 # Rapid Character Maker
 
-Rolls random D&D characters using the Player's Handbook options, plus the artificer and a homebrew chef. Keep the parts you like, reroll the rest, then level them up as far as 20.
+Rolls random D&D characters using the Player's Handbook options, plus the artificer, a homebrew chef and the subclasses from Xanathar's Guide to Everything, Tasha's Cauldron of Everything and the Sword Coast Adventurer's Guide. Keep the parts you like, reroll the rest, then level them up as far as 20.
 
 Ability scores can be arranged to suit the class, or rolled in order if you want a dragonborn rogue with no dexterity and high wisdom. Probably just use it as inspiration...
 
@@ -19,7 +19,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
 
-Links and saved characters store a seed and your choices, not the finished sheet. Changing the generator or its data can change what an old link shows.
+Links and saved characters store a seed and your choices, not the finished sheet. Changing the generator or its data can change what an old link shows. Seeds of 10 hexadecimal characters were made before the subclasses from other books were added, so they never get one of those at random.
 
 ## Run it locally
 
@@ -72,9 +72,15 @@ Both character endpoints accept these optional parameters. Unknown values return
 - Hit points go up by the average of the hit die, rounded up, plus the Constitution modifier.
 - An improvement raises the class's most important ability until it reaches 20, then the next. If one point is enough to raise its modifier, the other point goes to another ability, ideally one whose modifier it also raises.
 - About a third of improvements are a feat instead, and all of them once the most important ability is 20. Random feats are ones that suit the character. Any they qualify for can be chosen.
-- Classes that choose a subclass after level 1 have one each, from the SRD where it has one. The chef has two. Multiclassing isn't covered.
+- Multiclassing isn't covered.
 
 Later features are in `public/generator/library/advancement.js`, feats in `feats.js` and the lists some features choose from in `options.js`.
+
+### Subclasses from other books
+
+These are in `public/generator/library/expansions/`, by class. `index.js` there explains what each part of an entry does. They are short summaries, so check the book for the full rules. Only the subclasses are included, not the feats, backgrounds, races or optional class features. Two things are left to add by hand: the languages some of them teach, and an Arcana cleric's Arcane Mastery spells.
+
+The barbarian's is called Path Of Wild Magic, because subclass names have to be different and the sorcerer has Wild Magic.
 
 ### Chef
 

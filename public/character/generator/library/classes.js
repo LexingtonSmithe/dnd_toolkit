@@ -3,7 +3,9 @@
 //
 // Traits are the ones gained at level 1. Later ones are in advancement.js. A class picks from
 // its `subclasses` at `subclass_level`, and one that casts spells starts at the level in spellcasting.js.
-export default [
+import { addedNames } from './expansions/index.js';
+
+const classes = [
   // artificer
   {
     "name": "Artificer",
@@ -712,4 +714,11 @@ export default [
       "Evocation"
     ]
   },
-]
+];
+
+// `added_subclasses` are the ones from other books, which are in `subclasses` too.
+export default classes.map((entry) => ({
+  ...entry,
+  subclasses: [...entry.subclasses, ...addedNames(entry.name)],
+  added_subclasses: addedNames(entry.name),
+}));

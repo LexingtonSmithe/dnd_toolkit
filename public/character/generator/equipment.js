@@ -121,6 +121,7 @@ function armourClass(items, mods, scores, { race, className, subclassName, trait
     // Heavy armour ignores Dexterity entirely, even when it is negative.
     total = armour.base + (armour.maxDexterity && Math.min(mods.Dexterity, armour.maxDexterity));
     if (traits.includes('Fighting Style: Defence')) total += 1;
+    if (traits.includes('Soul Of The Forge') && armour.proficiency === 'Heavy Armour') total += 1;
     // Dwarves aren't slowed by heavy armour.
     if (armour.strength > scores.Strength && race !== 'Dwarf') speedLoss = HEAVY_ARMOUR_SPEED_LOSS;
   } else if (className === 'Barbarian') {

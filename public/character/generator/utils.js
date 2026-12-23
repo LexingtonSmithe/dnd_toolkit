@@ -36,9 +36,13 @@ function createRng(seed) {
 }
 
 function createSeed() {
-  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+
+// Seeds were two characters shorter before there were subclasses from other books. Links and
+// saved characters from then keep the subclasses they had.
+const isOldSeed = (seed) => /^[0-9a-f]{10}$/.test(seed);
 
 // Rolls 4d6 and drops the lowest. `dropped` is the position of the dropped die.
 function rollDropLowest(rng) {
@@ -52,4 +56,4 @@ function rollStatDice(rng) {
   return Array.from({ length: 6 }, () => rollDropLowest(rng).total);
 }
 
-export { createRng, createSeed, rollDropLowest, rollStatDice };
+export { createRng, createSeed, isOldSeed, rollDropLowest, rollStatDice };

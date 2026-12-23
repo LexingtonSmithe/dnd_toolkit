@@ -6,10 +6,13 @@
 //
 // `level` is the lowest level that can choose an entry. `needs` is anything else it asks
 // for: it is given what the character has, and the level the choice is made at. `skills`
-// are gained by choosing it.
+// are gained by choosing it. A description can be a function of { level } if it grows.
+import { by } from './steps.js';
 
 const hasBlast = (known, level) => known.cantripsAt(level).includes('Eldritch Blast');
 const hasBoon = (boon) => (known, level) => level >= 3 && known.boon === boon;
+
+const shotDice = ({ level }) => (level >= 18 ? 4 : 2);
 
 const pools = {
   metamagic: {
@@ -118,6 +121,59 @@ const pools = {
       { name: 'Evasion', description: 'when a Dexterity save would halve damage, you take none if you succeed and half if you fail' },
       { name: 'Stand Against The Tide', description: 'when a melee attack misses you, you can use your reaction to turn it on another creature' },
       { name: 'Uncanny Dodge', description: 'when an attacker you can see hits you, you can use your reaction to halve the damage' },
+    ],
+  },
+  stormAura: {
+    choice: 'storm_aura',
+    label: 'Environment',
+    options: [
+      { name: 'Desert', description: ({ level }) => `every other creature in the aura takes ${by(level, [[1, 2], [5, 3], [10, 4], [15, 5], [20, 6]])} fire damage` },
+      { name: 'Sea', description: ({ level }) => `one creature you choose in the aura takes ${by(level, [[1, 1], [10, 2], [15, 3], [20, 4]])}d6 lightning damage, halved by a Dexterity save (DC 8 + your proficiency bonus + your Constitution modifier)` },
+      { name: 'Tundra', description: ({ level }) => `each creature you choose in the aura gains ${by(level, [[1, 2], [5, 3], [10, 4], [15, 5], [20, 6]])} temporary hit points` },
+    ],
+  },
+  swordsStyles: {
+    choice: 'swords_style',
+    label: 'Style',
+    options: [
+      { name: 'Dueling', description: 'you add 2 to damage rolls with a melee weapon held in one hand while you hold no other weapon' },
+      { name: 'Two-weapon Fighting', description: 'when you fight with two weapons, you add your ability modifier to the damage of the second attack' },
+    ],
+  },
+  arcaneShots: {
+    choice: 'arcane_shot',
+    label: 'Shot',
+    options: [
+      { name: 'Banishing Arrow', description: ({ level }) => `the target makes a Charisma save or vanishes to the Feywild until the end of its next turn${level >= 18 ? ', and takes an extra 2d6 force damage' : ''}` },
+      { name: 'Beguiling Arrow', description: (at) => `the target takes an extra ${shotDice(at)}d6 psychic damage, and makes a Wisdom save or is charmed by an ally of yours within 30 feet of it until your next turn starts` },
+      { name: 'Bursting Arrow', description: (at) => `the target and every creature within 10 feet of it take ${shotDice(at)}d6 force damage` },
+      { name: 'Enfeebling Arrow', description: (at) => `the target takes an extra ${shotDice(at)}d6 necrotic damage, and makes a Constitution save or deals half damage with weapons until your next turn starts` },
+      { name: 'Grasping Arrow', description: (at) => `the target takes an extra ${shotDice(at)}d6 poison damage and moves 10 feet slower for 1 minute, taking ${shotDice(at)}d6 slashing damage the first time it moves each turn, unless someone uses an action to pull out the brambles with an Athletics check` },
+      { name: 'Piercing Arrow', description: ({ level }) => `instead of an attack roll, each creature in a 30-foot line makes a Dexterity save, taking the arrow's damage and an extra ${level >= 18 ? 2 : 1}d6 piercing, or half if it succeeds` },
+      { name: 'Seeking Arrow', description: ({ level }) => `instead of an attack roll, the arrow chases a creature you have seen in the last minute, which makes a Dexterity save, taking the arrow's damage and an extra ${level >= 18 ? 2 : 1}d6 force, or half if it succeeds` },
+      { name: 'Shadow Arrow', description: (at) => `the target takes an extra ${shotDice(at)}d6 psychic damage, and makes a Wisdom save or can't see further than 5 feet until your next turn starts` },
+    ],
+  },
+  runes: {
+    choice: 'rune',
+    label: 'Rune',
+    options: [
+      { name: 'Cloud Rune', description: 'advantage on Sleight Of Hand and Deception checks, and when you or a creature within 30 feet is hit, you can invoke it as a reaction to make the attack hit another creature within 30 feet' },
+      { name: 'Fire Rune', description: 'double your proficiency bonus with tools, and when you hit with a weapon, you can invoke it to deal an extra 2d6 fire damage and restrain the target for 1 minute unless it succeeds on a Strength save, with 2d6 more each turn' },
+      { name: 'Frost Rune', description: 'advantage on Animal Handling and Intimidation checks, and you can invoke it as a bonus action to add 2 to Strength and Constitution checks and saves for 10 minutes' },
+      { name: 'Hill Rune', level: 7, description: 'resistance to poison damage and advantage on saves against being poisoned, and you can invoke it as a bonus action for resistance to bludgeoning, piercing and slashing damage for 1 minute' },
+      { name: 'Stone Rune', description: 'advantage on Insight checks and darkvision out to 120 feet, and when a creature ends its turn within 30 feet, you can invoke it as a reaction to charm and incapacitate it for 1 minute unless it succeeds on a Wisdom save' },
+      { name: 'Storm Rune', level: 7, description: 'advantage on Arcana checks and you can\'t be surprised, and you can invoke it as a bonus action so that for 1 minute, your reaction gives advantage or disadvantage to a roll within 60 feet' },
+    ],
+  },
+  genies: {
+    choice: 'genie_kind',
+    label: 'Kind',
+    options: [
+      { name: 'Dao', description: 'a genie of earth, whose wrath deals bludgeoning damage and whose spells are sanctuary, spike growth, meld into stone, stone shape and wall of stone' },
+      { name: 'Djinni', description: 'a genie of air, whose wrath deals thunder damage and whose spells are thunderwave, gust of wind, wind wall, greater invisibility and seeming' },
+      { name: 'Efreeti', description: 'a genie of fire, whose wrath deals fire damage and whose spells are burning hands, scorching ray, fireball, fire shield and flame strike' },
+      { name: 'Marid', description: 'a genie of water, whose wrath deals cold damage and whose spells are fog cloud, blur, sleet storm, control water and cone of cold' },
     ],
   },
 };

@@ -80,7 +80,7 @@ test('subraces and subclasses appear only where they belong, and all turn up', (
     const c = createCharacter({ seed: 'a', class: name, level });
     assert.ok(later.includes(c.Class['Sub-Class']), name);
     assert.equal(createCharacter({ seed: 'a', class: name, level: level - 1 }).Class['Sub-Class'], 'None');
-    for (const seed of seeds.slice(0, 20)) seen.add(createCharacter({ seed, class: name, level }).Class['Sub-Class']);
+    for (const seed of seeds.slice(0, 60)) seen.add(createCharacter({ seed, class: name, level }).Class['Sub-Class']);
   }
   for (const entry of [...subraces, ...subclasses]) assert.ok(seen.has(entry.name), entry.name);
 });
@@ -237,7 +237,8 @@ test('descriptions are laid out in tidy paragraphs and lists', () => {
 
 test('features only say what applies at level 1', () => {
   for (const part of [...races, ...subraces, ...classes, ...subclasses]) {
-    for (const { name, description } of [...(part.traits ?? []), ...(part.choose_one ?? [])]) {
+    for (const { name, description: text } of [...(part.traits ?? []), ...(part.choose_one ?? [])]) {
+      const description = typeof text === 'function' ? text({ level: 1 }) : text;
       const label = `${part.name}, ${name}: ${description}`;
       assert.doesNotMatch(description, /\b([2-9]|1\d)(nd|rd|th)[- ]level|gain (a|\w+ )?levels?\b|level up|your \w+ level\b/i, label);
     }
@@ -308,7 +309,11 @@ test('every choice is made, and every option offered can be picked', () => {
     { class: 'Fighter' }, { class: 'Rogue' }, { class: 'Ranger' }, { class: 'Ranger', favoured_enemy: 'Humanoids (two kinds)' },
     { class: 'Cleric', subclass: 'Knowledge' }, { class: 'Cleric', subclass: 'Nature' },
     { class: 'Sorcerer', subclass: 'Draconic Bloodline' }, { class: 'Barbarian', race: 'Elf', subrace: 'High Elf' },
-    ...['Artificer', 'Bard', 'Chef', 'Druid', 'Fighter', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'].map((name) => ({ class: name, level: 20 })),
+    { class: 'Cleric', subclass: 'Arcana' }, { class: 'Cleric', subclass: 'Order' }, { class: 'Warlock', subclass: 'The Genie' },
+    { class: 'Bard', subclass: 'Swords', level: 3 }, { class: 'Barbarian', subclass: 'Storm Herald', level: 3 },
+    { class: 'Fighter', subclass: 'Arcane Archer', level: 20 }, { class: 'Fighter', subclass: 'Rune Knight', level: 20 },
+    ...['Artificer', 'Chef', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'].map((name) => ({ class: name, level: 20 })),
+    ...Object.entries({ Bard: 'Lore', Druid: 'Land', Fighter: 'Champion', Ranger: 'Hunter' }).map(([name, subclass]) => ({ class: name, subclass, level: 20 })),
   ]) {
     for (const seed of seeds.slice(0, base.level ? 2 : 15)) {
       const first = createCharacter({ seed, ...base });

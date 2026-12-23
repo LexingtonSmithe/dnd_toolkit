@@ -1,5 +1,21 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
+import spells from './spells.js';
+import { spellText } from '../spelltext.js';
+import { all } from './expansions/index.js';
+
+// Clerics and warlocks list their subclass's 1st-level spells with its features.
+const SPELL_TITLES = { Cleric: 'Domain Spell', Warlock: 'Patron Spell' };
+const titleCase = (name) => name.replace(/(^| )[a-z]/g, (letter) => letter.toUpperCase());
+
+function spellTraits({ className, spells: names = [] }) {
+  if (!SPELL_TITLES[className]) return [];
+  return names.map((name) => spells.find((spell) => spell.name === name)).filter((spell) => spell.level === 1).map((spell) => ({
+    name: `${SPELL_TITLES[className]}: ${titleCase(spell.name)}`,
+    description: `1st Level: ${spellText(spell, 1, 1)}`,
+  }));
+}
+
 export default [
   // sorcerer - draconic bloodline
   {
@@ -332,4 +348,12 @@ export default [
     "starting_proficiencies": [],
     "traits": []
   },
-]
+  // The rest, from other books.
+  ...all.map((entry) => ({
+    name: entry.name,
+    description: entry.description,
+    starting_proficiencies: entry.proficiencies ?? [],
+    tool_proficiencies: entry.tools ?? [],
+    traits: [...(entry.traits ?? []), ...spellTraits(entry)],
+  })),
+];

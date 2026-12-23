@@ -1,13 +1,14 @@
 import { createRng, createSeed } from './utils.js';
 import { MAX_LEVEL } from './character.js';
-import { OptionError } from './choices.js';
+import { OptionError, spellsOffered } from './choices.js';
 import { spellLimits } from './spellcasting.js';
 import { spellText } from './spelltext.js';
 import classes from './library/classes.js';
+import subclasses from './library/subclasses.js';
 import coreSpells, { strongSpells } from './library/corespells.js';
 import { druidCantrips } from './library/choices.js';
 import progression, {
-  HIGH_ELF_CANTRIP, landSpells, racialSpells as racialLibrary, subclassExtras, subclassSpells,
+  HIGH_ELF_CANTRIP, landSpells, racialSpells as racialLibrary, subclassExtras, subclassGives, subclassKinds, subclassLists, subclassSpells,
 } from './library/spellcasting.js';
 import officialSpells from './library/spells.js';
 import recipes, { coreRecipes, recipeDuration } from './library/recipes.js';
@@ -49,6 +50,16 @@ function wantedAt(className, now, highest) {
   };
 }
 
+// Whether a class can learn a spell, counting any other list its subclass opens up.
+const onListOf = (className, subclass) => (spell) => spell.classes.includes(className) || spell.classes.includes(subclassLists[subclass]);
+
+// Spells a subclass lets the player choose at level 1, picked at random.
+function pickGiven(stream, className, subclass) {
+  const { choose_spells: given } = subclasses.find((entry) => entry.name === subclass)?.traits.find((trait) => trait.choose_spells) ?? {};
+  return given ? stream('subclass_spell_1').sample(Object.values(spellsOffered(given)), given.count)
+    .map((spell) => ({ spell, by: `${className} (${subclass})`, from: 1, from_subclass: true })) : [];
+}
+
 // How many spells that aren't on the class's own list have been learned from any class.
 function secretsBy(className, subclass, level) {
   const { magical_secrets: secrets = [] } = progression[className];
@@ -72,6 +83,7 @@ function findChosen(names, options, howMany, label) {
 // could cast when they learned it. `total` gives how many are known by a level, and
 // `isFree` says whether a spell comes free by then, which leaves room for another.
 function learnSpells(rng, className, subclass, level, total, { extra = [], optimal, isFree }) {
+  const isOwn = onListOf(className, subclass);
   let learned = [];
   for (let now = 1; now <= level; now++) {
     const highest = highestSlot(spellLimits(className, now, 0));
@@ -79,7 +91,7 @@ function learnSpells(rng, className, subclass, level, total, { extra = [], optim
     learned = learned.filter((spell) => !isFree(spell, now));
     const learn = (howMany, anyClass) => {
       const options = spells.filter((spell) => spell.level >= 1 && spell.level <= highest
-        && ((anyClass && !isRecipe(spell)) || spell.classes.includes(className) || extra.includes(spell.name))
+        && ((anyClass && !isRecipe(spell)) || isOwn(spell) || extra.includes(spell.name))
         && !learned.includes(spell) && !isFree(spell, now));
       learned.push(...pickSpells(rng, options, howMany, wanted));
     };
@@ -122,11 +134,13 @@ function racialSpells(traits) {
 }
 
 // The cantrips a character has learned by a level, before the player changes any.
-// `taken` lists ones they had for free from the start.
-function learnCantrips({ class: className, subclass, level, taken, choice, seed }) {
-  const options = spells.filter((spell) => spell.level === 0 && spell.classes.includes(className) && !taken.includes(spell.name));
+// `taken` lists ones they had for free from the start, and `gained` ones that came free
+// later, which leave room for others.
+function learnCantrips({ class: className, subclass, level, taken, gained = [], choice, seed }) {
+  const options = spells.filter((spell) => spell.level === 0 && onListOf(className, subclass)(spell) && !taken.includes(spell.name));
   const { cantrips } = spellLimits(className, level, 0, subclass);
-  return pickSpells(createRng(`${seed}:cantrips`), options, cantrips, choice === 'optimal' ? coreSpells[className] : undefined);
+  const picked = pickSpells(createRng(`${seed}:cantrips`), options, cantrips + gained.length, choice === 'optimal' ? coreSpells[className] : undefined);
+  return picked.filter((spell) => !gained.includes(spell.name)).slice(0, cantrips);
 }
 
 // The spell list of a character whose class doesn't cast spells: just the free ones.
@@ -159,11 +173,12 @@ function freeSpellList(allFree, level) {
  * those of a druid's circle, a paladin's oath and an artificer's subclass. A warlock's
  * patron spells join the ones to learn from. `from_subclass` marks both. Nature clerics
  * also know a druid cantrip: `natureCantrip`, or a random one. Land druids get the spells
- * of their `land`, or a random one.
+ * of their `land`, or a random one, and genie warlocks those of their `kind`. Some
+ * subclasses also give spells for free, or let them be learned from another class's list.
  *
  * `free` lists spells from elsewhere, such as a race, as { spell, by, from }, where `from`
  * is the level they arrive. They are always prepared and extra to the usual number.
- * `granted_by` says where a free spell came from, and is null for the rest.
+ * `from_subclass` on one says that it came from the subclass. `granted_by` says where a free spell came from, and is null for the rest.
  *
  * `choice` is how spells are picked: 'random', 'optimal' (the class's best first) or
  * 'none', which leaves them all for the player. `chosen` holds what the player has picked,
@@ -178,19 +193,26 @@ function freeSpellList(allFree, level) {
  * `once_a_day` marks a warlock's high-level spells, which don't use slots.
  */
 function createSpellList({
-  class: className, subclass, level, modifier, modifierAt = () => modifier, natureCantrip, land, free: given = [], choice = 'random', chosen = {}, seed = createSeed(),
+  class: className, subclass, level, modifier, modifierAt = () => modifier, natureCantrip, land, kind, free: given = [], choice = 'random', chosen = {}, seed = createSeed(),
 }) {
   const limitsAt = (now) => spellLimits(className, now, modifierAt(now), subclass);
   const limits = spellLimits(className, level, modifier, subclass);
   if (!limits) throw new OptionError(`${className} doesn't cast spells`);
   const stream = (part) => createRng(`${seed}:${part}`);
   const { rituals, gives = [] } = progression[className];
-  const free = [...given, ...gives];
-  const onList = spells.filter((spell) => spell.classes.includes(className));
+  const free = [
+    ...given,
+    ...gives,
+    ...(subclassGives[subclass] ?? []).map(([from, spell]) => ({ spell, by: `${className} (${subclass})`, from, from_subclass: true })),
+    ...(given.some((entry) => entry.from_subclass) ? [] : pickGiven(stream, className, subclass)),
+  ];
+  const onList = spells.filter(onListOf(className, subclass));
 
   const extra = [...(subclassSpells[subclass] || [])];
   if (subclass === 'Nature') extra.push(natureCantrip || stream('nature cantrip').pick(Object.keys(druidCantrips)));
   if (subclass === 'Land') extra.push(...landSpells[land || stream('circle_land').pick(Object.keys(landSpells))]);
+  const kinds = subclassKinds[subclass];
+  if (kinds) extra.push(...kinds[kind || stream('genie_kind').pick(Object.keys(kinds))]);
   const givers = new Map(free.filter(({ from }) => from <= level).map(({ spell, by }) => [spell, by]));
   if (limits.known === null) for (const name of extra) givers.set(name, `${className} (${subclass})`);
   // Whether a spell has come free by a level.
@@ -217,7 +239,13 @@ function createSpellList({
   const cantrips = chosenCantrips
     ? findChosen(chosenCantrips, cantripOptions, limits.cantrips, 'known')
     : learnCantrips({
-      class: className, subclass, level, choice, seed, taken: [...extra, ...free.filter(({ from }) => from === 1).map(({ spell }) => spell)],
+      class: className,
+      subclass,
+      level,
+      choice,
+      seed,
+      taken: [...extra, ...free.filter(({ from }) => from === 1).map(({ spell }) => spell)],
+      gained: free.filter(({ from }) => from > 1 && from <= level).map(({ spell }) => spell),
     });
   const learned = chosenSpells && findChosen(chosenSpells, canLearn, learns ?? 0, 'known');
   if (learned && learned.filter((spell) => !isOwn(spell)).length > secrets) {
@@ -274,7 +302,7 @@ function createSpellList({
         prepared: prepared.has(spell),
         ritual_casting: spell.ritual && ((rituals === 'spellbook' && known.has(spell)) || (rituals === 'prepared' && prepared.has(spell))),
         once_a_day: onceADay.includes(spell),
-        from_subclass: extra.includes(spell.name),
+        from_subclass: extra.includes(spell.name) || free.some((entry) => entry.from_subclass && entry.spell === spell.name && entry.from <= level),
         granted_by: granted.includes(spell) ? givers.get(spell.name) : null,
       })),
   };

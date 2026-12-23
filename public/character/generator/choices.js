@@ -18,10 +18,11 @@ const CHOICE_NAMES = [
   'fighting_style', 'high_elf_cantrip', 'dragon_ancestor', 'favoured_terrain',
   'favoured_enemy', 'enemy_kind_1', 'enemy_kind_2', 'enemy_language',
   'nature_skill', 'nature_cantrip',
+  'genie_kind', ...numbered('subclass_spell', 2), 'subclass_skill',
   'knowledge_skill_1', 'knowledge_skill_2', 'knowledge_language_1', 'knowledge_language_2',
   'favoured_terrain_2', 'favoured_terrain_3', 'favoured_enemy_2', 'enemy_language_2', 'favoured_enemy_3', 'enemy_language_3',
   ...numbered('lore_skill', 3), 'expertise_1', 'expertise_2', 'expertise_3', 'expertise_4',
-  'fighting_style_2', 'circle_land', 'pact_boon',
+  'fighting_style_2', 'swords_style', 'storm_aura', ...numbered('arcane_shot', 6), ...numbered('rune', 5), 'circle_land', 'pact_boon',
   ...numbered('metamagic', 4), ...numbered('invocation', 8), ...numbered('infusion', 12),
   'hunters_prey', 'defensive_tactics', 'multiattack', 'hunters_defence',
   ...IMPROVEMENT_LEVELS.flatMap((level) => [
@@ -280,7 +281,8 @@ function settlePool({ chooseInTurn }, known, stream, { pool, at, ...trait }) {
   const chosen = choices.map(({ value }) => options.find((option) => option.name === value));
   // Kept until the level they arrive, so they can't affect a choice made before then.
   chosen.forEach(({ skills = [] }, i) => known.laterSkills.push(...skills.map((skill) => ({ skill, from: at[i] }))));
-  const lines = chosen.map(({ name, description }) => `${name}: ${description}`);
+  const worded = (description) => (typeof description === 'function' ? description({ level: known.level }) : description);
+  const lines = chosen.map(({ name, description }) => `${name}: ${worded(description)}`);
   return {
     ...trait,
     description: `${trait.description}\n${lines.length > 1 ? ['You have:', ...lines.map((line) => `* ${line}`)].join('\n') : `${lines[0]}.`}`,
@@ -288,11 +290,53 @@ function settlePool({ chooseInTurn }, known, stream, { pool, at, ...trait }) {
   };
 }
 
+// The spells offered by a feature's `choose_spells`, by the name of the option: either
+// `options` itself, or every cantrip of the class in `cantrips_of`.
+function spellsOffered({ options, cantrips_of: className }) {
+  return options ?? Object.fromEntries(spells
+    .filter((spell) => spell.level === 0 && spell.classes.includes(className)).map((spell) => [spell.name, spell.name]));
+}
+
+// Settles any skill or spells that a subclass's feature lets the player choose.
+function settleGiven({ choose }, known, stream, { choose_skills: skills, choose_spells: given, ...trait }) {
+  const choices = [];
+  if (skills) {
+    const [skill] = choose([{ name: 'subclass_skill', label: 'Skill' }], skills, { order: newFirst(skills, known.skills, stream('subclass_skill')) });
+    known.skills = [...new Set([...known.skills, skill.value])];
+    choices.push(skill);
+  }
+  if (given) {
+    const offered = spellsOffered(given);
+    const mine = known.free.map(({ spell }) => spell);
+    const options = Object.keys(offered).filter((option) => !mine.includes(offered[option]));
+    const slots = numbered('subclass_spell', given.count).map((name, i) => ({
+      name, label: given.count > 1 ? `${given.label} ${i + 1}` : given.label,
+    }));
+    const picked = choose(slots, options);
+    const by = `${known.className} (${known.subclassName})`;
+    known.free.push(...picked.map(({ value }) => ({ spell: offered[value], by, from: trait.level ?? 1, from_subclass: true })));
+    choices.push(...picked);
+  }
+  return choices.length ? { ...trait, choices } : trait;
+}
+
+// Things a feature can make the character proficient in, or double their proficiency with.
+const GAINS = ['skills', 'expertise', 'saves', 'tools', 'proficiencies'];
+
 function settleTrait(chooser, known, stream, trait) {
+  const settled = { ...settleGiven(chooser, known, stream, settleChoice(chooser, known, stream, trait)) };
+  for (const key of GAINS.filter((name) => settled[name])) {
+    known[key] = [...new Set([...known[key], ...settled[key]])];
+    delete settled[key];
+  }
+  return settled;
+}
+
+function settleChoice(chooser, known, stream, trait) {
   if (trait.pool) return settlePool(chooser, known, stream, trait);
   if (!Object.hasOwn(SETTLE, trait.name)) return trait;
   const { choices, extra } = SETTLE[trait.name](chooser, known, stream);
   return { ...trait, description: [trait.description, extra].filter(Boolean).join('\n'), ...(choices && { choices }) };
 }
 
-export { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, settleFromSpells };
+export { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, spellsOffered, settleFromSpells };

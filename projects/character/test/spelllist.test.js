@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import app from '../server.js';
 import { createSpellList } from '../public/generator/spelllist.js';
 import { spellLimits } from '../public/generator/spellcasting.js';
-import progression, { landSpells, subclassSpells } from '../public/generator/library/spellcasting.js';
+import progression, { landSpells, subclassGives, subclassKinds, subclassSpells } from '../public/generator/library/spellcasting.js';
 import classes from '../public/generator/library/classes.js';
 import library from '../public/generator/library/spells.js';
 import { createCharacter, readOptions, OptionError } from '../public/generator/builder.js';
@@ -74,11 +74,15 @@ test('wizards prepare rituals only when nothing else is left', () => {
 });
 
 test('subclass spells exist, two for each spell level', () => {
-  for (const [name, names] of Object.entries(subclassSpells)) {
+  // A genie warlock has half of theirs from the kind of genie.
+  const { 'The Genie': shared, ...rest } = subclassSpells;
+  const kinds = Object.values(subclassKinds['The Genie']).map((spells) => ['The Genie', [...shared, ...spells]]);
+  assert.equal(kinds.length, 4);
+  for (const [name, names] of [...Object.entries(rest), ...kinds]) {
     assert.ok(classes.some((entry) => entry.subclasses.includes(name)), name);
     const found = names.map((spell) => library.find((entry) => entry.name === spell));
     assert.ok(found.every(Boolean), name);
-    assert.deepEqual(found.map((spell) => spell.level).filter(Boolean), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], name);
+    assert.deepEqual(found.map((spell) => spell.level).filter(Boolean).sort(), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], name);
   }
 });
 
@@ -89,12 +93,25 @@ test('clerics always have their domain spells ready, on top of the usual number'
       const limits = spellLimits('Cleric', level, 2);
       const { spells } = createSpellList({ class: 'Cleric', subclass, level, modifier: 2, seed: 'a' });
       const domain = spells.filter((spell) => spell.from_subclass);
-      const extraCantrips = ['Light', 'Nature'].includes(subclass) ? 1 : 0;
+      const extraCantrips = { Arcana: 2, Grave: 1, Light: 1, Nature: 1 }[subclass] ?? 0;
       assert.ok(domain.every((spell) => spell.prepared), subclass);
       assert.equal(count(domain, (spell) => spell.level > 0), 2 * Math.min(5, Object.keys(limits.slots).length), subclass);
       assert.equal(count(spells, (spell) => spell.level === 0), limits.cantrips + extraCantrips, subclass);
       assert.equal(count(spells, (spell) => spell.prepared && spell.level > 0 && !spell.from_subclass), limits.prepared, subclass);
       assert.equal(new Set(spells.map((spell) => spell.name)).size, spells.length, subclass);
+    }
+  }
+});
+
+test('free subclass spells exist and arrive when they should', () => {
+  for (const [subclass, spells] of Object.entries(subclassGives)) {
+    const { name: className } = classes.find((entry) => entry.subclasses.includes(subclass));
+    for (const [from, name] of spells) {
+      assert.ok(library.some((spell) => spell.name === name), `${subclass}: ${name}`);
+      const has = (level) => createSpellList({ class: className, subclass, level, modifier: 3, seed: 'g' }).spells
+        .some((spell) => spell.name === name && spell.prepared && spell.from_subclass && spell.granted_by === `${className} (${subclass})`);
+      assert.ok(has(from), `${subclass}: ${name}`);
+      if (from > 1) assert.ok(!has(from - 1), `${subclass}: ${name}`);
     }
   }
 });
@@ -156,7 +173,7 @@ test('optimal spells after level 1 are the strong ones', () => {
 test('druids of the land always have the spells of their circle', () => {
   for (const [land, spells] of Object.entries(landSpells)) {
     assert.deepEqual(spells.map((name) => library.find((entry) => entry.name === name)?.level), [2, 2, 3, 3, 4, 4, 5, 5], land);
-    const c = createCharacter({ class: 'Druid', level: 9, circle_land: land, seed: 'l' });
+    const c = createCharacter({ class: 'Druid', subclass: 'Land', level: 9, circle_land: land, seed: 'l' });
     for (const name of spells) assert.ok(c['Spell List'].some((spell) => spell.name === name && spell.prepared && spell.granted_by), name);
   }
 });

@@ -7,30 +7,21 @@
 // the sheet only says what applies now. `pool` names a list in options.js to choose from,
 // with `at` giving the level each choice is made.
 
-// The entry for the highest level reached, from pairs of [level, value].
-const by = (level, steps) => steps.filter(([from]) => level >= from).at(-1)[1];
+import { by, proficiency, extraAttack, strike, potentSpellcasting } from './steps.js';
+import { partOf } from './expansions/index.js';
 
 // Levels that raise ability scores or give a feat.
 const improvementLevels = { Fighter: [4, 6, 8, 12, 14, 16, 19], Rogue: [4, 8, 10, 12, 16, 19] };
 const improvementsFor = (className) => improvementLevels[className] ?? [4, 8, 12, 16, 19];
 
-const extraAttack = { level: 5, name: 'Extra Attack', description: 'You can attack twice, instead of once, whenever you take the Attack action on your turn.' };
 const evasion = { level: 7, name: 'Evasion', description: 'When an effect lets you make a Dexterity saving throw to take only half damage, you take no damage if you succeed, and only half if you fail.' };
 
 const destroyUndead = ({ level }) => `When an undead fails its saving throw against your Turn Undead, it is destroyed at once if its challenge rating is ${by(level, [[5, '1/2'], [8, '1'], [11, '2'], [14, '3'], [17, '4']])} or lower.`;
 
-const strike = (type) => ({
-  level: 8,
-  name: 'Divine Strike',
-  description: ({ level }) => `Once on each of your turns when you hit a creature with a weapon attack, you can deal an extra ${level >= 14 ? 2 : 1}d8 ${type} damage.`,
-});
-const potentSpellcasting = { level: 8, name: 'Potent Spellcasting', description: 'You add your Wisdom modifier to the damage you deal with any cleric cantrip.' };
-
-// How good a chef's treats are, and how many they make.
-const proficiency = (level) => 1 + Math.ceil(level / 4);
 const CHEF_SKILLS = ['Medicine', 'Nature', 'Perception', 'Performance', 'Sleight Of Hand', 'Survival'];
 
-// A feature can also have `saves` and `skills` it makes the character proficient in.
+// A feature can also have anything listed in GAINS in choices.js, such as `skills` it makes the
+// character proficient in.
 const classFeatures = {
   Artificer: [
     { level: 2, name: 'Infuse Item', pool: 'infusions', at: [2, 2, 2, 2, 6, 6, 10, 10, 14, 14, 18, 18], description: ({ level }) => `After a long rest, you can turn nonmagical objects into magic items by touching them. Up to ${by(level, [[2, 'two'], [6, 'three'], [10, 'four'], [14, 'five'], [18, 'six']])} can be infused at once, each with a different infusion you know.` },
@@ -156,6 +147,7 @@ const classFeatures = {
 };
 
 const subclassFeatures = {
+  ...partOf('features'), // from other books
   // artificer
   Alchemist: [
     { level: 3, name: 'Experimental Elixir', description: ({ level }) => `After a long rest, you can brew ${by(level, [[3, 'one elixir'], [6, 'two elixirs'], [15, 'three elixirs']])} in empty flasks. You can make more by spending an action and a spell slot on each.\nRoll a d6 for what an elixir does when drunk:\n* 1: restores 2d4 + your Intelligence modifier hit points\n* 2: adds 10 feet to speed for an hour\n* 3: adds 1 to AC for 10 minutes\n* 4: adds 1d4 to attack rolls and saving throws for a minute\n* 5: gives a flying speed of 10 feet for 10 minutes\n* 6: works as alter self for 10 minutes` },
@@ -363,4 +355,4 @@ const grown = {
   'Breath Weapon': (text, { level }) => text.replace('2d6', `${by(level, [[1, 2], [6, 3], [11, 4], [16, 5]])}d6`),
 };
 
-export { by, improvementsFor, classFeatures, subclassFeatures, grown };
+export { improvementsFor, classFeatures, subclassFeatures, grown };

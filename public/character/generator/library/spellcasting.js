@@ -1,5 +1,7 @@
 // How each class's spellcasting grows from level 1 to 20 (2014 rules).
 
+import { partOf } from './expansions/index.js';
+
 // Slots of each spell level, 1st first, for a full caster at each character level.
 export const fullCasterSlots = [
   [2],
@@ -27,6 +29,7 @@ export const fullCasterSlots = [
 // Spells a subclass adds, gained along with slots of their level. Classes that prepare
 // spells always have these ready. A warlock can choose patron spells when learning new ones.
 export const subclassSpells = {
+  ...partOf('spells'), // from other books
   // cleric
   'Knowledge': [
     'Command', 'Identify', 'Augury', 'Suggestion', 'Nondetection', 'Speak with Dead',
@@ -81,6 +84,15 @@ export const subclassSpells = {
     'Dominate Beast', "Evard's Black Tentacles", 'Dominate Person', 'Telekinesis',
   ],
 };
+
+// More of them for a subclass that has several kinds, by the kind chosen.
+export const subclassKinds = partOf('kinds');
+
+// Spells a subclass gives for free, as [level gained, name].
+export const subclassGives = partOf('gives');
+
+// Another class whose spells a subclass can learn.
+export const subclassLists = partOf('lists');
 
 // What the Land subclass adds instead, by the land chosen.
 export const landSpells = {

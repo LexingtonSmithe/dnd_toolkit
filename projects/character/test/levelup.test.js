@@ -7,6 +7,7 @@ import { fillSpells, describeLevel } from '../public/generator/levelup.js';
 import { summariseSpells } from '../public/generator/spellsummary.js';
 import { classFeatures, subclassFeatures, improvementsFor, grown } from '../public/generator/library/advancement.js';
 import { pools } from '../public/generator/library/options.js';
+import subclassLibrary from '../public/generator/library/subclasses.js';
 import feats from '../public/generator/library/feats.js';
 
 const { classes } = listOptions();
@@ -15,10 +16,16 @@ const levels = Array.from({ length: 20 }, (_, i) => i + 1);
 const names = (spells, test = () => true) => spells.filter(test).map((spell) => spell.name);
 const choicesOf = (c) => [...c['Racial Abilities'], ...c['Class Abilities']].flatMap((trait) => trait.choices ?? []);
 
-// Every level of every class, for a few seeds each.
-const climbs = classes.flatMap(({ name }) => seeds.map((seed) => ({
-  label: `${name} ${seed}`, climb: levels.map((level) => createCharacter({ seed, class: name, level })),
-})));
+// Every level of every class for a few seeds each, then of every subclass.
+const climbs = classes.flatMap(({ name, subclasses, subclass_level: from }) => [
+  ...seeds.map((seed) => ({
+    label: `${name} ${seed}`, climb: levels.map((level) => createCharacter({ seed, class: name, level })),
+  })),
+  ...subclasses.flatMap((subclass) => seeds.slice(0, 4).map((seed) => ({
+    label: `${subclass} ${seed}`,
+    climb: levels.map((level) => createCharacter({ seed, class: name, level, ...(level >= from && { subclass }) })),
+  }))),
+]);
 
 test('points go on the main ability, but only one if that raises its modifier', () => {
   const priority = ['Charisma', 'Constitution', 'Wisdom', 'Intelligence', 'Dexterity', 'Strength'];
@@ -151,7 +158,7 @@ test('every later feature is laid out tidily', () => {
     assert.ok(classFeatures[name], name);
     for (const subclass of subclasses) assert.ok(subclassFeatures[subclass], subclass);
   }
-  const asked = [...Object.values(classFeatures), ...Object.values(subclassFeatures)].flat().filter((trait) => trait.pool);
+  const asked = [...Object.values(classFeatures), ...Object.values(subclassFeatures), ...subclassLibrary.map((entry) => entry.traits)].flat().filter((trait) => trait.pool);
   assert.deepEqual(asked.map((trait) => trait.pool).sort(), Object.keys(pools).sort());
 });
 

@@ -1,6 +1,6 @@
 # Rapid One-Shot Maker
 
-Rolls five-room D&D one-shots: entrance and guardian, puzzle or roleplay, trick or setback, climax, and reward or twist. Keep the parts you like and reroll the rest. It looks and works like Rapid Character Maker.
+Generates five-room D&D one-shots: entrance and guardian, puzzle or roleplay, trick or setback, climax, and reward or twist. Keep the parts you like and change the rest. It looks and works like Rapid Character Maker.
 
 The generator is in `public/generator/`. The site runs it in the browser, so it needs no build step and no server, and the JSON API runs the same code.
 
@@ -15,13 +15,13 @@ npm test
 
 ## The site
 
-- **Roll** makes a new one. Anything picked under Choices, or locked, is kept.
-- **Lock** keeps the goal, setting or enemies when you roll again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
-- **Level up** goes to the next preset (1, 3, 5, 10, 15) and keeps the story. You can also change the number in the circle.
+- **Generate** makes a new one. Anything picked under Choices, or locked, is kept.
+- **Lock** keeps the goal, setting or enemies when you generate again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
+- **Level**: change the number in the circle (1, 3, 5, 10 or 15). The story stays the same.
 - **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
-- Shortcuts: `R` roll, `L` level up, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
 
 Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
 

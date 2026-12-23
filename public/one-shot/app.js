@@ -119,15 +119,15 @@ const readAloud = (text) => el('div', { className: 'read' }, ...text.split(/\n{2
 function levelField() {
   const select = el('select', { 'aria-label': 'Party level' }, ...options.level.options.map(({ id }) => new Option(id, id)));
   select.value = String(shot.settings.level);
-  select.addEventListener('change', () => changeLevel(select.value, '.level select'));
+  select.addEventListener('change', () => changeLevel(select.value));
   return select;
 }
 
-function changeLevel(level, focus) {
+function changeLevel(level) {
   form.elements.level.value = level;
   const before = shot.rooms[3].encounter.enemies[0].name;
   show(readForm(shot.seed), {
-    focus,
+    focus: '.level select',
     message: () => {
       const now = shot.rooms[3].encounter.enemies.find((enemy) => enemy.leader).name;
       return `Now for level ${level}.${now === before ? '' : ` ${now} leads the last fight.`}`;
@@ -142,7 +142,7 @@ function lock(label, field, value, id) {
     onToggle: () => {
       form.elements[field].value = locked ? '' : id;
       show(readForm(shot.seed), {
-        message: locked ? `Unlocked ${label.toLowerCase()}.` : `Locked ${label.toLowerCase()}: ${value}. Roll to change the rest.`,
+        message: locked ? `Unlocked ${label.toLowerCase()}.` : `Locked ${label.toLowerCase()}: ${value}. Generate to change the rest.`,
         focus: `.lock[data-part="${label}"]`,
       });
     },
@@ -351,13 +351,6 @@ form.addEventListener('change', (event) => {
   show(readForm(shot.seed), { message: 'Updated. Everything else stays as it was.' });
 });
 
-document.getElementById('level-up').addEventListener('click', () => {
-  const levels = options.level.options.map(({ id }) => id);
-  const next = levels[levels.indexOf(String(shot.settings.level)) + 1];
-  if (next) changeLevel(next);
-  else say(`Already at level ${shot.settings.level}, the highest there is.`);
-});
-
 document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', () => window.print());
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
@@ -366,7 +359,7 @@ setupMenu(document.getElementById('download'), document.getElementById('download
   pdf: () => window.print(), // the browser makes the PDF
   markdown: () => saveFile(toMarkdown(shot), 'text/markdown', shot.title, 'md'),
 });
-setupShortcuts({ r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
+setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
 
 const saved = createSaved('saved-one-shots');
 document.getElementById('save').addEventListener('click', () => saved.add({

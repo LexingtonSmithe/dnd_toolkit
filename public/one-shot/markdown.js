@@ -6,8 +6,10 @@ const leads = (list) => list.map((entry) => lead(entry.name, entry.text));
 const person = (title, n) => [
   `### ${title}: ${n.name}`,
   `${n.ancestry} ${n.occupation}, with ${n.look}.`,
-  lead('Play them', `${capital(n.mannerism)}. Wants ${n.want}.`),
+  lead('Mood', `${n.mood.name}. ${n.mood.text}.`),
+  lead('Wants', `${capital(n.want)}.`),
   lead('Secret', `${capital(n.secret)}.`),
+  ...(n.scene ? [lead(n.scene.name, `This comes up in room ${n.scene.room}.`)] : []),
 ];
 
 const ABILITIES = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
@@ -41,7 +43,7 @@ const fight = ({ encounter: e, villainRole }) => [
 ];
 
 // What to say, what happens, then who is there.
-const room = (r, ...parts) => [`## ${r.number}. ${r.name}`, `*About ${r.minutes} minutes.*`, ...parts.flat()];
+const room = (r, ...parts) => [`## ${r.number}. ${r.name}`, `*About ${r.minutes} minutes.*`, ...parts.flat(), ...(r.scene ? [`### ${r.scene.name}`, r.scene.text] : [])];
 
 export function toMarkdown(o) {
   const [entrance, challenge, setback, climax, ending] = o.rooms;
@@ -53,7 +55,7 @@ export function toMarkdown(o) {
     `# ${o.title}`,
     `Level ${settings.level}, ${settings.partySize} players. ${setup.setting.name}. ${setup.faction.name}. ${setup.tone.name}. Usual DC ${difficulty.dc}.`,
     '## Script', '### Intro script', read(scripts.intro),
-      '### The premise', lead('Hook', entrance.hook.name), lead('Time', entrance.time.name), lead('Their goal', `${setup.goal.name}. ${setup.goal.stakes}`), lead('How to play it', setup.tone.advice),
+      '### The premise', lead('The plot', setup.premise.plot), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward), lead('Tone', `${setup.tone.name}. ${setup.tone.advice}`), lead('Hook', entrance.hook.name), lead('Time', entrance.time.name),
       '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
       ...person('Quest giver', setup.patron),
     ...room(entrance, read(entrance.readAloud), lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text), leads(entrance.checks),

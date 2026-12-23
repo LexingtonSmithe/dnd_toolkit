@@ -43,7 +43,7 @@ Security headers are set in `public/_headers`. The JSON API is not part of the h
 | --- | --- |
 | `GET` or `POST /api/v1/oneshots` | A full one-shot |
 | `GET` or `POST /api/v1/encounters` | One fight, from party level, size, danger and setting |
-| `GET` or `POST /api/v1/npcs` | One person, by role, ancestry, setting, mood and faction |
+| `GET` or `POST /api/v1/npcs` | One person, by role, ancestry, setting, mood and faction. What they want and hide depends on a story, so only a full one-shot has that |
 | `GET /api/v1/options` | Every option and its allowed values |
 | `GET /api/v1/scripts` | The intro and outro templates |
 | `GET /api/v1/openapi.json` | OpenAPI 3 description |
@@ -73,7 +73,8 @@ Fights are sized with the 2024 encounter budgets, which are never shown. Deadly 
 Everything is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js` and give every faction a member for that tier.
 
 - Room 2 has `obstacles` (skill checks as a group), `roleplay` (social, one person or a `crowd`) and `puzzles`. Each has ways through and a cost.
-- `wits: true` on a room entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
+- Nobody wants or hides anything that isn't in the story. `stakes.js` has the quest giver's side: a line for the intro, a want, a secret and the room where it turns up. Each social challenge in `rooms.js` has a `person` with their own, and `npcs.js` has the villain's.
+- `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
 - For a new enemy, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
 
 ## Making another app like this

@@ -1,12 +1,12 @@
 import {
-  ATTRIBUTION, byId, challenges, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, suits, threats, times, tones, treasure,
+  ATTRIBUTION, byId, challenges, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, suits, threats, times, tones, treasure,
 } from './tables.js';
 import { newSeed, pick, pickGrouped } from './random.js';
 import { render, renderAll } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hazardText } from './encounter.js';
 import { generateNpc } from './npc.js';
 
-const withArticle = (noun) => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
+const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 const firstName = (name) => name.split(' ').slice(0, /^(Lord|Lady|Old|Sister|Mother|Mister) /.test(name) ? 2 : 1).join(' ');
 
 // Every kind of challenge comes out the same: what is in the way, some ways through, and what it costs.
@@ -38,12 +38,15 @@ export function generateOneShot(params) {
   const diff = difficulty(level, danger, threat);
   const lever = byId(threats, threat);
 
-  const npc = (role, slot, key) => {
-    const { seed: _seed, statblock: _block, ...rest } = generateNpc({ seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
+  // Reasons for being here come from the plot instead of the setting.
+  const npc = (role, slot, key, moods) => {
+    const { seed: _seed, statblock: _block, connection: _connection, setting: _setting, faction: _faction, ...rest } = generateNpc({ moods, seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
     return rest;
   };
-  const patron = npc('patron', 'patron', 'patron');
+  const stake = pick(seed, 'stake', suits(stakes, faction), turn('patron'));
+  const patron = npc('patron', 'patron', 'patron', stake.moods);
   const villain = npc('villain', 'villain', 'villain');
+  const villainSecret = pick(seed, 'villain-secret', suits(npcs.villainSecrets, faction), turn('villain')).text;
   const speech = pick(seed, 'speech', npcs.speeches, turn('villain'));
   const gold = levels[level].gold * partySize;
   const inGold = (n) => n.toLocaleString('en-GB');
@@ -56,7 +59,7 @@ export function generateOneShot(params) {
     toneOpen: tone.open, toneClose: tone.close, hook: hook.text,
     timeName: time.name, timeLight: time.light,
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
-    villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, villainWant: villain.want, villainFear: villain.fear,
+    villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
     speechStart: speech.start,
     hazard: hazard.name, hazardEffect: hazardText(hazard, diff),
     dc: diff.dc, dcHard: diff.dcHard, damage: diff.damage, extraDamage: diff.extraDamage,
@@ -64,6 +67,17 @@ export function generateOneShot(params) {
   };
   values.title = params.title ?? render(pick(seed, 'title', scripts.titles, turn('title')), values);
   const fill = (entry) => renderAll(entry, values);
+  Object.assign(patron, fill({ want: stake.want, secret: stake.secret, scene: { room: stake.room, name: stake.name } }));
+  Object.assign(villain, fill({ want: `to {{goal}}, ${byId(npcs.villains, villain.type.id).why}`, secret: villainSecret }));
+  // The whole adventure in three lines: who is doing what and why, where it goes, and who is paying.
+  const [start, middle, end] = setting.route;
+  const premise = fill({
+    plot: `${villain.name}, ${withArticle(villain.occupation)}, is using the {{factionLower}} to ${villain.want.slice(3)}. {{stakes}}`,
+    route: `${setting.the.charAt(0).toUpperCase()}${setting.the.slice(1)}. It starts ${start}, leads to ${middle}, then on to ${end}, where ${villain.name} is waiting.`,
+    reward: `${patron.name}, ${withArticle(patron.occupation)}, will pay the party {{gold}} gold pieces to stop it. They also want ${patron.want}.`,
+  });
+  // The quest giver's own stake turns up in one of the rooms.
+  const scene = fill({ name: stake.name, text: stake.scene });
 
   const fight = (role) => {
     // The hazard belongs to room 3, so the fights leave it out.
@@ -85,7 +99,7 @@ export function generateOneShot(params) {
   const chosen = params.challengePick
     ? byId(challenges, params.challengePick)
     : pickGrouped(seed, 'challenge', Object.groupBy(suits(challenges, faction), (c) => c.type), { pinned: params.challenge, turn: turn('challenge') }).entry;
-  const speaker = chosen.type === 'roleplay' && !chosen.crowd ? npc('neutral', 'challenge-npc', 'person') : null;
+  const speaker = chosen.person ? { ...npc('neutral', 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
   const challengeValues = { ...values, npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
   const challenge = { id: chosen.id, name: chosen.name, type: chosen.type, ...renderAll(CHALLENGES[chosen.type](chosen, partySize), challengeValues), ...(speaker && { npc: speaker }) };
   const challengeScript = render(chosen.read ? scripts.rooms.obstacle : scripts.rooms[chosen.type], challengeValues);
@@ -127,6 +141,7 @@ export function generateOneShot(params) {
     difficulty: diff,
     settings: { level: Number(level), partySize, danger, threat: { id: lever.id, name: lever.name, summary: lever.summary }, rerolls },
     setup: {
+      premise,
       setting: { id: setting.id, name: setting.name },
       faction: { id: faction.id, name: faction.name },
       goal: { id: goal.id, name: goal.name, stakes: render(goal.stakes, values) },
@@ -158,7 +173,7 @@ export function generateOneShot(params) {
         readAloud: scripts.rooms.reward, reward, treasure: { payment: `${values.gold} gold pieces from ${patron.name}, shared between the party.`, items },
         choice: swap('rewardPick', reward.id, params.reward ? rooms.rewards.filter((r) => r.type === params.reward) : rooms.rewards),
       },
-    ],
+    ].map((room) => (room.number === stake.room ? { ...room, scene } : room)),
     scripts: {
       intro: render(introTemplate, values),
       outro: { success: outroFor('success'), failure: outroFor('failure') },

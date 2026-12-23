@@ -1,9 +1,9 @@
 import { byId, factions, levels, npcs, settings, statblock } from './tables.js';
 import { newSeed, pick } from './random.js';
-import { render } from './template.js';
 
 const CAST = ['patron', 'villain', 'challenge-npc'];
 
+/** Somebody to meet. What they want and hide depends on the story, so generateOneShot adds that. */
 export function generateNpc(params) {
   const seed = params.seed ?? newSeed();
   const { level, slot = 'npc', turn = 0 } = params;
@@ -16,7 +16,7 @@ export function generateNpc(params) {
   const ancestry = npcs.ancestries.find((a) => a.toLowerCase() === params.ancestry) ?? choose('ancestry', npcs.ancestries);
   const setting = byId(settings, params.setting ?? choose('setting', settings).id);
   // Left blank, the mood is one that suits the role. A chosen mood always wins.
-  const mood = byId(npcs.moods, params.mood ?? choose('mood', role.moods));
+  const mood = byId(npcs.moods, params.mood ?? choose('mood', params.moods ?? role.moods));
   // Villains and quest givers are not locals, so they keep their own occupations.
   const local = !villain && role.id !== 'patron';
   const past = villain ? byId(npcs.villains, params.villain ?? choose('villain', npcs.villains).id) : null;
@@ -31,13 +31,9 @@ export function generateNpc(params) {
     ...(past && { type: { id: past.id, name: past.name } }),
     faction: faction ? { id: faction.id, name: faction.name } : null,
     look: chooseApart('look', npcs.looks),
-    mannerism: chooseApart('mannerism', npcs.mannerisms),
     mood,
     setting: { id: setting.id, name: setting.name },
     connection,
-    want: past ? past.want : choose('want', npcs.wants),
-    fear: chooseApart('fear', npcs.fears),
-    secret: render(chooseApart('secret', npcs.secrets), { factionLower: faction ? faction.name.toLowerCase() : 'enemy' }),
     statblock: statblock(levels[level].allyBlock),
   };
 }

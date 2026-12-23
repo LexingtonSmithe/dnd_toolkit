@@ -208,12 +208,10 @@ function numbers() {
 const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
 function premiseBox({ time, hook }) {
-  const { goal, villain, tone } = shot.setup;
+  const { premise, tone } = shot.setup;
   return section('The premise', stack(
-    el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id)),
-    lead('What they want', `${goal.name}. ${goal.stakes}`),
-    lead('Who is behind it', `${villain.name}, ${villain.occupation}. They are in room 4.`),
-    lead('How to play it', tone.advice)));
+    lead('The plot', premise.plot), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`),
+    el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id))));
 }
 
 const fightNotes = ({ encounter, villainRole }) => [
@@ -248,7 +246,7 @@ function swap(room) {
 
 // What to say and what happens.
 function eventBox(title, room, ...rest) {
-  return section(title, stack(readAloud(room.readAloud), ...rest));
+  return section(title, stack(readAloud(room.readAloud), ...rest, room.scene ? lead(room.scene.name, room.scene.text) : null));
 }
 
 function entranceBoxes(room) {
@@ -298,13 +296,14 @@ function personBox(role, part, person, name) {
   another.dataset.new = part;
   const details = facts([
     ['Looks', `${capital(person.look)}.`],
-    ['Play them', `${capital(person.mannerism)}.`],
+    ['Mood', `${person.mood.name}. ${person.mood.text}.`],
     ['Wants', `${capital(person.want)}.`],
     ['Secret', `${capital(person.secret)}.`],
   ]);
   details.classList.add('person');
   return section(role, stack(
-    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details));
+    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details,
+    person.scene ? lead(person.scene.name, `This comes up in room ${person.scene.room}.`) : null));
 }
 
 // Kept from one drawing of the sheet to the next, so that it stays open.

@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, statblock, threats, tones, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -218,8 +218,6 @@ test('NPC setting and mood shape the character', async () => {
     assert.ok(body.connection);
   }
   assert.deepEqual(Object.keys((await at('mood=purple&setting=moon')).body.error.fields).sort(), ['mood', 'setting']);
-  const shot = oneShot({ challengePick: 'the-trial' });
-  for (const n of [shot.setup.patron, shot.setup.villain, shot.rooms[1].challenge.npc]) assert.equal(n.setting.id, shot.setup.setting.id);
 });
 
 test('there is something to read out in every room', () => {
@@ -234,16 +232,43 @@ test('every room 2 challenge has ways through and a cost', () => {
     assert.ok(challenge.text && challenge.cost && challenge.ways.length >= 3, id);
     assert.ok(challenge.ways.every((way) => way.name && way.text), id);
     assert.equal(Boolean(challenge.npc), type === 'roleplay' && !crowd, id);
+    if (challenge.npc) assert.ok(challenge.npc.want && challenge.npc.secret, id);
     assert.ok(readAloud.length > 40, id);
   }
   assert.match(oneShot({ challenge: 'obstacle', partySize: 6 }).rooms[1].challenge.text, /6 successes/);
+});
+
+test('what the quest giver wants is in the intro and in one of the rooms', () => {
+  const seen = new Set();
+  for (let i = 0; i < 100; i++) {
+    const { setup: { patron, villain, goal }, rooms: list, scripts: { intro } } = oneShot({ seed: `stake${i}`, faction: factions[i % factions.length].id });
+    const scenes = list.filter((room) => room.scene);
+    assert.equal(scenes.length, 1);
+    assert.equal(scenes[0].number, patron.scene.room);
+    assert.equal(scenes[0].scene.name, patron.scene.name);
+    assert.match(intro, /(As you turn to go, .+ stops you|There is one more line on the back)\. "[^"{]+"/);
+    assert.ok(patron.want && patron.secret && villain.secret);
+    assert.ok(villain.want.startsWith('to ') && goal.id);
+    seen.add(patron.scene.name);
+  }
+  assert.equal(seen.size, stakes.length);
+});
+
+test('the premise says who, what, where and what for', () => {
+  for (const { id, route } of settings) {
+    const { setup: { premise, villain, patron } } = oneShot({ setting: id });
+    assert.equal(route.length, 3, id);
+    assert.ok(premise.plot.startsWith(villain.name) && premise.reward.startsWith(patron.name));
+    for (const place of route) assert.ok(premise.route.includes(place), id);
+    assert.match(premise.reward, /[\d,]+ gold pieces/);
+  }
 });
 
 test('no two people in a one-shot are alike', () => {
   for (let i = 0; i < 200; i++) {
     const { setup, rooms } = oneShot({ seed: `cast${i}`, challengePick: 'the-trial' });
     const cast = [setup.patron, setup.villain, rooms[1].challenge.npc];
-    for (const key of ['name', 'look', 'mannerism', 'fear', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
+    for (const key of ['name', 'look', 'want', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
   }
 });
 

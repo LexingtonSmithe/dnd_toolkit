@@ -7,6 +7,7 @@ import npcs from './library/npcs.js';
 import roomLists from './library/rooms.js';
 import scripts from './library/scripts.js';
 import settings from './library/settings.js';
+import stakeList from './library/stakes.js';
 import statblocks from './library/statblocks.js';
 import threats from './library/threats.js';
 import times from './library/times.js';
@@ -23,6 +24,7 @@ export const ATTRIBUTION = 'This work includes material taken from the System Re
 export const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const rooms = Object.fromEntries(Object.entries(roomLists)
   .map(([key, list]) => [key, list.map((entry) => ({ id: slug(entry.name), ...entry }))]));
+export const stakes = stakeList.map((entry) => ({ id: slug(entry.name), ...entry }));
 export const challenges = [
   ...rooms.obstacles.map((entry) => ({ ...entry, type: 'obstacle' })),
   ...rooms.puzzles.map((entry) => ({ ...entry, type: 'puzzle' })),

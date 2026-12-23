@@ -1,0 +1,250 @@
+// Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
+// the entry. Everything else, including the introductions, is original.
+export default [
+  // sorcerer - draconic bloodline
+  {
+    "name": "Draconic Bloodline",
+    "description": "There is dragon in your blood. An ancestor may have made a pact with one, or been one, and the magic has come down through the family to you. It might have slept for generations before it woke.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Dragon Ancestor",
+        "description": "One type of dragon is your ancestor. The damage type associated with it is used by features you gain later. You can speak, read, and write Draconic. Whenever you make a Charisma check when interacting with dragons, your proficiency bonus is doubled if it applies to the check."
+      },
+      {
+        "name": "Draconic Resilience",
+        "description": "Your hit point maximum increases by 1, and increases by 1 again whenever you gain a level in this class. Parts of your skin are covered by a thin sheen of dragon-like scales. When you aren't wearing armour, your AC equals 13 + your Dexterity modifier."
+      }
+    ]
+  },
+  // sorcerer - wild magic
+  {
+    "name": "Wild Magic",
+    "description": "Your magic comes from raw chaos, and it does not always do as it is told. You may have stood too close to a tear in the world, been touched by something strange or just been born unlucky. When you cast a spell, odd things can happen.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Wild Magic Surge",
+        "description": "Your spells sometimes get away from you. After you cast a sorcerer spell of 1st level or higher, your DM can ask you to roll a d20. On a 1, something random happens, chosen by rolling on the Wild Magic Surge table."
+      },
+      {
+        "name": "Tides Of Chaos",
+        "description": "You can bend luck your way and take advantage on one attack roll, ability check or saving throw. You get this back after a long rest. It can come back sooner: when you next cast a sorcerer spell of 1st level or higher, the DM may have you roll on the Wild Magic Surge table, and that restores it."
+      }
+    ]
+  },
+  // cleric - life
+  {
+    "name": "Life",
+    "description": "The Life domain belongs to gods of healing, harvest, home and sunlight. Their clerics tend the sick, protect the weak and stand against death and the undead.",
+    "starting_proficiencies": [
+      "Heavy Armour"
+    ],
+    "traits": [
+      {
+        "name": "Disciple Of Life",
+        "description": "Your healing spells are more effective. Whenever you use a spell of 1st level or higher to restore hit points to a creature, the creature regains additional hit points equal to 2 + the spell's level."
+      },
+      {
+        "name": "Domain Spell: Bless",
+        "description": "1st Level: You bless up to three creatures of your choice within 30 feet. For up to 1 minute while you concentrate, whenever a target makes an attack roll or a saving throw, it can roll a d4 and add the number rolled."
+      },
+      {
+        "name": "Domain Spell: Cure Wounds",
+        "description": "1st Level: A creature you touch regains a number of hit points equal to 1d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs."
+      }
+    ]
+  },
+  // cleric - knowledge
+  {
+    "name": "Knowledge",
+    "description": "The Knowledge domain values learning and understanding above all. Its clerics gather lore, study the hidden workings of the world and guard, or share, the secrets they uncover.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Blessings Of Knowledge",
+        "description": "You learn two extra languages. You also become proficient in two skills, and your proficiency bonus is doubled for checks using them. The languages and skills on this sheet already include these."
+      },
+      {
+        "name": "Domain Spell: Command",
+        "description": "You speak a one-word command to a creature you can see within 60 feet. If it fails a Wisdom saving throw, it follows the command on its next turn."
+      },
+      {
+        "name": "Domain Spell: Identify",
+        "description": "You touch an object throughout the casting and learn whether it is magical, what its properties are and how to use them."
+      }
+    ]
+  },
+  // cleric - light
+  {
+    "name": "Light",
+    "description": "The Light domain belongs to gods of the sun, truth and beauty. Their clerics carry that light into dark places, drive away shadows and burn through lies.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Warding Flare",
+        "description": "When a creature you can see within 30 feet attacks you, you can use your reaction to flash a burst of light in its face, giving that attack disadvantage. This doesn't work on creatures that can't be blinded. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+      },
+      {
+        "name": "Domain Spell: Light",
+        "description": "Cantrip: You touch one object that is no larger than 10 feet in any dimension. For 1 hour, the object sheds bright light in a 20-foot radius and dim light for an additional 20 feet. The light can be coloured as you like. Completely covering the object with something opaque blocks the light. The spell ends if you cast it again or dismiss it as an action."
+      },
+      {
+        "name": "Domain Spell: Burning Hands",
+        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one. The fire ignites any flammable objects in the area that aren't being worn or carried."
+      },
+      {
+        "name": "Domain Spell: Faerie Fire",
+        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw. For up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius. Any attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
+      }
+    ]
+  },
+  // cleric - nature
+  {
+    "name": "Nature",
+    "description": "The Nature domain belongs to gods of forest, field, beast and river. Their clerics bless crops, guard wild places and remind people, sometimes forcefully, that they do not own the land.",
+    "starting_proficiencies": [
+      "Heavy Armour"
+    ],
+    "traits": [
+      {
+        "name": "Acolyte Of Nature",
+        "description": "You learn one druid cantrip and become proficient in one skill, which is already included on this sheet."
+      },
+      {
+        "name": "Domain Spell: Animal Friendship",
+        "description": "1st Level: You calm a beast within 30 feet that can see and hear you. It must make a Wisdom saving throw, which it passes automatically if its Intelligence is 4 or higher. If it fails, it is charmed by you for 24 hours, or until you or a companion harms it."
+      },
+      {
+        "name": "Domain Spell: Speak With Animals",
+        "description": "1st Level: For 10 minutes, you gain the ability to comprehend and verbally communicate with beasts. The knowledge and awareness of many beasts is limited by their intelligence, but at minimum, beasts can give you information about nearby locations and monsters, including whatever they can perceive or have perceived within the past day. You might be able to persuade a beast to perform a small favour for you, at the DM's discretion."
+      }
+    ]
+  },
+  // cleric - tempest
+  {
+    "name": "Tempest",
+    "description": "The Tempest domain belongs to gods of storm, sea and thunder. Their clerics are respected by sailors, feared by almost everyone else and never far from bad weather.",
+    "starting_proficiencies": [
+      "Heavy Armour",
+      "Martial Weapons"
+    ],
+    "traits": [
+      {
+        "name": "Wrath Of The Storm",
+        "description": "When a creature you can see within 5 feet hits you, you can use your reaction to strike back with the storm. It makes a Dexterity saving throw, taking 2d8 lightning or thunder damage (you pick) if it fails, or half if it passes. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+      },
+      {
+        "name": "Domain Spell: Fog Cloud",
+        "description": "1st Level: You create a 20-foot-radius sphere of fog centred on a point within 120 feet. The sphere spreads around corners, and its area is heavily obscured. It lasts for up to 1 hour while you concentrate, or until a wind of moderate or greater speed (at least 10 miles per hour) disperses it."
+      },
+      {
+        "name": "Domain Spell: Thunderwave",
+        "description": "1st Level: A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a Constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you. On a successful save, the creature takes half as much damage and isn't pushed. Unsecured objects completely within the area are also pushed 10 feet away from you, and the spell emits a thunderous boom audible out to 300 feet."
+      }
+    ]
+  },
+  // cleric - trickery
+  {
+    "name": "Trickery",
+    "description": "The Trickery domain belongs to gods of mischief, luck and clever escapes. Their clerics tease the proud, trip up tyrants and prefer a good prank or a quiet theft to an open fight.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Blessing Of The Trickster",
+        "description": "As an action, touch a friend who agrees to it. They have advantage on Dexterity (Stealth) checks for an hour, or until you bless someone else."
+      },
+      {
+        "name": "Domain Spell: Charm Person",
+        "description": "1st Level: You attempt to charm a humanoid you can see within 30 feet. It must make a Wisdom saving throw, and does so with advantage if you or your companions are fighting it. If it fails, it is charmed by you for 1 hour or until you or your companions do anything harmful to it. The charmed creature regards you as a friendly acquaintance. When the spell ends, the creature knows it was charmed by you."
+      },
+      {
+        "name": "Domain Spell: Disguise Self",
+        "description": "1st Level: You make yourself, including your clothing, armour, weapons, and other belongings, look different for 1 hour or until you use your action to dismiss the spell. You can seem 1 foot shorter or taller and can appear thin, fat, or in between, but you must keep the same basic arrangement of limbs. The changes fail to hold up to physical inspection: anyone who touches an illusory hat feels only your head. To discern that you are disguised, a creature can use its action to inspect your appearance and must succeed on an Intelligence (Investigation) check against your spell save DC."
+      }
+    ]
+  },
+  // cleric - war
+  {
+    "name": "War",
+    "description": "The War domain belongs to gods of battle, whether they prize honour, conquest or simple courage. Their clerics fight at the front, and treat a well-placed blow as a kind of prayer.",
+    "starting_proficiencies": [
+      "Heavy Armour",
+      "Martial Weapons"
+    ],
+    "traits": [
+      {
+        "name": "War Priest",
+        "description": "When you take the Attack action, you can make one extra weapon attack as a bonus action. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+      },
+      {
+        "name": "Domain Spell: Divine Favour",
+        "description": "1st Level: Your prayer empowers you with divine radiance. For up to 1 minute while you concentrate, your weapon attacks deal an extra 1d4 radiant damage on a hit."
+      },
+      {
+        "name": "Domain Spell: Shield Of Faith",
+        "description": "1st Level: A shimmering field appears and surrounds a creature of your choice within 60 feet, granting it a +2 bonus to AC for up to 10 minutes while you concentrate."
+      }
+    ]
+  },
+  // warlock - the archfey
+  {
+    "name": "The Archfey",
+    "description": "Your patron is one of the great lords or ladies of the fey: ancient, beautiful and very easily bored. Its wishes may be generous, petty or impossible to follow, often all in the same afternoon.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Fey Presence",
+        "description": "As an action, you let your patron's glamour show. Every creature in a 10-foot cube that starts at you makes a Wisdom saving throw against your spell save DC. Those that fail are either charmed or frightened by you, as you choose, until your next turn ends. You get this back after a short or long rest."
+      },
+      {
+        "name": "Patron Spell: Faerie Fire",
+        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw. For up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius. Any attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
+      },
+      {
+        "name": "Patron Spell: Sleep",
+        "description": "1st Level: This spell sends creatures into a magical slumber for 1 minute. Roll 5d8; the total is how many hit points of creatures this spell can affect. Creatures within 20 feet of a point you choose within 90 feet are affected in ascending order of their current hit points, ignoring unconscious creatures. Each creature affected falls unconscious until the spell ends, the sleeper takes damage, or someone uses an action to shake or slap the sleeper awake. Subtract each creature's hit points from the total before moving on to the next. A creature's hit points must be equal to or less than the remaining total for it to be affected. Undead and creatures immune to being charmed aren't affected."
+      }
+    ]
+  },
+  // warlock - the fiend
+  {
+    "name": "The Fiend",
+    "description": "Your patron is a powerful devil or demon from the lower planes. It wants ruin and corruption, whatever it tells you, and you may be working against it even as you use its gifts.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Dark One's Blessing",
+        "description": "When you reduce a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier + your warlock level (minimum of 1)."
+      },
+      {
+        "name": "Patron Spell: Burning Hands",
+        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one. The fire ignites any flammable objects in the area that aren't being worn or carried."
+      },
+      {
+        "name": "Patron Spell: Command",
+        "description": "1st Level: You speak a one-word command to a creature you can see within 60 feet. The target must succeed on a Wisdom saving throw or follow the command on its next turn. The spell has no effect if the target is undead, if it doesn't understand your language, or if your command is directly harmful to it. The DM determines how the target behaves. If the target can't follow your command, the spell ends."
+      }
+    ]
+  },
+  // warlock - the great old one
+  {
+    "name": "The Great Old One",
+    "description": "Your patron is something vast and old from outside the world you know. It may not have noticed you. Even so, you have learned enough of its secrets to draw on its power, and it has left your mind a little changed.",
+    "starting_proficiencies": [],
+    "traits": [
+      {
+        "name": "Awakened Mind",
+        "description": "You can speak directly into the mind of any creature you can see within 30 feet. You need no language in common, as long as it understands at least one."
+      },
+      {
+        "name": "Patron Spell: Dissonant Whispers",
+        "description": "1st Level: Only one creature, which you choose within 60 feet, hears your maddening whisper. It makes a Wisdom saving throw. If it fails, it takes 3d6 psychic damage and must spend its reaction, if it has one, fleeing from you at full speed by any safe route. If it passes, it takes half the damage and stays put. Deafened creatures always pass."
+      },
+      {
+        "name": "Patron Spell: Hideous Laughter",
+        "description": "1st Level: A creature of your choice that you can see within 30 feet perceives everything as hilariously funny and falls into fits of laughter. The target must succeed on a Wisdom saving throw or fall prone, becoming incapacitated and unable to stand up for up to 1 minute while you concentrate. A creature with an Intelligence score of 4 or less isn't affected. At the end of each of its turns, and each time it takes damage, the target can make another Wisdom saving throw, with advantage if it's triggered by damage. On a success, the spell ends."
+      }
+    ]
+  },
+]

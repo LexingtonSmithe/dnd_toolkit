@@ -1,0 +1,332 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import app from '../server.js';
+import { createCharacter, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
+import { SKILLS, modifier } from '../public/generator/character.js';
+import subraces from '../public/generator/library/subraces.js';
+import subclasses from '../public/generator/library/subclasses.js';
+import backgrounds from '../public/generator/library/backgrounds.js';
+
+const seeds = Array.from({ length: 3000 }, (_, i) => `seed-${i}`);
+const options = listOptions();
+
+test('the sheet adds up for thousands of characters in a row', () => {
+  for (const seed of seeds) {
+    const c = createCharacter({ seed });
+    const skills = c['Proficient Skills'];
+    assert.equal(new Set(skills).size, skills.length, `${seed}: repeated skill`);
+    assert.deepEqual(Object.keys(c.Skills), Object.keys(SKILLS));
+    assert.ok(c['Expert Skills'].every((skill) => skills.includes(skill)), `${seed}: doubled without proficiency`);
+    for (const [skill, ability] of Object.entries(SKILLS)) {
+      const expected = modifier(c['Ability Scores'][ability]) + (skills.includes(skill) ? 2 : 0)
+        + (c['Expert Skills'].includes(skill) ? 2 : 0);
+      assert.equal(c.Skills[skill], expected, `${seed}: ${skill}`);
+    }
+    for (const list of ['Languages', 'Proficiencies', 'Tool Proficiencies']) {
+      assert.equal(new Set(c[list]).size, c[list].length, `${seed}: repeat in ${list}`);
+    }
+    assert.ok(!c.Alignment.Alignment.endsWith('Evil'));
+    assert.ok(!JSON.stringify(c).includes('null'), `${seed}: missing value`);
+  }
+});
+
+test('each class keeps its full number of skills', () => {
+  const expected = { Rogue: 6, Bard: 5, Ranger: 5, Druid: 5 };
+  for (const { name } of options.classes) {
+    for (const seed of seeds.slice(0, 200)) {
+      // The Life domain adds no skills of its own.
+      const c = createCharacter({ seed, class: name, race: 'Human', subclass: name === 'Cleric' ? 'Life' : undefined });
+      assert.equal(c['Proficient Skills'].length, expected[name] || 4, name);
+    }
+  }
+});
+
+test('spell save DC uses the finished ability score', () => {
+  const c = createCharacter({ seed: 'a', class: 'Wizard', race: 'Gnome' });
+  assert.equal(c['Ability Scores'].Intelligence, 17);
+  assert.equal(c['Spell Casting']['Spell save DC'], 13);
+  assert.equal(c['Spell Casting']['Spell attack modifier'], 5);
+});
+
+test('every subrace and subclass named by a parent exists and can be asked for', () => {
+  for (const race of options.races) {
+    for (const subrace of race.subraces) {
+      assert.ok(subraces.some((entry) => entry.name === subrace), subrace);
+      assert.equal(createCharacter({ race: race.name, subrace }).Race['Sub-Race'], subrace);
+    }
+  }
+  for (const entry of options.classes) {
+    for (const subclass of entry.subclasses) {
+      assert.ok(subclasses.some((item) => item.name === subclass), subclass);
+      assert.equal(createCharacter({ class: entry.name, subclass }).Class['Sub-Class'], subclass);
+    }
+  }
+});
+
+test('subraces and subclasses appear only where they belong, and all turn up', () => {
+  const seen = new Set();
+  for (const seed of seeds) {
+    const c = createCharacter({ seed });
+    const race = options.races.find((entry) => entry.name === c.Race.Race);
+    const charClass = options.classes.find((entry) => entry.name === c.Class.Class);
+    assert.ok((race.subraces.length ? race.subraces : ['None']).includes(c.Race['Sub-Race']));
+    assert.ok((charClass.subclasses.length ? charClass.subclasses : ['None']).includes(c.Class['Sub-Class']));
+    seen.add(c.Race['Sub-Race']).add(c.Class['Sub-Class']);
+  }
+  for (const entry of [...subraces, ...subclasses]) assert.ok(seen.has(entry.name), entry.name);
+});
+
+test('high elves receive their cantrip', () => {
+  const c = createCharacter({ race: 'Elf', subrace: 'High Elf' });
+  assert.ok(c['Racial Abilities'].some((trait) => trait.name.startsWith('High Elf Cantrip')));
+});
+
+// Saved characters pick from these lists by position, so their lengths must not change.
+test('adding a class leaves most old characters in theirs', () => {
+  // Classes these seeds gave before the artificer was added.
+  const before = {
+    'old-0': 'Wizard',
+    'old-1': 'Bard',
+    'old-2': 'Warlock',
+    'old-3': 'Bard',
+    'old-4': 'Sorcerer',
+  };
+  for (const [seed, name] of Object.entries(before)) assert.equal(createCharacter({ seed }).Class.Class, name, seed);
+  const counts = {};
+  for (const seed of seeds) {
+    const { Class: name } = createCharacter({ seed }).Class;
+    counts[name] = (counts[name] || 0) + 1;
+  }
+  const fair = seeds.length / options.classes.length;
+  for (const { name } of options.classes) assert.ok(Math.abs(counts[name] - fair) < fair * 0.35, `${name}: ${counts[name]}`);
+});
+
+test('every background has its full set of personality lines', () => {
+  for (const entry of backgrounds) {
+    const counts = ['personality_trait', 'ideals', 'bond', 'flaws'].map((part) => new Set(Object.values(entry[part])).size);
+    assert.deepEqual(counts, [8, 6, 6, 6], entry.name);
+  }
+});
+
+test('elves and half-elves have Fey Ancestry', () => {
+  for (const race of ['Elf', 'Half-Elf']) {
+    const traits = createCharacter({ race })['Racial Abilities'].map((trait) => trait.name);
+    assert.equal(traits.filter((name) => name === 'Fey Ancestry').length, 1, race);
+  }
+});
+
+test('the same seed repeats, and fixing the race leaves other choices alone', () => {
+  const first = createCharacter({ seed: 'repeat' });
+  assert.deepEqual(createCharacter({ seed: 'repeat' }), first);
+  const other = first.Race.Race === 'Elf' ? 'Human' : 'Elf';
+  const changed = createCharacter({ seed: 'repeat', race: other });
+  assert.equal(changed.Class.Class, first.Class.Class);
+  assert.deepEqual(changed.Personality, first.Personality);
+});
+
+test('evil is opt-in, and naming an alignment overrides no_evil', () => {
+  const found = seeds.some((seed) => createCharacter({ seed, no_evil: false }).Alignment.Alignment.endsWith('Evil'));
+  assert.ok(found);
+  assert.equal(createCharacter({ alignment: 'Chaotic Evil' }).Alignment.Alignment, 'Chaotic Evil');
+});
+
+test('every class starts with weapons and armour it can use', () => {
+  for (const { name } of options.classes) {
+    for (const seed of seeds.slice(0, 300)) {
+      const c = createCharacter({ seed, class: name });
+      assert.ok(c.Weapons.length, name);
+      for (const weapon of c.Weapons) {
+        const base = Math.max(modifier(c['Ability Scores'].Strength), modifier(c['Ability Scores'].Dexterity));
+        assert.equal(weapon['Damage Code'].length, 4);
+        assert.ok(weapon['To Hit'] <= base + 4 && Number.isInteger(weapon['To Hit']), weapon.Name);
+        assert.match(weapon.Damage, /^\dd\d+([+-]\d+)?$/);
+      }
+    }
+  }
+});
+
+test('armour class follows what is worn', () => {
+  const scores = [10, 14, 14, 10, 16, 10];
+  const build = (extra, i = 0) => createCharacter({
+    seed: `ac-${i}`, race: 'Tiefling', stat_generation: 'roll_in_order', scores, ...extra,
+  });
+  assert.equal(build({ class: 'Barbarian' }).Stats['Armour Class'], 14);
+  assert.equal(build({ class: 'Monk' }).Stats['Armour Class'], 15);
+  assert.equal(build({ class: 'Wizard' }).Stats['Armour Class'], 12);
+  assert.equal(build({ class: 'Sorcerer', subclass: 'Draconic Bloodline' }).Stats['Armour Class'], 15);
+  assert.equal(build({ class: 'Rogue' }).Stats['Armour Class'], 13);
+
+  const expected = {
+    'Leather Armour, Shield': 15, 'Scale Mail, Shield': 18, 'Chain Mail, Shield': 18,
+  };
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const { Stats: stats } = build({ class: 'Cleric', subclass: 'Life' }, i);
+    assert.equal(stats['Armour Class'], expected[stats.Armour], stats.Armour);
+    // Chain mail needs Strength 13, so this character is slowed by it.
+    assert.equal(stats.Speed, stats.Armour.startsWith('Chain') ? 20 : 30);
+    seen.add(stats.Armour);
+  }
+  assert.equal(seen.size, 3);
+
+  // Without heavy armour proficiency, chain mail and warhammers are not offered.
+  for (let i = 0; i < 60; i++) {
+    const c = build({ class: 'Cleric', subclass: 'Light' }, i);
+    assert.ok(!c.Stats.Armour.includes('Chain Mail'));
+    assert.ok(!c.Weapons.some((weapon) => weapon.Name === 'Warhammer'));
+  }
+});
+
+test('everything carried is either equipped or in the backpack', () => {
+  for (const { name } of options.classes) {
+    for (const seed of seeds.slice(0, 300)) {
+      const c = createCharacter({ seed, class: name });
+      const slots = Object.fromEntries(c.Equipped.map((entry) => [entry.Slot, entry.Item]));
+      assert.deepEqual(Object.keys(slots), ['Armour', 'Weapon 1', 'Weapon 2', 'Shield', 'Magic item 1', 'Magic item 2']);
+      const worn = Object.values(slots).filter((item) => item !== 'None');
+      assert.deepEqual([...worn, ...c.Backpack].sort(), [...c['Starting Equipment']].sort());
+      assert.equal([slots.Armour, slots.Shield].filter((item) => item !== 'None').join(', ') || 'None', c.Stats.Armour);
+      assert.ok(slots['Weapon 1'] !== 'None', name);
+      assert.ok(c.Equipped.every((entry) => entry.Attuned === false));
+
+      const twoHanded = (weapon) => weapon.Properties.includes('Two-handed');
+      const main = c.Weapons.find((weapon) => slots['Weapon 1'].split(' x')[0] === weapon.Name);
+      const held = c.Weapons.filter((weapon) => weapon.Name !== 'Unarmed Strike');
+      if (slots.Shield !== 'None' && !held.every(twoHanded)) assert.ok(!twoHanded(main), `${seed} ${name}`);
+      for (const weapon of c.Weapons) assert.match(weapon.Range, /^(Melee|\d+\/\d+ft)$/);
+      assert.equal(c.Stats['Passive Insight'], 10 + c.Skills.Insight);
+    }
+  }
+});
+
+test('artificers get their armour, tools and spellcasting', () => {
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const c = createCharacter({
+      seed: `art-${i}`, class: 'Artificer', race: 'Tiefling', stat_generation: 'roll_in_order', scores: [10, 16, 14, 15, 10, 10],
+    });
+    const expected = { 'Studded Leather Armour': 15, 'Scale Mail': 16 };
+    assert.equal(c.Stats['Armour Class'], expected[c.Stats.Armour], c.Stats.Armour);
+    assert.equal(c.Stats['Max Health'], 10);
+    assert.deepEqual(c['Proficient Saves'], ['Constitution', 'Intelligence']);
+    assert.equal(c['Spell Casting']['Spell save DC'], 13);
+    assert.equal(c.Weapons.length, 3); // two simple weapons and a crossbow
+    for (const tool of ['Thieves tools', 'Tinkers tools']) assert.ok(c['Tool Proficiencies'].includes(tool));
+    seen.add(c.Stats.Armour);
+  }
+  assert.equal(seen.size, 2);
+});
+
+test('attacks use the right ability', () => {
+  const scores = [16, 12, 10, 10, 10, 10];
+  const base = { race: 'Half-Orc', stat_generation: 'roll_in_order', scores };
+  const find = (c, name) => c.Weapons.find((weapon) => weapon.Name === name);
+  const ranger = createCharacter({ ...base, seed: 'r', class: 'Ranger' });
+  assert.deepEqual([find(ranger, 'Longbow')['To Hit'], find(ranger, 'Longbow').Damage], [3, '1d8+1']);
+  const barbarian = createCharacter({ ...base, seed: 'b', class: 'Barbarian' });
+  assert.deepEqual([find(barbarian, 'Javelin')['To Hit'], find(barbarian, 'Javelin').Damage], [6, '1d6+4']);
+  assert.equal(find(barbarian, 'Javelin').Quantity, 4);
+  const monk = createCharacter({ ...base, seed: 'm', class: 'Monk', scores: [8, 16, 10, 10, 10, 10], race: 'Gnome' });
+  assert.deepEqual([find(monk, 'Unarmed Strike')['To Hit'], find(monk, 'Unarmed Strike').Damage], [5, '1d4+3']);
+});
+
+test('rolled scores are used in order, before race bonuses', () => {
+  const scores = [3, 18, 10, 11, 12, 13];
+  for (const stat_generation of ['roll_for_class', 'roll_in_order']) {
+    const c = createCharacter({ race: 'Dwarf', subrace: 'Hill Dwarf', stat_generation, scores });
+    assert.deepEqual(Object.values(c['Ability Scores']), [3, 18, 12, 11, 13, 13]);
+  }
+});
+
+test('suggestions follow the standard array for the class', () => {
+  for (const { name, ability_priority: priority } of options.classes) {
+    const standard = createCharacter({ class: name, race: 'Tiefling' })['Ability Scores'];
+    const bonus = { Intelligence: 1, Charisma: 2 };
+    for (const ability of priority) {
+      assert.equal(suggestAbility(priority, standard[ability] - (bonus[ability] || 0), priority), ability, name);
+    }
+  }
+  const { ability_priority: cleric } = options.classes.find((entry) => entry.name === 'Cleric');
+  assert.equal(suggestAbility(cleric, 18, cleric), 'Wisdom');
+  assert.equal(suggestAbility(cleric, 3, cleric), 'Charisma');
+  assert.equal(suggestAbility(cleric, 11, cleric), 'Intelligence'); // between 12 and 10
+  assert.equal(suggestAbility(cleric, 18, cleric.slice(1)), 'Constitution'); // Wisdom is taken
+});
+
+// Finds the choices offered on a character's features, by name.
+const choicesOf = (c) => Object.fromEntries([...c['Class Abilities'], ...c['Racial Abilities']]
+  .flatMap((trait) => trait.choices || []).map((choice) => [choice.name, choice]));
+
+test('every choice is made, and every option offered can be picked', () => {
+  const seen = new Set();
+  for (const base of [
+    { class: 'Fighter' }, { class: 'Rogue' }, { class: 'Ranger' }, { class: 'Ranger', favoured_enemy: 'Humanoids (two kinds)' },
+    { class: 'Cleric', subclass: 'Knowledge' }, { class: 'Cleric', subclass: 'Nature' },
+    { class: 'Sorcerer', subclass: 'Draconic Bloodline' }, { class: 'Barbarian', race: 'Elf', subrace: 'High Elf' },
+  ]) {
+    for (const seed of seeds.slice(0, 15)) {
+      const first = createCharacter({ seed, ...base });
+      for (const [name, { value, options: offered }] of Object.entries(choicesOf(first))) {
+        seen.add(name);
+        assert.ok(offered.includes(value), name);
+        for (const option of offered) {
+          const picked = createCharacter({ seed, ...base, [name]: option });
+          assert.equal(choicesOf(picked)[name].value, option, name);
+          assert.equal(picked.Name, first.Name);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), [...CHOICE_NAMES].sort());
+});
+
+test('choices change the sheet', () => {
+  const rogue = { seed: 'x', class: 'Rogue', background: 'Urchin' };
+  const stealthy = createCharacter({ ...rogue, expertise_1: 'Stealth' });
+  assert.equal(stealthy.Skills.Stealth, modifier(stealthy['Ability Scores'].Dexterity) + 4);
+  const armoured = (style) => createCharacter({ seed: 'x', class: 'Fighter', fighting_style: style }).Stats['Armour Class'];
+  assert.equal(armoured('Defence'), armoured('Protection') + 1);
+  const ranger = createCharacter({ class: 'Ranger', race: 'Dwarf', favoured_enemy: 'Dragons' });
+  assert.ok(ranger.Languages.includes('Draconic'));
+  const cleric = createCharacter({ class: 'Cleric', race: 'Dwarf', subclass: 'Knowledge', knowledge_skill_1: 'Arcana', knowledge_language_1: 'Infernal' });
+  assert.ok(cleric['Proficient Skills'].includes('Arcana') && cleric.Languages.includes('Infernal'));
+});
+
+test('unknown and mismatched options are refused', () => {
+  for (const bad of [
+    { class: 'Fighter', fighting_style: 'Biting' }, { class: 'Wizard', fighting_style: 'Archery' },
+    { class: 'Ranger', favoured_enemy: 'Beasts', enemy_kind_1: 'Orcs' },
+    { class: 'Rogue', background: 'Urchin', expertise_1: 'Stealth', expertise_2: 'Stealth' },
+    { race: 'Robot' }, { race: 'Elf', subrace: 'Rock Gnome' }, { race: 'Human', subrace: 'High Elf' },
+    { subrace: 'High Elf' }, { subclass: 'Life' }, { stat_generation: 'cheat' }, { scores: [10, 10, 10, 10, 10, 10] },
+    { stat_generation: 'roll_in_order', scores: [19, 10, 10, 10, 10, 10] }, { race: '__proto__' },
+  ]) assert.throws(() => createCharacter(bad), OptionError);
+});
+
+test('API', async (t) => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => server.close());
+  const get = async (url) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`);
+    return { status: res.status, body: await res.text() };
+  };
+
+  const full = await get('/api/generateCharacter?race=Elf&class=Bard&seed=x&stat_generation=roll_for_class');
+  assert.equal(full.status, 200);
+  assert.equal(JSON.parse(full.body).data.Race.Race, 'Elf');
+
+  const lite = JSON.parse((await get('/api/generateCharacterLite')).body).data;
+  assert.ok(lite.Name && !('Skills' in lite));
+
+  const stats = JSON.parse((await get('/api/rollStats')).body).stats;
+  for (const score of Object.values(stats['Ability Scores'])) assert.ok(score >= 3 && score <= 18);
+
+  for (const url of ['race=Robot', 'race=Elf&race=Human', 'race[a]=b', 'no_evil=maybe', 'stat_generation=roll_in_order&scores=1,2', `seed=${'x'.repeat(65)}`]) {
+    const res = await get(`/api/generateCharacter?${url}`);
+    assert.equal(res.status, 400, url);
+    assert.ok(JSON.parse(res.body).error);
+  }
+  assert.equal((await get('/api/nope')).status, 404);
+  assert.equal((await get('/api/health')).status, 200);
+});

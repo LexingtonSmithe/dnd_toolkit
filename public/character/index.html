@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Random character generator</title>
+  <meta name="description" content="Roll a random level 1 D&amp;D character, keep the parts you like and reroll the rest.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="menu">
+    <div class="commands">
+      <button type="submit" form="options" id="roll" aria-keyshortcuts="r"><u>R</u>oll</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+      <button type="button" id="download" aria-keyshortcuts="d"><u>D</u>ownload</button>
+      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+      <button type="button" id="invert" aria-keyshortcuts="i" aria-pressed="false"><u>I</u>nvert</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <h1>Random character generator</h1>
+    <form id="options">
+      <details id="choices" class="window" open>
+        <summary>Choices</summary>
+        <div class="fields">
+          <label>Race <select name="race"></select></label>
+          <label>Subrace <select name="subrace"></select></label>
+          <label>Class <select name="class"></select></label>
+          <label>Subclass <select name="subclass"></select></label>
+          <label>Background <select name="background"></select></label>
+          <label>Alignment <select name="alignment"></select></label>
+          <label>Ability scores
+            <select name="stat_generation">
+              <option value="standard_array">Standard, by class</option>
+              <option value="roll_for_class">Rolled, you assign</option>
+              <option value="roll_in_order">Rolled, in order</option>
+            </select>
+          </label>
+          <div>
+            <label class="check" id="evil-field"><input type="checkbox" name="evil"> Allow evil characters</label>
+            <button type="button" id="clear">Clear choices</button>
+          </div>
+        </div>
+      </details>
+    </form>
+    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">Saved</h2>
+      <ul id="saved-list"></ul>
+    </section>
+
+    <main>
+      <article id="sheet"></article>
+      <noscript>This page needs JavaScript to roll characters.</noscript>
+    </main>
+    <footer>
+      <p>This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at <a href="https://dnd.wizards.com/resources/systems-reference-document">https://dnd.wizards.com/resources/systems-reference-document</a>. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
+      <p>The SRD text has been shortened and put into British spelling. Other descriptions are original to this site.</p>
+    </footer>
+  </div>
+
+  <dialog id="dice" class="window" aria-labelledby="dice-title">
+    <h2 id="dice-title">Roll ability scores</h2>
+    <div class="dice-body">
+      <div class="tray">
+        <div class="die" aria-hidden="true"></div>
+        <div class="die" aria-hidden="true"></div>
+        <button type="button" id="roll-dice">Roll dice</button>
+        <div class="die" aria-hidden="true"></div>
+        <div class="die" aria-hidden="true"></div>
+        <p id="dice-result" role="status"></p>
+      </div>
+      <div class="dice-side">
+        <p id="dice-hint"></p>
+        <ul id="dice-stats"></ul>
+      </div>
+    </div>
+    <p>4d6, lowest dropped. Race bonuses are added on the sheet.</p>
+    <div class="dice-actions">
+      <button type="button" id="dice-use">Use these scores</button>
+      <button type="button" id="dice-arrange">Arrange</button>
+      <button type="button" id="dice-restart">Start over</button>
+      <button type="button" id="dice-cancel">Close</button>
+    </div>
+  </dialog>
+</body>
+</html>

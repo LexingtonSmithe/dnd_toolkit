@@ -1,26 +1,71 @@
 # random_char_generator
 
-Welcome! For use with DnD this generator pulls from the players handbook for character generation.
+Rolls random level 1 D&D characters using the Player's Handbook options, plus the artificer. Keep the parts you like, reroll the rest.
 
-The characters made using this tool are in no way optimized and all traits, classes and skills are generated randomly.
+Ability scores can be arranged to suit the class, or rolled in order if you want a dragonborn rogue with no dexterity and high wisdom. Probably just use it as inspiration...
 
-Spice up your campaign with a dragonborn rogue with no dexterity and high wisdom.
+## The site
 
-Probably just use it as inspriation...
+Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript, and characters are generated in the browser, so there is no build step and no server.
 
-# installation
+- **Roll a character** makes a new one. Anything picked under Choices is respected; the rest is random.
+- **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
+- **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again.
+- **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
+- **Copy link** shares the exact character on screen.
+- **Save** keeps a link to the character in your browser.
 
-- npm install
+Links and saved characters store a seed and your choices, not the finished sheet. Changing the generator or its data can change what an old link shows.
 
-# endpoints
-/api/health
-- server health
+## Run it locally
 
-/api/generateCharacter
-- A full character generation with descriptions and stats
+Needs Node.js 20 or later.
 
-/api/generateCharacterLite
-- No stats for using your own system
+```
+npm install
+npm start
+```
 
-/api/rollStats
-- Just the stats, ability scores and skills
+Then open http://localhost:8080. Set `PORT` to use another port. `npm test` runs the tests.
+
+## Host it on Cloudflare Pages
+
+- Build command: none
+- Build output directory: `public`
+
+Security headers are set in `public/_headers`. The JSON API below is not part of the hosted site.
+
+## Local JSON API
+
+`npm start` also serves the generator as an API.
+
+| Endpoint | Returns |
+| --- | --- |
+| `/api/health` | Server health |
+| `/api/options` | Every race, class, background, alignment and score method |
+| `/api/generateCharacter` | A full character with descriptions and stats |
+| `/api/generateCharacterLite` | No stats, for using your own system |
+| `/api/rollStats` | Just ability scores and skills |
+
+Both character endpoints accept these optional parameters. Unknown values return a 400 error.
+
+| Parameter | Values |
+| --- | --- |
+| `race`, `subrace`, `class`, `subclass`, `background`, `alignment` | A name from `/api/options` |
+| `stat_generation` | `standard_array` (default), `roll_for_class` or `roll_in_order` |
+| `no_evil` | `true` (default) or `false` |
+| `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
+| `seed` | Up to 64 characters. The same seed and choices give the same character |
+| `fighting_style`, `favoured_enemy`, `expertise_1` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
+
+## Shortcuts and font
+
+On the site, press `R` to roll, `S` to save, `C` to copy the link, `D` to download the character as JSON, `P` to print and `I` to swap black and white.
+
+The typeface is Handjet, used under the SIL Open Font License (`public/fonts/handjet-LICENSE.txt`).
+
+## Credits
+
+This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The SRD text has been shortened and put into British spelling. The SRD covers most race and class features, the spells, and the Acolyte background. Other descriptions are original. Do not paste in text from the Player's Handbook or other books: most of it is not in the SRD. The credit above also appears at the foot of the site and has to stay there.

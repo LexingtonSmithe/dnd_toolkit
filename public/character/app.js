@@ -1,0 +1,511 @@
+import { createCharacter, listOptions, readOptions, CHOICE_NAMES, OptionError } from './generator/builder.js';
+import { createSeed } from './generator/utils.js';
+import { openDice, resetDice } from './dice.js';
+import { ABILITIES, SKILLS } from './generator/character.js';
+
+const SHORTCUTS = { r: 'roll', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
+const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
+const SAVED_KEY = 'saved-characters';
+const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation'];
+
+const options = listOptions();
+const form = document.getElementById('options');
+const sheet = document.getElementById('sheet');
+const statusLine = document.getElementById('status');
+
+let character;
+let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
+let picks = {}; // options chosen from the dropdowns on features, by choice name
+
+// ---------- Small helpers ----------
+
+// Builds an element. Text is always added as text, never as HTML.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key in node) node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.filter((child) => child !== null));
+  return node;
+}
+
+const signed = (number) => (number < 0 ? `−${-number}` : `+${number}`);
+const isSet = (value) => value && value !== 'None';
+
+function say(message) {
+  statusLine.textContent = message;
+}
+
+// ---------- Choices form ----------
+
+function fillSelect(name, values, placeholder = 'Random') {
+  form.elements[name].replaceChildren(
+    new Option(placeholder, ''),
+    ...values.map((value) => new Option(value, value)),
+  );
+}
+
+// Subraces and subclasses depend on what is picked above them.
+function updateDependents() {
+  const link = (parent, child, list) => {
+    const select = form.elements[child];
+    const previous = select.value;
+    const found = list.find((entry) => entry.name === form.elements[parent].value);
+    const values = found ? found[child === 'subrace' ? 'subraces' : 'subclasses'] : [];
+    fillSelect(child, values, found && !values.length ? 'None' : 'Random');
+    if (values.includes(previous)) select.value = previous;
+    select.disabled = !values.length;
+  };
+  link('race', 'subrace', options.races);
+  link('class', 'subclass', options.classes);
+  document.getElementById('evil-field').hidden = form.elements.alignment.value !== '';
+}
+
+const usesDice = () => form.elements.stat_generation.value !== 'standard_array';
+const needsScores = () => usesDice() && !rolledScores;
+
+function clearScores() {
+  rolledScores = null;
+  resetDice();
+}
+
+function setForm(query) {
+  clearScores();
+  rolledScores = query.scores || null;
+  picks = Object.fromEntries(CHOICE_NAMES.filter((name) => query[name]).map((name) => [name, query[name]]));
+  form.elements.race.value = query.race || '';
+  form.elements.class.value = query.class || '';
+  updateDependents();
+  for (const name of FIELDS) {
+    form.elements[name].value = query[name] || (name === 'stat_generation' ? 'standard_array' : '');
+  }
+  form.elements.evil.checked = query.no_evil === 'false';
+  updateDependents();
+}
+
+function readForm(seed) {
+  const query = { seed };
+  for (const name of FIELDS) {
+    const { value } = form.elements[name];
+    if (value && value !== 'standard_array') query[name] = value;
+  }
+  if (usesDice() && rolledScores) query.scores = rolledScores;
+  if (form.elements.evil.checked && !query.alignment) query.no_evil = 'false';
+  addPicks(query);
+  return query;
+}
+
+// Drops any pick that no longer suits the character, such as a fighting style once
+// the class has changed.
+function addPicks(query) {
+  for (const name of CHOICE_NAMES.filter((choice) => picks[choice])) {
+    try {
+      createCharacter(readOptions({ ...query, [name]: picks[name] }));
+      query[name] = picks[name];
+    } catch (err) {
+      if (!(err instanceof OptionError)) throw err;
+      delete picks[name];
+    }
+  }
+}
+
+// ---------- Showing a character ----------
+
+// The address always describes the character on screen, so it can be shared.
+function show(query, { replace = false } = {}) {
+  character = createCharacter(readOptions(query));
+  const url = `?${new URLSearchParams(query)}`;
+  if (replace) history.replaceState(null, '', url);
+  else if (url !== location.search) history.pushState(null, '', url);
+  render();
+}
+
+function loadFromAddress() {
+  const query = Object.fromEntries(new URLSearchParams(location.search));
+  if (!query.seed) query.seed = createSeed();
+  try {
+    createCharacter(readOptions(query));
+    setForm(query);
+    show(query, { replace: true });
+    greet();
+  } catch (err) {
+    if (!(err instanceof OptionError)) throw err;
+    setForm({});
+    show(readForm(createSeed()), { replace: true });
+    say(`That link didn’t work (${err.message}), so here’s a new character.`);
+  }
+}
+
+function greet() {
+  say(`${character.Name} enters the tavern.${needsScores() ? ' Roll the ability scores to finish.' : ''}`);
+}
+
+function section(title, ...children) {
+  return el('section', { className: 'window' }, el('h3', { textContent: title }), ...children);
+}
+
+// Layout is 'stacked' (label above) or 'inline' (label beside).
+function facts(entries, layout = 'stacked') {
+  return el('dl', { className: `facts ${layout}` }, ...entries.map(([term, value]) => el('div', {},
+    el('dt', { textContent: term }), el('dd', { textContent: value }))));
+}
+
+// A dropdown for each thing a feature asks the player to choose. The label is hidden
+// when it would only repeat the feature's name.
+function choiceField({ name, label, value, options: values }, title) {
+  const select = el('select', { name }, ...values.map((option) => new Option(option, option, false, option === value)));
+  select.addEventListener('change', () => {
+    picks[name] = select.value;
+    show(readForm(character.Seed));
+    say(`${title}: ${select.value}.`);
+    sheet.querySelector(`select[name="${name}"]`).focus();
+  });
+  return el('label', {}, el('span', { className: label === title ? 'visually-hidden' : '', textContent: label }), select);
+}
+
+function traitList(traits) {
+  return traits.flatMap((trait) => {
+    // The dropdown already says which one, so "Fighting Style: Archery" loses its ending.
+    const title = trait.choices ? trait.name.split(':')[0] : trait.name;
+    const details = el('details', { className: 'trait' },
+      el('summary', { textContent: title }), el('p', { textContent: trait.description }));
+    if (!trait.choices) return [details];
+    return [details, el('div', { className: 'trait-choices' }, ...trait.choices.map((choice) => choiceField(choice, title)))];
+  });
+}
+
+function bonusList(bonuses, proficient, { note, expert = [] } = {}) {
+  return el('ul', { className: 'bonuses' }, ...Object.entries(bonuses).map(([name, value]) => {
+    const trained = proficient.includes(name);
+    const doubled = expert.includes(name);
+    return el('li', {},
+      el('span', { className: 'mark', 'aria-hidden': 'true', textContent: doubled ? '* *' : trained ? '*' : '' }),
+      el('b', { textContent: needsScores() ? UNKNOWN : signed(value) }),
+      el('span', { textContent: name }),
+      trained ? el('span', { className: 'visually-hidden', textContent: doubled ? ' (proficient, doubled)' : ' (proficient)' }) : null,
+      note ? el('small', { textContent: note(name) }) : null);
+  }));
+}
+
+function rollScores() {
+  if (rolledScores) resetDice();
+  const { name, ability_priority: priority } = options.classes.find((entry) => entry.name === character.Class.Class);
+  openDice({
+    inOrder: form.elements.stat_generation.value === 'roll_in_order',
+    className: name,
+    priority,
+    onDone: (scores) => {
+      rolledScores = scores.join(',');
+      show(readForm(character.Seed));
+      say(`${character.Name} is ready.`);
+      document.getElementById('roll-scores').focus();
+    },
+  });
+}
+
+// Until the scores are rolled, only the weapon's own dice are known.
+function weaponTable(list) {
+  const row = (weapon) => {
+    const name = weapon.Quantity > 1 ? `${weapon.Name} x${weapon.Quantity}` : weapon.Name;
+    return el('tbody', {},
+      el('tr', {},
+        el('th', { scope: 'row', textContent: name }),
+        el('td', { textContent: weapon.Range }),
+        el('td', { textContent: needsScores() ? UNKNOWN : signed(weapon['To Hit']) }),
+        el('td', { textContent: needsScores() ? weapon.Dice : weapon.Damage }),
+        el('td', {}, el('abbr', { title: weapon['Damage Type'], textContent: weapon['Damage Code'] }))));
+  };
+  return el('table', { className: 'weapons' },
+    el('thead', {}, el('tr', {}, ...['Weapon', 'Range', 'Hit', 'Damage', 'Type'].map((heading) => (
+      el('th', { scope: 'col', textContent: heading }))))),
+    ...list.map(row));
+}
+
+// What is worn or held ready. The attuned box stays blank for mundane items.
+function equippedList(slots) {
+  return el('dl', { className: 'equipped' }, ...slots.map(({ Slot: slot, Item: item, Attuned: attuned }) => el('div', {},
+    el('dt', { textContent: slot }),
+    el('dd', {},
+      el('span', { textContent: item }),
+      el('span', { className: 'attuned' },
+        el('span', { className: 'mark', 'aria-hidden': 'true', textContent: attuned ? '*' : '' }),
+        attuned ? null : el('span', { className: 'visually-hidden', textContent: 'Not ' }),
+        'Attuned')))));
+}
+
+// One aspect of the character, with a button that stops rerolls changing it.
+// Locking sets the matching choice in the form, so the two always agree.
+function lockRow(name, value, parent = {}) {
+  const locked = form.elements[name].value === value;
+  const button = el('button', {
+    type: 'button',
+    className: 'lock',
+    textContent: locked ? 'Locked' : 'Lock',
+    'aria-label': `Lock ${name}`,
+    'aria-pressed': locked,
+  });
+  button.dataset.part = name;
+  button.addEventListener('click', () => {
+    // A subrace needs its race locked too, and a subclass its class.
+    const changes = locked ? { [name]: '' } : { ...parent, [name]: value };
+    for (const [field, choice] of Object.entries(changes)) {
+      form.elements[field].value = choice;
+      updateDependents();
+    }
+    show(readForm(character.Seed));
+    say(locked ? `Unlocked ${name}.` : `Locked ${name}: ${value}. Roll to change the rest.`);
+    sheet.querySelector(`.lock[data-part="${name}"]`).focus();
+  });
+  return el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: value }), button));
+}
+
+function render() {
+  const c = character;
+  const { Race: race, 'Sub-Race': subrace } = c.Race;
+  const { Class: charClass, 'Sub-Class': subclass } = c.Class;
+  const spells = c['Spell Casting'];
+  document.title = `${c.Name}, ${race} ${charClass}`;
+
+  // Blanks a value that can't be known until the scores are rolled.
+  const known = (value) => (needsScores() ? UNKNOWN : value);
+
+  const rollButton = usesDice() ? el('button', {
+    type: 'button',
+    id: 'roll-scores',
+    className: needsScores() ? 'wanted' : '',
+    textContent: needsScores() ? 'Roll scores' : 'Reroll scores',
+  }) : null;
+  rollButton?.addEventListener('click', rollScores);
+
+  const abilities = el('ul', { className: 'abilities' }, ...ABILITIES.map((name) => {
+    const score = c['Ability Scores'][name];
+    return el('li', { className: 'box' },
+      el('span', { textContent: name }),
+      el('b', { textContent: known(signed(Math.floor((score - 10) / 2))) }),
+      el('span', { textContent: known(score) }));
+  }));
+
+  const stats = c.Stats;
+  const vitals = el('dl', { className: 'vitals' }, ...[
+    ['Armour class', known(stats['Armour Class'])],
+    ['Initiative', known(signed(stats.Initiative))],
+    ['Speed', known(`${stats.Speed}ft`)],
+    ['Hit points', known(stats['Max Health'])],
+    ['Hit die', `d${stats['Hit Die']}`],
+    ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
+  ].map(([term, value]) => el('div', { className: 'box' },
+    el('dt', { textContent: term }), el('dd', { textContent: value }))));
+
+  const look = Object.entries(c.Appearance).filter(([, value]) => isSet(value));
+  const { Gold, Silver, Copper } = c.Money;
+
+  const appearance = section('Appearance', facts(look));
+  appearance.classList.add('appearance');
+
+  const proficiencies = section('Proficiencies', facts([
+    ['Weapons and armour', c.Proficiencies.join(', ') || 'None'],
+    ['Tools', c['Tool Proficiencies'].join(', ') || 'None'],
+    ['Languages', c.Languages.join(', ')],
+  ]));
+  proficiencies.classList.add('proficiencies');
+
+  const features = [
+    ['Background features', [c['Background Feature']]],
+    ['Class features', c['Class Abilities']],
+    ['Racial traits', c['Racial Abilities']],
+  ].filter(([, traits]) => traits.length).map(([title, traits]) => section(title, ...traitList(traits)));
+
+  const about = section('About', ...traitList([
+    { name: race, description: c.Race.Description },
+    { name: charClass, description: c.Class.Description },
+    { name: c.Background.Name, description: c.Background.Description },
+    { name: c.Alignment.Alignment, description: c.Alignment.Description },
+  ]));
+  about.classList.add('about');
+
+  // Changing something shouldn't close the descriptions being read.
+  const opened = [...sheet.querySelectorAll('.trait[open] > summary')].map((summary) => summary.textContent);
+
+  sheet.replaceChildren(
+    el('header', { className: 'window' },
+      el('div', { className: 'title' },
+        el('h2', { textContent: c.Name }),
+        el('p', { textContent: `Level ${c.Level}` })),
+      el('dl', { className: 'locks' },
+        lockRow('race', race),
+        isSet(subrace) ? lockRow('subrace', subrace, { race }) : null,
+        lockRow('class', charClass),
+        isSet(subclass) ? lockRow('subclass', subclass, { class: charClass }) : null,
+        lockRow('background', c.Background.Name),
+        lockRow('alignment', c.Alignment.Alignment))),
+    el('div', { className: 'columns' },
+      el('div', { className: 'numbers' },
+        el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
+        el('div', { className: 'ability-side' }, rollButton, abilities),
+        section('Saving throws', bonusList(c['Saving Throws'], c['Proficient Saves'])),
+        section('Skills', bonusList(c.Skills, c['Proficient Skills'], {
+          note: (skill) => SKILLS[skill].slice(0, 3),
+          expert: c['Expert Skills'],
+        })),
+        proficiencies),
+      el('div', { className: 'column' },
+        section('Combat', vitals, facts([
+          ...(stats['Stealth Disadvantage'] ? [['Stealth', 'Disadvantage']] : []),
+          ['Passive Perception', known(stats['Passive Perception'])],
+          ['Passive Insight', known(stats['Passive Insight'])],
+        ], 'inline')),
+        section('Equipped', equippedList(c.Equipped)),
+        section('Weapons', weaponTable(c.Weapons)),
+        spells.Modifier ? section('Spellcasting', facts([
+          ['Ability', spells.Modifier],
+          ['Save DC', known(spells['Spell save DC'])],
+          ['Attack', known(signed(spells['Spell attack modifier']))],
+          ['Cantrips', spells.Cantrips],
+          ['1st-level slots', spells['First level slots']],
+          ['Spells known', spells['First level known']],
+        ], 'inline')) : null),
+      el('div', { className: 'column' },
+        section('Personality', facts([
+          ['Trait', c.Personality['Personality Trait']],
+          ['Ideal', c.Personality.Ideals],
+          ['Bond', c.Personality.Bond],
+          ['Flaw', c.Personality.Flaws],
+        ])),
+        ...features)),
+    section('Backpack', el('ul', { className: 'items' },
+      ...c.Backpack.map((item) => el('li', { textContent: item })),
+      el('li', { textContent: `${Gold} gold, ${Silver} silver, ${Copper} copper` }))),
+    appearance,
+    about,
+  );
+  for (const summary of sheet.querySelectorAll('.trait > summary')) {
+    if (opened.includes(summary.textContent)) summary.parentElement.open = true;
+  }
+}
+
+// ---------- Saved characters ----------
+
+function readSaved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSaved(saved) {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+    return true;
+  } catch {
+    say('This browser won’t let the page save characters.');
+    return false;
+  }
+}
+
+function renderSaved() {
+  const saved = readSaved();
+  document.getElementById('saved').hidden = !saved.length;
+  document.getElementById('saved-list').replaceChildren(...saved.map((entry) => {
+    const link = el('a', { href: `?${new URLSearchParams(entry.query)}` },
+      el('b', { textContent: entry.name }), el('span', { textContent: entry.summary }));
+    const remove = el('button', { type: 'button', textContent: 'Remove', 'aria-label': `Remove ${entry.name}` });
+    remove.addEventListener('click', () => {
+      const key = JSON.stringify(entry.query);
+      if (writeSaved(readSaved().filter((other) => JSON.stringify(other.query) !== key))) renderSaved();
+    });
+    return el('li', {}, link, remove);
+  }));
+}
+
+// ---------- Events ----------
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  clearScores();
+  picks = {};
+  show(readForm(createSeed()));
+  greet();
+});
+
+// Changing a choice adjusts the current character rather than rolling a new one.
+form.addEventListener('change', (event) => {
+  if (event.target.name === 'stat_generation') clearScores();
+  updateDependents();
+  show(readForm(character.Seed));
+  if (event.target.name === 'stat_generation' && needsScores()) say('Roll the ability scores to finish.');
+});
+
+document.getElementById('clear').addEventListener('click', () => {
+  setForm({});
+  show(readForm(character.Seed));
+});
+
+document.getElementById('save').addEventListener('click', () => {
+  const query = readForm(character.Seed);
+  const saved = readSaved();
+  if (saved.some((entry) => JSON.stringify(entry.query) === JSON.stringify(query))) {
+    say(`${character.Name} is already saved.`);
+    return;
+  }
+  const summary = `${character.Race.Race} ${character.Class.Class}`;
+  if (writeSaved([{ name: character.Name, summary, query }, ...saved])) {
+    renderSaved();
+    say(`Saved ${character.Name} in this browser.`);
+  }
+});
+
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    say('Link copied.');
+  } catch {
+    say('Couldn’t copy. Copy the address from the address bar instead.');
+  }
+});
+
+document.getElementById('download').addEventListener('click', () => {
+  if (needsScores()) {
+    say('Roll the ability scores before downloading.');
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(character, null, 2)], { type: 'application/json' }));
+  const fileName = character.Name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  el('a', { href: url, download: `${fileName}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById('print').addEventListener('click', () => window.print());
+// Single-key commands, except while a choice is being made from a list.
+document.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (event.target.closest('select, input')) return;
+  const id = SHORTCUTS[event.key.toLowerCase()];
+  if (id) document.getElementById(id).click();
+});
+
+const invert = document.getElementById('invert');
+const isInverted = () => document.documentElement.dataset.theme === 'light';
+invert.setAttribute('aria-pressed', isInverted());
+invert.addEventListener('click', () => {
+  document.documentElement.dataset.theme = isInverted() ? 'dark' : 'light';
+  invert.setAttribute('aria-pressed', isInverted());
+  try {
+    localStorage.setItem('theme', document.documentElement.dataset.theme);
+  } catch {
+    // Storage is blocked, so the choice lasts until the page is closed.
+  }
+});
+
+window.addEventListener('popstate', loadFromAddress);
+
+fillSelect('race', options.races.map((race) => race.name));
+fillSelect('class', options.classes.map((entry) => entry.name));
+fillSelect('background', [...options.backgrounds].sort());
+fillSelect('alignment', options.alignments);
+if (window.matchMedia('(max-width: 800px)').matches) document.getElementById('choices').open = false;
+renderSaved();
+loadFromAddress();

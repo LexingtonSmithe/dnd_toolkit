@@ -18,7 +18,7 @@ npm test
 - **Generate** makes a new one. Anything picked under Choices, or locked, is kept.
 - **Lock** keeps the goal, setting, enemies, tone or villain when you generate again. The hazard has its own lock in room 3. The hook, the time of day and the type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
-- **Tabs**: the first is the script, with the intro, both outros, the premise and the quest giver. The wording can be edited. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Your wording stays in this browser.
+- **Tabs**: the first is the script, with the intro, both outros, the premise and the quest giver. The wording of the outros can be edited. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Your wording stays in this browser.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.

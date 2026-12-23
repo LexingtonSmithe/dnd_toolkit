@@ -27,7 +27,7 @@ const tabs = createTabs({ script: 'Script', guardian: '1 Entrance', challenge: '
 
 const options = describeOptions().oneshots;
 // The scripts as they come. One outro covers both endings here, with only the outcome changing.
-const standard = { intro: templates.intro, outro: templates.outro.success.replace('{{goalSuccess}}', '{{outcomeText}}') };
+const standardOutro = templates.outro.success.replace('{{goalSuccess}}', '{{outcomeText}}');
 let shot; // the one-shot on screen
 let title = ''; // the DM's own title, if they have typed one
 let picks = {}; // rooms swapped for a particular entry
@@ -84,8 +84,7 @@ function setForm(query) {
 /** The address always describes what is on screen, so it can be shared. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   const wording = {};
-  if (introBox.value.trim() && introBox.value !== standard.intro) wording.introTemplate = introBox.value;
-  if (outroBox.value.trim() && outroBox.value !== standard.outro) wording.outroTemplate = outroBox.value;
+  if (outroBox.value.trim() && outroBox.value !== standardOutro) wording.outroTemplate = outroBox.value;
   try {
     shot = generateOneShot(parse('oneshots', { ...query, ...wording }));
   } catch (error) {
@@ -219,9 +218,9 @@ function numbers() {
 const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
 function premiseBox() {
-  const { premise, tone } = shot.setup;
+  const { premise } = shot.setup;
   return section('The premise', stack(
-    lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`)));
+    lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward)));
 }
 
 const fightNotes = ({ encounter, villainRole }) => [
@@ -317,26 +316,20 @@ function personBox(role, part, person, name) {
 }
 
 // Kept from one drawing of the sheet to the next, so that it stays open.
-const introBox = el('textarea', { maxLength: 5000, 'aria-label': 'Intro wording' });
 const outroBox = el('textarea', { maxLength: 5000, 'aria-label': 'Outro wording' });
-function wordingEditor(label, field, name, help) {
-  const reset = bracketButton('Use the standard wording', () => {
-    field.value = standard[name];
-    keepWording();
-    show(readForm(shot.seed), { message: `Back to the standard ${name}.` });
-  });
-  return el('details', { className: 'trait wording screen-only' }, el('summary', { textContent: label }),
-    el('p', { textContent: `Words in {{double braces}} are filled in for you. ${help}Your wording is kept in this browser and isn’t part of the link.` }),
-    field, reset);
-}
+const resetOutro = bracketButton('Use the standard wording', () => {
+  outroBox.value = standardOutro;
+  keepWording();
+  show(readForm(shot.seed), { message: 'Back to the standard outro.' });
+});
+const outroWording = el('details', { className: 'trait wording screen-only' }, el('summary', { textContent: 'Edit the outro' }),
+  el('p', { textContent: 'Words in {{double braces}} are filled in for you. Use {{outcomeText}} where the ending depends on whether they won. Your wording is kept in this browser and isn’t part of the link.' }),
+  outroBox, resetOutro);
 
-const introWording = wordingEditor('Edit the intro', introBox, 'intro', '');
-const outroWording = wordingEditor('Edit the outro', outroBox, 'outro', 'Use {{outcomeText}} where the ending depends on whether they won. ');
-
-// Only wording that has been changed is kept, so the standard scripts can improve.
+// Only wording that has been changed is kept, so the standard outro can improve.
 function keepWording() {
-  const changed = Object.entries({ intro: introBox.value, outro: outroBox.value }).filter(([name, value]) => value.trim() && value !== standard[name]);
-  store(WORDING_KEY, changed.length ? JSON.stringify(Object.fromEntries(changed)) : null);
+  const changed = outroBox.value.trim() && outroBox.value !== standardOutro;
+  store(WORDING_KEY, changed ? JSON.stringify({ outro: outroBox.value }) : null);
 }
 
 // Notes belong to the seed, so each one-shot keeps its own.
@@ -351,12 +344,10 @@ function notesBox() {
   return section('Notes', field);
 }
 
-for (const field of [introBox, outroBox]) {
-  field.addEventListener('change', () => {
-    keepWording();
-    show(readForm(shot.seed), { message: 'Script updated.' });
-  });
-}
+outroBox.addEventListener('change', () => {
+  keepWording();
+  show(readForm(shot.seed), { message: 'Script updated.' });
+});
 
 // The scripts, then each room in the order it is played: what to say, what happens, then who is there.
 function render() {
@@ -367,7 +358,7 @@ function render() {
   document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
     tabs.panel('script',
-      pair(section('Intro script', introScript(scripts.introParts), introWording), premiseBox()),
+      pair(section('Intro script', introScript(scripts.introParts)), premiseBox()),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
       outroWording,
       personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),
@@ -415,8 +406,6 @@ document.getElementById('save').addEventListener('click', () => saved.add({
 }));
 window.addEventListener('popstate', openAddress);
 
-const kept = recall(WORDING_KEY) ?? {};
-introBox.value = kept.intro ?? standard.intro;
-outroBox.value = kept.outro ?? standard.outro;
+outroBox.value = recall(WORDING_KEY)?.outro ?? standardOutro;
 buildFields();
 openAddress();

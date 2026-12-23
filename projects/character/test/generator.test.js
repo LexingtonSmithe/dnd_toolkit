@@ -200,6 +200,28 @@ test('everything carried is either equipped or in the backpack', () => {
   }
 });
 
+test('descriptions are laid out in tidy paragraphs and lists', () => {
+  const texts = new Set(seeds.flatMap((seed) => {
+    const c = createCharacter({ seed });
+    return [c.Race, c.Class, c.Background, c.Alignment].map((part) => part.Description)
+      .concat([...c['Racial Abilities'], ...c['Class Abilities']].map((trait) => trait.description));
+  }));
+  for (const text of texts) {
+    const lines = text.split('\n');
+    lines.forEach((line, i) => {
+      const inList = (other) => Boolean(other?.startsWith('* '));
+      assert.ok(line && line === line.trim(), text);
+      if (inList(line)) {
+        assert.ok(inList(lines[i - 1]) || lines[i - 1]?.endsWith(':'), `List without an introduction: ${text}`);
+        assert.ok(inList(lines[i - 1]) || inList(lines[i + 1]), `List of one: ${text}`);
+        assert.doesNotMatch(line, /[.;,]$/, text);
+      } else if (line.endsWith(':')) {
+        assert.ok(inList(lines[i + 1]), `Introduction without a list: ${text}`);
+      }
+    });
+  }
+});
+
 test('artificers get their armour, tools and spellcasting', () => {
   const seen = new Set();
   for (let i = 0; i < 60; i++) {

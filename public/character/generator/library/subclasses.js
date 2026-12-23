@@ -9,11 +9,11 @@ export default [
     "traits": [
       {
         "name": "Dragon Ancestor",
-        "description": "One type of dragon is your ancestor. The damage type associated with it is used by features you gain later. You can speak, read, and write Draconic. Whenever you make a Charisma check when interacting with dragons, your proficiency bonus is doubled if it applies to the check."
+        "description": "One type of dragon is your ancestor. The damage type associated with it is used by features you gain later.\nYou can speak, read, and write Draconic.\nWhenever you make a Charisma check when interacting with dragons, your proficiency bonus is doubled if it applies to the check."
       },
       {
         "name": "Draconic Resilience",
-        "description": "Your hit point maximum increases by 1, and increases by 1 again whenever you gain a level in this class. Parts of your skin are covered by a thin sheen of dragon-like scales. When you aren't wearing armour, your AC equals 13 + your Dexterity modifier."
+        "description": "Your hit point maximum increases by 1, and increases by 1 again whenever you gain a level in this class.\nParts of your skin are covered by a thin sheen of dragon-like scales. When you aren't wearing armour, your AC equals 13 + your Dexterity modifier."
       }
     ]
   },
@@ -25,11 +25,11 @@ export default [
     "traits": [
       {
         "name": "Wild Magic Surge",
-        "description": "Your spells sometimes get away from you. After you cast a sorcerer spell of 1st level or higher, your DM can ask you to roll a d20. On a 1, something random happens, chosen by rolling on the Wild Magic Surge table."
+        "description": "Your spells sometimes get away from you. After you cast a sorcerer spell of 1st level or higher, your DM can ask you to roll a d20.\nOn a 1, something random happens, chosen by rolling on the Wild Magic Surge table."
       },
       {
         "name": "Tides Of Chaos",
-        "description": "You can bend luck your way and take advantage on one attack roll, ability check or saving throw. You get this back after a long rest. It can come back sooner: when you next cast a sorcerer spell of 1st level or higher, the DM may have you roll on the Wild Magic Surge table, and that restores it."
+        "description": "You can bend luck your way and take advantage on one attack roll, ability check or saving throw.\nYou get this back after a long rest. It can come back sooner: when you next cast a sorcerer spell of 1st level or higher, the DM may have you roll on the Wild Magic Surge table, and that restores it."
       }
     ]
   },
@@ -63,7 +63,7 @@ export default [
     "traits": [
       {
         "name": "Blessings Of Knowledge",
-        "description": "You learn two extra languages. You also become proficient in two skills, and your proficiency bonus is doubled for checks using them. The languages and skills on this sheet already include these."
+        "description": "You learn two extra languages. You also become proficient in two skills, and your proficiency bonus is doubled for checks using them.\nThe languages and skills on this sheet already include these."
       },
       {
         "name": "Domain Spell: Command",
@@ -83,19 +83,19 @@ export default [
     "traits": [
       {
         "name": "Warding Flare",
-        "description": "When a creature you can see within 30 feet attacks you, you can use your reaction to flash a burst of light in its face, giving that attack disadvantage. This doesn't work on creatures that can't be blinded. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+        "description": "When a creature you can see within 30 feet attacks you, you can use your reaction to flash a burst of light in its face, giving that attack disadvantage.\nThis doesn't work on creatures that can't be blinded.\nYou have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
       },
       {
         "name": "Domain Spell: Light",
-        "description": "Cantrip: You touch one object that is no larger than 10 feet in any dimension. For 1 hour, the object sheds bright light in a 20-foot radius and dim light for an additional 20 feet. The light can be coloured as you like. Completely covering the object with something opaque blocks the light. The spell ends if you cast it again or dismiss it as an action."
+        "description": "Cantrip: You touch one object that is no larger than 10 feet in any dimension.\nFor 1 hour, the object sheds bright light in a 20-foot radius and dim light for an additional 20 feet. The light can be coloured as you like.\nCompletely covering the object with something opaque blocks the light.\nThe spell ends if you cast it again or dismiss it as an action."
       },
       {
         "name": "Domain Spell: Burning Hands",
-        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one. The fire ignites any flammable objects in the area that aren't being worn or carried."
+        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw.\nA creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one.\nThe fire ignites any flammable objects in the area that aren't being worn or carried."
       },
       {
         "name": "Domain Spell: Faerie Fire",
-        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw. For up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius. Any attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
+        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw.\nFor up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius.\nAny attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
       }
     ]
   },
@@ -113,11 +113,11 @@ export default [
       },
       {
         "name": "Domain Spell: Animal Friendship",
-        "description": "1st Level: You calm a beast within 30 feet that can see and hear you. It must make a Wisdom saving throw, which it passes automatically if its Intelligence is 4 or higher. If it fails, it is charmed by you for 24 hours, or until you or a companion harms it."
+        "description": "1st Level: You calm a beast within 30 feet that can see and hear you. It must make a Wisdom saving throw, which it passes automatically if its Intelligence is 4 or higher.\nIf it fails, it is charmed by you for 24 hours, or until you or a companion harms it."
       },
       {
         "name": "Domain Spell: Speak With Animals",
-        "description": "1st Level: For 10 minutes, you gain the ability to comprehend and verbally communicate with beasts. The knowledge and awareness of many beasts is limited by their intelligence, but at minimum, beasts can give you information about nearby locations and monsters, including whatever they can perceive or have perceived within the past day. You might be able to persuade a beast to perform a small favour for you, at the DM's discretion."
+        "description": "1st Level: For 10 minutes, you gain the ability to comprehend and verbally communicate with beasts.\nThe knowledge and awareness of many beasts is limited by their intelligence, but at minimum, beasts can give you information about nearby locations and monsters, including whatever they can perceive or have perceived within the past day.\nYou might be able to persuade a beast to perform a small favour for you, at the DM's discretion."
       }
     ]
   },
@@ -132,15 +132,15 @@ export default [
     "traits": [
       {
         "name": "Wrath Of The Storm",
-        "description": "When a creature you can see within 5 feet hits you, you can use your reaction to strike back with the storm. It makes a Dexterity saving throw, taking 2d8 lightning or thunder damage (you pick) if it fails, or half if it passes. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+        "description": "When a creature you can see within 5 feet hits you, you can use your reaction to strike back with the storm. It makes a Dexterity saving throw, taking 2d8 lightning or thunder damage (you pick) if it fails, or half if it passes.\nYou have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
       },
       {
         "name": "Domain Spell: Fog Cloud",
-        "description": "1st Level: You create a 20-foot-radius sphere of fog centred on a point within 120 feet. The sphere spreads around corners, and its area is heavily obscured. It lasts for up to 1 hour while you concentrate, or until a wind of moderate or greater speed (at least 10 miles per hour) disperses it."
+        "description": "1st Level: You create a 20-foot-radius sphere of fog centred on a point within 120 feet. The sphere spreads around corners, and its area is heavily obscured.\nIt lasts for up to 1 hour while you concentrate, or until a wind of moderate or greater speed (at least 10 miles per hour) disperses it."
       },
       {
         "name": "Domain Spell: Thunderwave",
-        "description": "1st Level: A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a Constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you. On a successful save, the creature takes half as much damage and isn't pushed. Unsecured objects completely within the area are also pushed 10 feet away from you, and the spell emits a thunderous boom audible out to 300 feet."
+        "description": "1st Level: A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a Constitution saving throw:\n* On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you\n* On a successful save, the creature takes half as much damage and isn't pushed\nUnsecured objects completely within the area are also pushed 10 feet away from you, and the spell emits a thunderous boom audible out to 300 feet."
       }
     ]
   },
@@ -156,11 +156,11 @@ export default [
       },
       {
         "name": "Domain Spell: Charm Person",
-        "description": "1st Level: You attempt to charm a humanoid you can see within 30 feet. It must make a Wisdom saving throw, and does so with advantage if you or your companions are fighting it. If it fails, it is charmed by you for 1 hour or until you or your companions do anything harmful to it. The charmed creature regards you as a friendly acquaintance. When the spell ends, the creature knows it was charmed by you."
+        "description": "1st Level: You attempt to charm a humanoid you can see within 30 feet. It must make a Wisdom saving throw, and does so with advantage if you or your companions are fighting it.\nIf it fails, it is charmed by you for 1 hour or until you or your companions do anything harmful to it. The charmed creature regards you as a friendly acquaintance.\nWhen the spell ends, the creature knows it was charmed by you."
       },
       {
         "name": "Domain Spell: Disguise Self",
-        "description": "1st Level: You make yourself, including your clothing, armour, weapons, and other belongings, look different for 1 hour or until you use your action to dismiss the spell. You can seem 1 foot shorter or taller and can appear thin, fat, or in between, but you must keep the same basic arrangement of limbs. The changes fail to hold up to physical inspection: anyone who touches an illusory hat feels only your head. To discern that you are disguised, a creature can use its action to inspect your appearance and must succeed on an Intelligence (Investigation) check against your spell save DC."
+        "description": "1st Level: You make yourself, including your clothing, armour, weapons, and other belongings, look different for 1 hour or until you use your action to dismiss the spell.\nYou can seem 1 foot shorter or taller and can appear thin, fat, or in between, but you must keep the same basic arrangement of limbs.\nThe changes fail to hold up to physical inspection: anyone who touches an illusory hat feels only your head.\nTo discern that you are disguised, a creature can use its action to inspect your appearance and must succeed on an Intelligence (Investigation) check against your spell save DC."
       }
     ]
   },
@@ -175,7 +175,7 @@ export default [
     "traits": [
       {
         "name": "War Priest",
-        "description": "When you take the Attack action, you can make one extra weapon attack as a bonus action. You have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
+        "description": "When you take the Attack action, you can make one extra weapon attack as a bonus action.\nYou have as many uses as your Wisdom modifier (at least one), and they return after a long rest."
       },
       {
         "name": "Domain Spell: Divine Favour",
@@ -195,15 +195,15 @@ export default [
     "traits": [
       {
         "name": "Fey Presence",
-        "description": "As an action, you let your patron's glamour show. Every creature in a 10-foot cube that starts at you makes a Wisdom saving throw against your spell save DC. Those that fail are either charmed or frightened by you, as you choose, until your next turn ends. You get this back after a short or long rest."
+        "description": "As an action, you let your patron's glamour show. Every creature in a 10-foot cube that starts at you makes a Wisdom saving throw against your spell save DC.\nThose that fail are either charmed or frightened by you, as you choose, until your next turn ends.\nYou get this back after a short or long rest."
       },
       {
         "name": "Patron Spell: Faerie Fire",
-        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw. For up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius. Any attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
+        "description": "1st Level: Each object in a 20-foot cube within 60 feet is outlined in blue, green, or violet light (your choice). Any creature in the area is also outlined in light if it fails a Dexterity saving throw.\nFor up to 1 minute while you concentrate, objects and affected creatures shed dim light in a 10-foot radius.\nAny attack roll against an affected creature or object has advantage if the attacker can see it, and it can't benefit from being invisible."
       },
       {
         "name": "Patron Spell: Sleep",
-        "description": "1st Level: This spell sends creatures into a magical slumber for 1 minute. Roll 5d8; the total is how many hit points of creatures this spell can affect. Creatures within 20 feet of a point you choose within 90 feet are affected in ascending order of their current hit points, ignoring unconscious creatures. Each creature affected falls unconscious until the spell ends, the sleeper takes damage, or someone uses an action to shake or slap the sleeper awake. Subtract each creature's hit points from the total before moving on to the next. A creature's hit points must be equal to or less than the remaining total for it to be affected. Undead and creatures immune to being charmed aren't affected."
+        "description": "1st Level: This spell sends creatures into a magical slumber for 1 minute.\nRoll 5d8; the total is how many hit points of creatures this spell can affect. Creatures within 20 feet of a point you choose within 90 feet are affected in ascending order of their current hit points, ignoring unconscious creatures. Subtract each creature's hit points from the total before moving on to the next. A creature's hit points must be equal to or less than the remaining total for it to be affected.\nEach creature affected falls unconscious until:\n* The spell ends\n* The sleeper takes damage\n* Someone uses an action to shake or slap the sleeper awake\nUndead and creatures immune to being charmed aren't affected."
       }
     ]
   },
@@ -219,11 +219,11 @@ export default [
       },
       {
         "name": "Patron Spell: Burning Hands",
-        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one. The fire ignites any flammable objects in the area that aren't being worn or carried."
+        "description": "1st Level: As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a Dexterity saving throw.\nA creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one.\nThe fire ignites any flammable objects in the area that aren't being worn or carried."
       },
       {
         "name": "Patron Spell: Command",
-        "description": "1st Level: You speak a one-word command to a creature you can see within 60 feet. The target must succeed on a Wisdom saving throw or follow the command on its next turn. The spell has no effect if the target is undead, if it doesn't understand your language, or if your command is directly harmful to it. The DM determines how the target behaves. If the target can't follow your command, the spell ends."
+        "description": "1st Level: You speak a one-word command to a creature you can see within 60 feet. The target must succeed on a Wisdom saving throw or follow the command on its next turn.\nThe spell has no effect if:\n* The target is undead\n* It doesn't understand your language\n* Your command is directly harmful to it\nThe DM determines how the target behaves. If the target can't follow your command, the spell ends."
       }
     ]
   },
@@ -239,11 +239,11 @@ export default [
       },
       {
         "name": "Patron Spell: Dissonant Whispers",
-        "description": "1st Level: Only one creature, which you choose within 60 feet, hears your maddening whisper. It makes a Wisdom saving throw. If it fails, it takes 3d6 psychic damage and must spend its reaction, if it has one, fleeing from you at full speed by any safe route. If it passes, it takes half the damage and stays put. Deafened creatures always pass."
+        "description": "1st Level: Only one creature, which you choose within 60 feet, hears your maddening whisper. It makes a Wisdom saving throw:\n* If it fails, it takes 3d6 psychic damage and must spend its reaction, if it has one, fleeing from you at full speed by any safe route\n* If it passes, it takes half the damage and stays put\nDeafened creatures always pass."
       },
       {
         "name": "Patron Spell: Hideous Laughter",
-        "description": "1st Level: A creature of your choice that you can see within 30 feet perceives everything as hilariously funny and falls into fits of laughter. The target must succeed on a Wisdom saving throw or fall prone, becoming incapacitated and unable to stand up for up to 1 minute while you concentrate. A creature with an Intelligence score of 4 or less isn't affected. At the end of each of its turns, and each time it takes damage, the target can make another Wisdom saving throw, with advantage if it's triggered by damage. On a success, the spell ends."
+        "description": "1st Level: A creature of your choice that you can see within 30 feet perceives everything as hilariously funny and falls into fits of laughter. The target must succeed on a Wisdom saving throw or fall prone, becoming incapacitated and unable to stand up for up to 1 minute while you concentrate.\nA creature with an Intelligence score of 4 or less isn't affected.\nAt the end of each of its turns, and each time it takes damage, the target can make another Wisdom saving throw, with advantage if it's triggered by damage. On a success, the spell ends."
       }
     ]
   },

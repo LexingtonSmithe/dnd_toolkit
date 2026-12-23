@@ -2,6 +2,8 @@ import { createCharacter, listOptions, readOptions, CHOICE_NAMES, OptionError } 
 import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
 import { ABILITIES, SKILLS } from './generator/character.js';
+import { summariseSpells } from './generator/spellsummary.js';
+import { GLOSSARY } from './glossary.js';
 
 const SHORTCUTS = { r: 'roll', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
 const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
@@ -169,12 +171,26 @@ function choiceField({ name, label, value, options: values }, title) {
   return el('label', {}, el('span', { className: label === title ? 'visually-hidden' : '', textContent: label }), select);
 }
 
+// Each line of a description is a paragraph, or part of a list if it starts with "* ".
+function describe(description) {
+  const text = el('div', { className: 'trait-text' });
+  for (const line of description.split('\n')) {
+    if (!line.startsWith('* ')) {
+      text.append(el('p', { textContent: line }));
+      continue;
+    }
+    if (text.lastChild?.tagName !== 'UL') text.append(el('ul'));
+    text.lastChild.append(el('li', { textContent: line.slice(2) }));
+  }
+  return text;
+}
+
 function traitList(traits, { open = false } = {}) {
   return traits.flatMap((trait) => {
     // The dropdown already says which one, so "Fighting Style: Archery" loses its ending.
     const title = trait.choices ? trait.name.split(':')[0] : trait.name;
     const details = el('details', { className: 'trait', open },
-      el('summary', { textContent: title }), el('p', { textContent: trait.description }));
+      el('summary', { textContent: title }), describe(trait.description));
     if (!trait.choices) return [details];
     return [details, el('div', { className: 'trait-choices' }, ...trait.choices.map((choice) => choiceField(choice, title)))];
   });
@@ -227,6 +243,21 @@ function weaponTable(list) {
     ...list.map(row));
 }
 
+// A few prepared spells at a glance. The Spells tab has them all in full.
+function spellSummary(spells, list) {
+  const modifier = needsScores() ? null : spells['Spell attack modifier'] - character.Stats['Proficiency Bonus'];
+  const row = ({ level, name, range, effect, targets }) => el('tr', {},
+    el('td', {}, level ? String(level) : el('abbr', { title: 'Cantrip', textContent: 'C' })),
+    el('th', { scope: 'row', textContent: name }),
+    ...[range, effect, targets].map((text) => el('td', { textContent: text })));
+  const box = section('Spells', el('table', { className: 'weapons' },
+    el('thead', {}, el('tr', {}, ...['Level', 'Name', 'Range', 'Effect', 'Targets'].map((heading) => (
+      el('th', { scope: 'col', textContent: heading }))))),
+    el('tbody', {}, ...summariseSpells(list.filter((spell) => isReady(spells, spell)), modifier).map(row))));
+  box.id = 'box-spell-summary'; // the full list has the same title
+  return box;
+}
+
 // What is worn or held ready. The attuned box stays blank for mundane items.
 // Read down three columns: protection, weapons, then magic items.
 const EQUIPPED_ORDER = ['Armour', 'Shield', 'Weapon 1', 'Weapon 2', 'Magic item 1', 'Magic item 2'];
@@ -271,27 +302,22 @@ function lockRow(name, value, parent = {}) {
 
 // How many spells there are of each level, cantrips first.
 function spellCounts(cantrips, firstLevel) {
-  const columns = [['C', 'Cantrips', cantrips], ['1', 'Level 1', firstLevel], ...['2', '3', '4'].map((n) => [n, `Level ${n}`, '-'])];
+  const columns = [['Cantrips', cantrips], ['Level 1', firstLevel]];
   return el('table', { className: 'spell-counts' },
-    el('thead', {}, el('tr', {}, ...columns.map(([short, title]) => (
-      el('th', { scope: 'col' }, el('abbr', { title, textContent: short })))))),
-    el('tbody', {}, el('tr', {}, ...columns.map(([, , count]) => el('td', { textContent: count })))));
+    el('thead', {}, el('tr', {}, ...columns.map(([title]) => el('th', { scope: 'col', textContent: title })))),
+    el('tbody', {}, el('tr', {}, ...columns.map(([, count]) => el('td', { textContent: count })))));
 }
 
-// A circle to fill in for each slot as it is spent. Slots the character doesn't have are already crossed out.
+// A total for each spell level the character has slots for, over a circle to fill in as each slot is spent.
 function slotTable(slots) {
-  const levels = [1, 2, 3, 4];
-  const most = 4;
+  const levels = Object.entries(slots);
+  const row = (title, cell) => el('tr', {}, el('th', { scope: 'row', textContent: title }), ...levels.map(cell));
   return el('table', { className: 'slots' },
-    el('thead', {}, el('tr', {}, ...levels.map((level) => (
-      el('th', { scope: 'col' }, el('abbr', { title: `Level ${level}`, textContent: level })))))),
-    el('tbody', {}, el('tr', {}, ...levels.map((level) => {
-      const available = slots[level] ?? 0;
-      const circles = Array.from({ length: most }, (_, n) => el('span', { textContent: n < available ? '' : 'X' }));
-      return el('td', {},
-        el('div', { className: 'circles', 'aria-hidden': 'true' }, ...circles),
-        el('span', { className: 'visually-hidden', textContent: available }));
-    }))));
+    el('thead', {}, row('Level', ([level]) => el('th', { scope: 'col', textContent: level }))),
+    el('tbody', {},
+      row('Total', ([, count]) => el('td', {}, el('span', { className: 'shield', textContent: count }))),
+      row('Slots', ([, count]) => el('td', {}, el('div', { className: 'circles', 'aria-hidden': 'true' },
+        ...Array.from({ length: count }, () => el('span')))))));
 }
 
 function spellcasting(spells, known) {
@@ -316,57 +342,68 @@ function spellBoxes(spells, known, list) {
   ];
 }
 
-// One spell, laid out like a printed spell card.
-function spellCard(spell) {
-  // Spells still to be prepared belong to classes that could cast them as rituals once ready.
-  const ritual = spell.ritual_casting || (spell.ritual && !spell.prepared);
-  const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
-  const grid = el('dl', {}, ...[
-    ['Casting time', ritual ? `${spell.casting_time} or ritual` : spell.casting_time],
-    ['Range', spell.range],
-    ['Components', spell.components.join(', ')],
-    ['Duration', spell.concentration ? `Concentration, ${lowerFirst(spell.duration)}` : spell.duration],
-  ].map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value }))));
-  const { Class: charClass, 'Sub-Class': subclass } = character.Class;
-  // Where the spell came from, if that isn't the class's own list.
-  const origin = spell.granted_by || (spell.from_subclass ? `${charClass} (${subclass})` : null);
-  return el('li', { className: 'spell-card' },
-    el('h5', { textContent: spell.name }),
-    grid,
-    spell.material ? el('p', { className: 'material' },
-      el('span', { className: 'visually-hidden', textContent: 'Materials: ' }), spell.material) : null,
-    el('p', { className: 'effect', textContent: spell.description }),
-    el('div', { className: 'card-foot' },
-      el('span', {}, `${spell.classes.join(', ')} (${spell.source})`,
-        origin ? el('span', { className: 'origin', textContent: `From ${origin}` }) : null),
-      el('span', { textContent: spell.level ? `Level ${spell.level} ${lowerFirst(spell.school)}` : `${spell.school} cantrip` })));
+// How many can be prepared depends on an ability score, so before rolling only cantrips and free spells are certain.
+function isReady(spells, spell) {
+  return 'Prepared' in spells && needsScores() ? spell.level === 0 || Boolean(spell.granted_by) : spell.prepared;
 }
 
-// Cards under a heading for each level. The list is already in order of level, then name.
-function spellSection(title, list, note) {
+// Only shown where it matters: cantrips, and classes that know their spells, never prepare them.
+function preparedMark(spell, prepares, waiting) {
+  if (!prepares || spell.level === 0) return null;
+  if (spell.granted_by) return el('span', { className: 'prepared', textContent: 'Always prepared' });
+  const marked = spell.prepared && !waiting;
+  return el('span', { className: 'prepared' },
+    marked || waiting ? null : el('span', { className: 'visually-hidden', textContent: 'Not ' }),
+    'Prepared',
+    el('span', { className: 'mark', 'aria-hidden': 'true', textContent: marked ? 'X' : '' }));
+}
+
+// What is needed to cast a spell at the table. A focus or pouch covers any material without a price.
+function spellCard(spell, mark) {
+  // Spells still to be prepared belong to classes that could cast them as rituals once ready.
+  const ritual = spell.ritual_casting || (spell.ritual && !spell.prepared);
+  const duration = spell.duration[0].toLowerCase() + spell.duration.slice(1);
+  const material = /\bgp\b|worth|consume/.test(spell.material ?? '') ? ` (${spell.material})` : '';
+  const details = [
+    ['Cast', ritual ? `${spell.casting_time} or ritual` : spell.casting_time],
+    ['Range', spell.range],
+    ['Lasts', spell.concentration ? `Concentration, ${duration}` : spell.duration],
+    ['Needs', spell.components.join(', ') + material],
+  ];
+  return el('li', { className: 'spell-card' },
+    el('div', { className: 'card-head' }, el('h5', { textContent: spell.name }), mark),
+    el('dl', {}, ...details.map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value })))),
+    el('p', { textContent: spell.description }),
+    spell.granted_by || spell.from_subclass
+      ? el('p', { className: 'origin', textContent: `From ${spell.granted_by || character.Class['Sub-Class']}` }) : null);
+}
+
+// Every spell under a heading for its level. The list is already in order of level, then name.
+function spellList(spells, list) {
+  const prepares = 'Prepared' in spells;
+  // How many can be prepared depends on an ability score, so nothing is marked before rolling.
+  const waiting = prepares && needsScores();
+  const notes = [];
+  if (spells.Modifier && !prepares) notes.push(`Every spell a ${character.Class.Class} knows is always prepared.`);
+  if (waiting) notes.push('Roll the ability scores to see which spells are prepared.');
+  if ('Spellbook' in spells) notes.push('Rituals can be cast from the spellbook without being prepared.');
   const levels = [...new Set(list.map((spell) => spell.level))];
-  const box = section(title,
-    note ? el('p', { className: 'spell-note', textContent: note }) : null,
+  const box = section('Spells',
+    notes.length ? el('p', { className: 'spell-note', textContent: notes.join(' ') }) : null,
     ...levels.flatMap((level) => [
       el('h4', { textContent: level ? `Level ${level}` : 'Cantrips' }),
-      el('ul', { className: 'spell-cards' }, ...list.filter((spell) => spell.level === level).map(spellCard)),
+      el('ul', { className: 'spell-cards' }, ...list.filter((spell) => spell.level === level)
+        .map((spell) => spellCard(spell, preparedMark(spell, prepares, waiting)))),
     ]));
   box.classList.add('spell-list');
   return box;
 }
 
-function spellLists(spells, list) {
-  const prepares = 'Prepared' in spells;
-  // How many can be prepared depends on an ability score, so before rolling only cantrips and domain spells are certain.
-  const waiting = prepares && needsScores();
-  const isReady = (spell) => (waiting ? spell.level === 0 || spell.granted_by : spell.prepared);
-  let note = null;
-  if (!prepares) note = `Every spell a ${character.Class.Class} knows is always prepared.`;
-  else if ('Spellbook' in spells) note = 'In the spellbook. Rituals can be cast from it without being prepared.';
-  return [
-    spellSection('Prepared', list.filter(isReady), waiting ? 'Roll the ability scores to see which other spells are prepared.' : null),
-    spellSection('Available', list.filter((spell) => !isReady(spell)), note),
-  ];
+function glossary() {
+  return section('Glossary', ...Object.entries(GLOSSARY).flatMap(([group, terms]) => [
+    el('h4', { textContent: group }),
+    facts(Object.entries(terms)),
+  ]));
 }
 
 // ---------- Tabs ----------
@@ -512,6 +549,7 @@ function render() {
       ], 'row')),
       section('Weapons', weaponTable(c.Weapons)),
       spells.Modifier ? spellcasting(spells, known) : null,
+      spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
       spells.Modifier ? section('Spell slots', slotTable({ 1: spells['First level slots'] })) : null),
     panel('Equipment',
       section('Equipped', equippedList(c.Equipped)),
@@ -522,12 +560,12 @@ function render() {
       features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]]),
       features(['Class features', c['Class Abilities']])),
     panel('Spells',
-      ...(spells.Modifier ? [...spellBoxes(spells, known, c['Spell List']), ...spellLists(spells, c['Spell List'])] : [
+      ...(spells.Modifier ? [...spellBoxes(spells, known, c['Spell List']), spellList(spells, c['Spell List'])] : [
         el('p', {
           className: 'no-spells',
           textContent: `A level ${c.Level} ${charClass} doesn’t cast spells${c['Spell List'].length ? ', but does get this from their race' : ''}.`,
         }),
-        c['Spell List'].length ? spellSection('Prepared', c['Spell List']) : null,
+        c['Spell List'].length ? spellList(spells, c['Spell List']) : null,
       ])),
     panel('Character',
       appearance,
@@ -538,7 +576,7 @@ function render() {
         ['Flaw', c.Personality.Flaws],
       ])),
       section('Portrait')),
-    panel('About', about),
+    panel('About', about, glossary()),
   );
   for (const trait of sheet.querySelectorAll('.trait')) {
     trait.open = wasOpen.get(trait.firstChild.textContent) ?? trait.open;

@@ -31,7 +31,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Dwarven Resilience",
@@ -73,7 +73,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Fey Ancestry",
@@ -81,7 +81,7 @@ export default [
       },
       {
         "name": "Trance",
-        "description": "Elves don't need to sleep. Instead, they meditate deeply, remaining semiconscious, for 4 hours a day. While meditating, you can dream after a fashion. After resting in this way, you gain the same benefit that a human does from 8 hours of sleep."
+        "description": "Elves don't need to sleep. Instead, they meditate deeply, remaining semiconscious, for 4 hours a day.\nWhile meditating, you can dream after a fashion. After resting in this way, you gain the same benefit that a human does from 8 hours of sleep."
       }
     ],
     "subraces": [
@@ -238,7 +238,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Gnome Cunning",
@@ -296,7 +296,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Fey Ancestry",
@@ -332,7 +332,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Savage Attacks",
@@ -340,7 +340,7 @@ export default [
       },
       {
         "name": "Relentless Endurance",
-        "description": "When you are reduced to 0 hit points but not killed outright, you can drop to 1 hit point instead. You can't use this feature again until you finish a long rest."
+        "description": "When you are reduced to 0 hit points but not killed outright, you can drop to 1 hit point instead.\nYou can't use this feature again until you finish a long rest."
       }
     ],
     "subraces": []
@@ -370,7 +370,7 @@ export default [
     "traits": [
       {
         "name": "Darkvision",
-        "description": "You have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can't discern colour in darkness, only shades of grey."
+        "description": "You have superior vision in dark and dim conditions.\nYou can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.\nYou can't discern colour in darkness, only shades of grey."
       },
       {
         "name": "Hellish Resistance",
@@ -378,7 +378,7 @@ export default [
       },
       {
         "name": "Infernal Legacy",
-        "description": "You know the thaumaturgy cantrip. When you reach 3rd level, you can cast the hellish rebuke spell as a 2nd-level spell once with this trait and regain the ability to do so when you finish a long rest. When you reach 5th level, you can cast the darkness spell once with this trait and regain the ability to do so when you finish a long rest. Charisma is your spellcasting ability for these spells."
+        "description": "You gain these spells as you level up:\n* 1st level: the thaumaturgy cantrip\n* 3rd level: hellish rebuke, cast as a 2nd-level spell\n* 5th level: darkness\nYou can cast hellish rebuke and darkness once each with this trait, and regain the ability to do so when you finish a long rest.\nCharisma is your spellcasting ability for these spells."
       }
     ],
     "subraces": []

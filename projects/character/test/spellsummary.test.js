@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import spells from '../public/generator/library/spells.js';
+import shorthand from '../public/generator/library/spellshorthand.js';
+import { summariseSpells } from '../public/generator/spellsummary.js';
+
+const named = (...names) => spells.filter((spell) => names.includes(spell.name));
+
+test('every cantrip and 1st-level spell has a short effect and targets', () => {
+  assert.deepEqual(Object.keys(shorthand), spells.filter((spell) => spell.level < 2).map((spell) => spell.name));
+  for (const [name, entry] of Object.entries(shorthand)) {
+    assert.equal(entry.length, 2, name);
+    assert.ok(entry.every((text) => text && text.length <= 28), name);
+  }
+});
+
+test('dice in the shorthand match the full description', () => {
+  for (const spell of spells.filter(({ name }) => Object.hasOwn(shorthand, name))) {
+    for (const dice of shorthand[spell.name][0].match(/\d+d\d+/g) ?? []) {
+      assert.ok(spell.description.includes(dice), `${spell.name} ${dice}`);
+    }
+  }
+});
+
+test('the summary shows five at most, damage and healing first', () => {
+  const list = named('Guidance', 'Light', 'Sacred Flame', 'Bane', 'Bless', 'Burning Hands', 'Cure Wounds', 'Command');
+  assert.deepEqual(summariseSpells(list, 3).map((spell) => spell.name), ['Sacred Flame', 'Bane', 'Bless', 'Burning Hands', 'Cure Wounds']);
+  assert.deepEqual(summariseSpells([], 3), []);
+});
+
+test('ranges are short and healing includes the modifier', () => {
+  const [cure] = summariseSpells(named('Cure Wounds'), 3);
+  assert.deepEqual(cure, { level: 1, name: 'Cure Wounds', range: 'Touch', effect: '1d8+3 healing', targets: '1 creature' });
+  const effect = (modifier) => summariseSpells(named('Healing Word'), modifier)[0].effect;
+  assert.deepEqual([-1, 0, null].map(effect), ['1d4-1 healing', '1d4 healing', '1d4 healing']);
+  assert.deepEqual(summariseSpells(named('Burning Hands', 'Fire Bolt'), 0).map((spell) => spell.range), ['120ft', 'Self']);
+});

@@ -12,6 +12,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
 - **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again.
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
+- **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
 
@@ -92,3 +93,5 @@ The typeface is Handjet, used under the SIL Open Font License (`public/fonts/han
 This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 The SRD text has been shortened and put into British spelling. The SRD covers most race and class features, the spells, and the Acolyte background. Other descriptions are original. Do not paste in text from the Player's Handbook or other books: most of it is not in the SRD. The credit above also appears at the foot of the site and has to stay there.
+
+In a description, `\n` starts a new paragraph, and a line starting with `* ` is an item in a list. Introduce a list with a line ending in a colon.

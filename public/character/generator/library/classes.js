@@ -35,11 +35,11 @@ export default [
     "traits": [
       {
         "name": "Magical Tinkering",
-        "description": "With thieves' tools or artisan's tools in hand, you can use an action to put a small magical effect into a Tiny nonmagical object you touch. Choose one: it sheds dim light, plays a short recorded message when tapped, gives off a constant smell or simple sound, or shows a picture or a few words on its surface. The effect lasts until you touch the object and end it as an action. You can have as many of these objects at once as your Intelligence modifier (minimum of 1). Making one more ends the oldest."
+        "description": "With thieves' tools or artisan's tools in hand, you can use an action to put a small magical effect into a Tiny nonmagical object you touch.\nChoose one:\n* It sheds dim light\n* Plays a short recorded message when tapped\n* Gives off a constant smell or simple sound\n* Shows a picture or a few words on its surface\nThe effect lasts until you touch the object and end it as an action.\nYou can have as many of these objects at once as your Intelligence modifier (minimum of 1).\nMaking one more ends the oldest."
       },
       {
         "name": "Tools Required",
-        "description": "You cast your artificer spells through your tools, so you must be holding thieves' tools or a type of artisan's tools you are proficient with. After each long rest you can prepare a new set of 1st-level artificer spells. The number is your Intelligence modifier + half your artificer level, rounded down (minimum of 1). You can cast a prepared spell as a ritual if it has the ritual tag."
+        "description": "You cast your artificer spells through your tools, so you must be holding thieves' tools or a type of artisan's tools you are proficient with.\nAfter each long rest you can prepare a new set of 1st-level artificer spells. The number is your Intelligence modifier + half your artificer level, rounded down (minimum of 1).\nYou can cast a prepared spell as a ritual if it has the ritual tag."
       }
     ],
     "spellcasting":{
@@ -79,7 +79,7 @@ export default [
     "traits": [
       {
         "name": "Rage",
-        "description": "On your turn, you can enter a rage as a bonus action. While raging, you gain the following benefits if you aren't wearing heavy armour. You have advantage on Strength checks and Strength saving throws. When you make a melee weapon attack using Strength, you gain a +2 bonus to the damage roll, which increases as you gain levels. You have resistance to bludgeoning, piercing, and slashing damage. You can't cast spells or concentrate on them while raging. Your rage lasts for 1 minute. It ends early if you are knocked unconscious, or if your turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then. You can also end it as a bonus action. At 1st level you can rage twice before you must finish a long rest."
+        "description": "On your turn, you can enter a rage as a bonus action.\nWhile raging, you gain these benefits if you aren't wearing heavy armour:\n* You have advantage on Strength checks and Strength saving throws\n* You gain a +2 bonus to damage rolls for melee weapon attacks using Strength, which increases as you gain levels\n* You have resistance to bludgeoning, piercing, and slashing damage\nYou can't cast spells or concentrate on them while raging.\nYour rage lasts for 1 minute. It ends early if:\n* You are knocked unconscious\n* Your turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then\n* You end it as a bonus action\nAt 1st level you can rage twice before you must finish a long rest."
       },
       {
         "name": "Unarmoured Defence",
@@ -140,7 +140,7 @@ export default [
     "traits": [
       {
         "name": "Bardic Inspiration",
-        "description": "You can use a bonus action on your turn to choose one creature other than yourself within 60 feet of you who can hear you. That creature gains one Bardic Inspiration die, a d6. Once within the next 10 minutes, the creature can roll the die and add the number rolled to one ability check, attack roll, or saving throw it makes. It can wait until after it rolls the d20 before deciding to use the die, but must decide before the DM says whether the roll succeeds or fails. A creature can have only one Bardic Inspiration die at a time. You can use this feature a number of times equal to your Charisma modifier (a minimum of once), and regain any expended uses when you finish a long rest. The die becomes a d8 at 5th level, a d10 at 10th level, and a d12 at 15th level."
+        "description": "You can use a bonus action on your turn to choose one creature other than yourself within 60 feet of you who can hear you. That creature gains one Bardic Inspiration die, a d6.\nOnce within the next 10 minutes, the creature can roll the die and add the number rolled to one ability check, attack roll, or saving throw it makes. It can wait until after it rolls the d20 before deciding to use the die, but must decide before the DM says whether the roll succeeds or fails.\nA creature can have only one Bardic Inspiration die at a time.\nYou can use this feature a number of times equal to your Charisma modifier (a minimum of once), and regain any expended uses when you finish a long rest.\nThe die becomes a d8 at 5th level, a d10 at 10th level, and a d12 at 15th level."
       }
     ],
     "spellcasting":{
@@ -234,7 +234,7 @@ export default [
     "traits": [
       {
         "name": "Druidic",
-        "description": "You know Druidic, the secret language of druids. You can speak the language and use it to leave hidden messages. You and others who know this language automatically spot such a message. Others spot the message's presence with a successful DC 15 Wisdom (Perception) check but can't decipher it without magic."
+        "description": "You know Druidic, the secret language of druids. You can speak the language and use it to leave hidden messages.\nYou and others who know this language automatically spot such a message. Others spot the message's presence with a successful DC 15 Wisdom (Perception) check but can't decipher it without magic."
       }
     ],
     "spellcasting":{
@@ -277,7 +277,7 @@ export default [
     "traits": [
       {
         "name": "Second Wind",
-        "description": "You have a limited well of stamina that you can draw on to protect yourself from harm. On your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level. Once you use this feature, you must finish a short or long rest before you can use it again."
+        "description": "You have a limited well of stamina that you can draw on to protect yourself from harm.\nOn your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level.\nOnce you use this feature, you must finish a short or long rest before you can use it again."
       },
     ],
     "choice": "fighting_style",
@@ -296,11 +296,11 @@ export default [
       },
       {
         "name": "Fighting Style: Great Weapon Fighting",
-        "description" :"When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit."
+        "description" :"When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2.\nThe weapon must have the two-handed or versatile property for you to gain this benefit."
       },
       {
         "name": "Fighting Style: Protection",
-        "description" :"When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield."
+        "description" :"When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll.\nYou must be wielding a shield."
       },
       {
         "name": "Fighting Style: Two-weapon Fighting",
@@ -346,7 +346,7 @@ export default [
       },
       {
         "name": "Martial Arts",
-        "description": "You gain the following benefits while you are unarmed or wielding only monk weapons (shortswords and any simple melee weapons that don't have the two-handed or heavy property) and you aren't wearing armour or wielding a shield. You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes and monk weapons. You can roll a d4 in place of their normal damage, and this die changes as you gain monk levels. When you use the Attack action with an unarmed strike or a monk weapon on your turn, you can make one unarmed strike as a bonus action."
+        "description": "Monk weapons are shortswords and any simple melee weapons that don't have the two-handed or heavy property.\nYou gain these benefits while you are unarmed or wielding only monk weapons, and you aren't wearing armour or wielding a shield:\n* You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes and monk weapons\n* You can roll a d4 in place of their normal damage, and this die changes as you gain monk levels\n* When you use the Attack action with an unarmed strike or a monk weapon on your turn, you can make one unarmed strike as a bonus action"
       },
     ],
     "spellcasting":{},
@@ -385,11 +385,11 @@ export default [
     "traits": [
       {
         "name": "Divine Sense",
-        "description": "As an action, you can open your awareness to powerful good and evil. Until the end of your next turn, you know the location of any celestial, fiend, or undead within 60 feet of you that is not behind total cover. You know the type of any being whose presence you sense, but not its identity. Within the same radius, you also detect the presence of any place or object that has been consecrated or desecrated. You can use this feature a number of times equal to 1 + your Charisma modifier. When you finish a long rest, you regain all expended uses."
+        "description": "As an action, you can open your awareness to powerful good and evil.\nUntil the end of your next turn, you know the location of any celestial, fiend, or undead within 60 feet of you that is not behind total cover. You know the type of any being whose presence you sense, but not its identity.\nWithin the same radius, you also detect the presence of any place or object that has been consecrated or desecrated.\nYou can use this feature a number of times equal to 1 + your Charisma modifier. When you finish a long rest, you regain all expended uses."
       },
       {
         "name": "Lay On Hands",
-        "description": "You have a pool of healing power that replenishes when you take a long rest. With that pool, you can restore a total number of hit points equal to your paladin level x 5. As an action, you can touch a creature and draw power from the pool to restore a number of hit points to that creature, up to the maximum amount remaining in your pool. Alternatively, you can expend 5 hit points from your pool of healing to cure the target of one disease or neutralise one poison affecting it. This feature has no effect on undead and constructs."
+        "description": "You have a pool of healing power that replenishes when you take a long rest. With that pool, you can restore a total number of hit points equal to your paladin level x 5.\nAs an action, you can touch a creature and do one of these:\n* Restore a number of hit points to it, up to the amount remaining in your pool\n* Expend 5 hit points from your pool to cure it of one disease or neutralise one poison affecting it\nThis feature has no effect on undead and constructs."
       }
     ],
     "spellcasting":{},
@@ -429,11 +429,11 @@ export default [
     "traits": [
       {
         "name": "Favoured Enemy",
-        "description": "You have studied and hunted one type of enemy. You have advantage on Wisdom (Survival) checks to track your favoured enemies, as well as on Intelligence checks to recall information about them. You also learn one language that is spoken by your favoured enemies, if they speak one you don't already know."
+        "description": "You have studied and hunted one type of enemy.\nYou have advantage on:\n* Wisdom (Survival) checks to track your favoured enemies\n* Intelligence checks to recall information about them\nYou also learn one language that is spoken by your favoured enemies, if they speak one you don't already know."
       },
       {
         "name": "Natural Explorer",
-        "description": "You know one type of terrain particularly well. When you make an Intelligence or Wisdom check related to your favoured terrain, your proficiency bonus is doubled if you are using a skill that you're proficient in. While travelling for an hour or more in your favoured terrain: difficult terrain doesn't slow your group's travel; your group can't become lost except by magical means; you remain alert to danger even when you are engaged in another activity; if you are travelling alone, you can move stealthily at a normal pace; when you forage, you find twice as much food; and while tracking other creatures, you also learn their exact number, their sizes, and how long ago they passed through the area."
+        "description": "You know one type of terrain particularly well.\nWhen you make an Intelligence or Wisdom check related to your favoured terrain, your proficiency bonus is doubled if you are using a skill that you're proficient in.\nWhile travelling for an hour or more in your favoured terrain:\n* Difficult terrain doesn't slow your group's travel\n* Your group can't become lost except by magical means\n* You remain alert to danger even when you are engaged in another activity\n* If you are travelling alone, you can move stealthily at a normal pace\n* When you forage, you find twice as much food\n* While tracking other creatures, you also learn their exact number, their sizes, and how long ago they passed through the area"
       }
     ],
     "spellcasting":{},
@@ -480,15 +480,15 @@ export default [
     "traits": [
       {
         "name": "Expertise",
-        "description": "Your proficiency bonus is doubled for any ability check you make that uses either of the chosen proficiencies. The skills on this sheet already include it."
+        "description": "Your proficiency bonus is doubled for any ability check you make that uses either of the chosen proficiencies.\nThe skills on this sheet already include it."
       },
       {
         "name": "Sneak Attack",
-        "description": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack if you have advantage on the attack roll. The attack must use a finesse or a ranged weapon. You don't need advantage on the attack roll if another enemy of the target is within 5 feet of it, that enemy isn't incapacitated, and you don't have disadvantage on the attack roll."
+        "description": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack if you have advantage on the attack roll.\nThe attack must use a finesse or a ranged weapon.\nYou don't need advantage on the attack roll if all of these are true:\n* Another enemy of the target is within 5 feet of it\n* That enemy isn't incapacitated\n* You don't have disadvantage on the attack roll"
       },
       {
         "name": "Thieves' Cant",
-        "description": "You learned thieves' cant, a secret mix of dialect, jargon, and code that allows you to hide messages in seemingly normal conversation. Only another creature that knows thieves' cant understands such messages. It takes four times longer to convey such a message than it does to speak the same idea plainly. In addition, you understand a set of secret signs and symbols used to convey short, simple messages, such as whether an area is dangerous, whether loot is nearby, or whether the people in an area will provide a safe house for thieves on the run."
+        "description": "You learned thieves' cant, a secret mix of dialect, jargon, and code that allows you to hide messages in seemingly normal conversation. Only another creature that knows thieves' cant understands such messages.\nIt takes four times longer to convey such a message than it does to speak the same idea plainly.\nYou also understand a set of secret signs and symbols used to convey short, simple messages, such as:\n* Whether an area is dangerous\n* Whether loot is nearby\n* Whether the people in an area will provide a safe house for thieves on the run"
       }
     ],
     "spellcasting":{},
@@ -562,7 +562,7 @@ export default [
     "traits": [
       {
         "name": "Otherworldly Patron",
-        "description": "You have struck a bargain with an otherworldly being, shown as your subclass. It grants you your magic and some special features. Agree with your DM what it asks of you in return, and how it gets in touch."
+        "description": "You have struck a bargain with an otherworldly being, shown as your subclass. It grants you your magic and some special features.\nAgree with your DM what it asks of you in return, and how it gets in touch."
       }
     ],
     "spellcasting":{
@@ -606,11 +606,11 @@ export default [
     "traits": [
       {
         "name": "Spellbook",
-        "description": "You have a spellbook containing six 1st-level wizard spells of your choice. When you find a wizard spell of 1st level or higher, you can add it to your spellbook if it is of a spell level you can prepare and if you can spare the time to decipher and copy it. For each level of the spell, the process takes 2 hours and costs 50 gp. You can copy a spell from your own spellbook into another book for only 1 hour and 10 gp for each level of the copied spell. If you lose your spellbook, you can use the same procedure to transcribe the spells that you have prepared into a new one."
+        "description": "You have a spellbook containing six 1st-level wizard spells of your choice.\nWhen you find a wizard spell of 1st level or higher, you can add it to your spellbook if it is of a spell level you can prepare and if you can spare the time to decipher and copy it. For each level of the spell, the process takes 2 hours and costs 50 gp.\nYou can copy a spell from your own spellbook into another book for only 1 hour and 10 gp for each level of the copied spell.\nIf you lose your spellbook, you can use the same procedure to transcribe the spells that you have prepared into a new one."
       },
       {
         "name": "Arcane Recovery",
-        "description": "Once per day when you finish a short rest, you can choose expended spell slots to recover. The spell slots can have a combined level that is equal to or less than half your wizard level (rounded up), and none of the slots can be 6th level or higher."
+        "description": "Once per day when you finish a short rest, you can choose expended spell slots to recover.\nThe spell slots can have a combined level that is equal to or less than half your wizard level (rounded up), and none of the slots can be 6th level or higher."
       }
     ],
     "spellcasting":{

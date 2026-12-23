@@ -282,7 +282,7 @@ function createCharacter(options = {}) {
     'Class': {
       'Class': charClass.name,
       'Sub-Class': subclass ? subclass.name : 'None',
-      'Description': classParts.map((part) => part.description).join(' '),
+      'Description': classParts.map((part) => part.description).join('\n'),
       'Primary Ability': charClass.primary_ability,
     },
     'Alignment': { ...alignment },

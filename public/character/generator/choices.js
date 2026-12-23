@@ -133,7 +133,7 @@ const SETTLE = {
 function settleTrait(chooser, known, stream, trait) {
   if (!Object.hasOwn(SETTLE, trait.name)) return trait;
   const { choices, extra } = SETTLE[trait.name](chooser, known, stream);
-  return { ...trait, description: [trait.description, extra].filter(Boolean).join(' '), choices };
+  return { ...trait, description: [trait.description, extra].filter(Boolean).join('\n'), choices };
 }
 
 export { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait };

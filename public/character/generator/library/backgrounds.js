@@ -153,7 +153,7 @@ const guild = {
 export default [
   {
     name: "Acolyte",
-    description: "You have spent your life in the service of a temple to a specific god or pantheon of gods. You act as an intermediary between the realm of the holy and the mortal world, performing sacred rites and offering sacrifices in order to conduct worshippers into the presence of the divine. You are not necessarily a cleric; performing sacred rites is not the same thing as channelling divine power. Choose a god, a pantheon of gods, or some other quasi-divine being, and work with your DM to detail the nature of your religious service.",
+    description: "You have spent your life in the service of a temple to a specific god or pantheon of gods. You act as an intermediary between the realm of the holy and the mortal world, performing sacred rites and offering sacrifices in order to conduct worshippers into the presence of the divine.\nYou are not necessarily a cleric; performing sacred rites is not the same thing as channelling divine power.\nChoose a god, a pantheon of gods, or some other quasi-divine being, and work with your DM to detail the nature of your religious service.",
     bonuses: [
       "Insight",
       "Religion",
@@ -168,7 +168,7 @@ export default [
     ],
     feature: {
       name: "Shelter of the Faithful",
-      description: "As an acolyte, you command the respect of those who share your faith, and you can perform the religious ceremonies of your deity. You and your adventuring companions can expect to receive free healing and care at a temple, shrine, or other established presence of your faith, though you must provide any material components needed for spells. Those who share your religion will support you (but only you) at a modest lifestyle. You might also have ties to a specific temple dedicated to your chosen deity or pantheon, and you have a residence there. This could be the temple where you used to serve, or a temple where you have found a new home. While near your temple, you can call upon the priests for assistance, provided the assistance you ask for is not hazardous and you remain in good standing with your temple.",
+      description: "As an acolyte, you command the respect of those who share your faith, and you can perform the religious ceremonies of your deity. You and your adventuring companions can expect to receive free healing and care at a temple, shrine, or other established presence of your faith, though you must provide any material components needed for spells.\nThose who share your religion will support you (but only you) at a modest lifestyle.\nYou might also have ties to a specific temple dedicated to your chosen deity or pantheon, and you have a residence there. This could be the temple where you used to serve, or a temple where you have found a new home.\nWhile near your temple, you can call upon the priests for assistance, provided the assistance you ask for is not hazardous and you remain in good standing with your temple.",
     },
     personality_trait: [
       "You idolise a particular hero of your faith and constantly refer to that person's deeds and example.",
@@ -264,7 +264,7 @@ export default [
   },
   {
     name: "Sailor",
-    description: "You spent years working on ships, hauling rope, standing watch and trusting your life to the people beside you. You have seen storms, strange coasts and at least one thing in the water you can't explain. Decide with your DM what kind of ship it was, and why you came ashore.",
+    description: "You spent years working on ships, hauling rope, standing watch and trusting your life to the people beside you. You have seen storms, strange coasts and at least one thing in the water you can't explain.\nDecide with your DM what kind of ship it was, and why you came ashore.",
     bonuses: [
       "Athletics",
       "Perception",
@@ -402,7 +402,7 @@ export default [
   },
   {
     name: "Soldier",
-    description: "You trained, marched and fought as part of an army, a town militia or a mercenary company. You know how to follow an order, how to give one and how long a night watch can feel. Decide with your DM who you served and what you did there.",
+    description: "You trained, marched and fought as part of an army, a town militia or a mercenary company. You know how to follow an order, how to give one and how long a night watch can feel.\nDecide with your DM who you served and what you did there.",
     bonuses: [
       "Athletics",
       "Intimidation",
@@ -459,7 +459,7 @@ export default [
   },
   {
     name: "Noble",
-    description: "You were born to a family with land, money or influence, and you were brought up to use all three. You know which fork to pick up and which cousin to avoid. Decide with your DM what your title is worth and what your family thinks of you leaving.",
+    description: "You were born to a family with land, money or influence, and you were brought up to use all three. You know which fork to pick up and which cousin to avoid.\nDecide with your DM what your title is worth and what your family thinks of you leaving.",
     bonuses: [
       "History",
       "Persuasion",
@@ -629,7 +629,7 @@ export default [
     ],
     feature: {
       name: "Rustic Hospitality",
-      description: "Ordinary people see you as one of their own. They will give you somewhere to rest, hide or recover, and they'll tell anyone hunting you that they've seen nobody. Their help ends if you threaten them, or if it could get them killed.",
+      description: "Ordinary people see you as one of their own. They will give you somewhere to rest, hide or recover, and they'll tell anyone hunting you that they've seen nobody.\nTheir help ends if you threaten them, or if it could get them killed.",
     },
     personality_trait: [
       "You roll up your sleeves before anyone asks for help.",
@@ -668,7 +668,7 @@ export default [
   },
   {
     name: "Entertainer",
-    description: "You live for the moment when a noisy room goes quiet and looks at you. You have performed in taverns, market squares and the odd grand hall, and you know how to win over a crowd that came to talk. Choose what you do best: music, dance, acting, juggling or something stranger.",
+    description: "You live for the moment when a noisy room goes quiet and looks at you. You have performed in taverns, market squares and the odd grand hall, and you know how to win over a crowd that came to talk.\nChoose what you do best: music, dance, acting, juggling or something stranger.",
     bonuses: [
       "Acrobatics",
       "Performance",
@@ -724,7 +724,7 @@ export default [
   },
   {
     name: "Hermit",
-    description: "You spent a long time apart from other people, alone or in a small, quiet community. You went looking for peace, answers or forgiveness, and you came back with something. Decide with your DM what sent you away and what brought you back.",
+    description: "You spent a long time apart from other people, alone or in a small, quiet community. You went looking for peace, answers or forgiveness, and you came back with something.\nDecide with your DM what sent you away and what brought you back.",
     bonuses: [
       "Medicine",
       "Religion",
@@ -740,7 +740,7 @@ export default [
     ],
     feature: {
       name: "Discovery",
-      description: "Your time alone led you to a rare and important truth. It might be a forgotten fact, a hidden place, or proof that would ruin someone powerful. Work out with your DM what it is and how it affects the campaign.",
+      description: "Your time alone led you to a rare and important truth. It might be a forgotten fact, a hidden place, or proof that would ruin someone powerful.\nWork out with your DM what it is and how it affects the campaign.",
     },
     personality_trait: [
       "You leave long pauses, and don't notice other people filling them.",
@@ -779,7 +779,7 @@ export default [
   },
   {
     name: "Guild Artisan",
-    description: "You learned a craft from a master and earned your place in a guild. You can make something people need, make it well and get a fair price for it. Choose your trade, such as smith, brewer, mason or weaver.",
+    description: "You learned a craft from a master and earned your place in a guild. You can make something people need, make it well and get a fair price for it.\nChoose your trade, such as smith, brewer, mason or weaver.",
     bonuses: [
       "Insight",
       "Persuasion",
@@ -794,7 +794,7 @@ export default [
     ],
     feature: {
       name: "Guild Membership",
-      description: "Fellow members will put you up, feed you and, if it comes to it, pay for your funeral. The guild can introduce you to influential people and will speak up for you in court if there is a decent argument that you are innocent. You pay dues of 5gp a month to stay in good standing.",
+      description: "Fellow members will put you up, feed you and, if it comes to it, pay for your funeral. The guild can introduce you to influential people and will speak up for you in court if there is a decent argument that you are innocent.\nYou pay dues of 5gp a month to stay in good standing.",
     },
     ...guild,
   },
@@ -815,7 +815,7 @@ export default [
     ],
     feature: {
       name: "Guild Membership",
-      description: "Fellow traders will put you up, feed you and, if it comes to it, pay for your funeral. The guild can introduce you to influential people and will speak up for you in court if there is a decent argument that you are innocent. You pay dues of 5gp a month to stay in good standing.",
+      description: "Fellow traders will put you up, feed you and, if it comes to it, pay for your funeral. The guild can introduce you to influential people and will speak up for you in court if there is a decent argument that you are innocent.\nYou pay dues of 5gp a month to stay in good standing.",
     },
     ...guild,
   },

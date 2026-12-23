@@ -16,14 +16,26 @@ const UNUSUAL = {
       ? ` You fire ${NUMBERS[dice]} beams, each with its own attack roll and choice of target.` : ''),
 };
 
+const GROWTH = / The damage rises by (one die|1d\d+) at levels 5, 11 and 17\./;
+const diceAt = (level) => 1 + CANTRIPS_GROW_AT.filter((from) => level >= from).length;
+
 function cantripText({ name, description }, level) {
-  const dice = 1 + CANTRIPS_GROW_AT.filter((from) => level >= from).length;
+  const dice = diceAt(level);
   if (Object.hasOwn(UNUSUAL, name)) return UNUSUAL[name](description, dice);
-  const growth = / The damage rises by (one die|1d\d+) at levels 5, 11 and 17\./;
-  const [sentence, die] = description.match(growth) ?? [];
+  const [sentence, die] = description.match(GROWTH) ?? [];
   if (!sentence) return description;
   // The damage comes first, so any later die is for something that doesn't grow.
   return description.replace(sentence, '').replace(die === 'one die' ? /\b1(?=d\d)/g : /\b1(?=d\d)/, dice);
+}
+
+// Gives a cantrip's shorthand, such as "1d10 fire on a hit", the right dice for a level.
+function cantripShorthand({ name, description }, effect, level) {
+  const dice = diceAt(level);
+  if (dice === 1) return effect;
+  if (name === 'Eldritch Blast') return `${dice} beams of ${effect}`;
+  const [sentence, die] = description.match(GROWTH) ?? [];
+  if (!sentence && !Object.hasOwn(UNUSUAL, name)) return effect;
+  return effect.replace(die === 'one die' ? /\b1(?=d\d)/g : /\b1(?=d\d)/, dice);
 }
 
 /**
@@ -39,4 +51,4 @@ function spellText(spell, level, highestSlot) {
     .join(' ');
 }
 
-export { spellText };
+export { spellText, cantripShorthand };

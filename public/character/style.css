@@ -122,7 +122,7 @@ summary::before { content: "+ "; }
 .locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 .locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
 .locks dt { text-transform: capitalize; }
-.locks dd { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.locks dd { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; }
 .lock { flex: none; width: 5.25rem; }
 .lock::before { content: "["; }
 .lock::after { content: "]"; }
@@ -326,6 +326,12 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
   .score { flex-direction: column; align-items: center; gap: 0; }
   .commands button { padding-inline: 0.3rem; }
+  /* Room for all nine levels of slots */
+  .slots:has(thead th:nth-child(6)) { width: 100%; table-layout: fixed; }
+  .slots:has(thead th:nth-child(6)) tr > :first-child { width: 3.25rem; padding-right: 0; }
+  .slots:has(thead th:nth-child(6)) td { min-width: 0; }
+  .slots:has(thead th:nth-child(6)) .shield { width: 1.5rem; }
+  .slots:has(thead th:nth-child(6)) .circles span { width: 1.2rem; height: 1.2rem; }
   /* The effect goes on a line of its own, under the rest of the row. */
   #box-spell-summary tr { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3.75rem 6.5rem; }
   #box-spell-summary tr > :nth-child(4) { grid-area: 2 / 2 / 3 / -1; }
@@ -374,12 +380,18 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .spell-list h4 { break-after: avoid; }
   .features .window { columns: 2; column-gap: 2.5rem; }
   /* Columns leave room to write in more. The space below is about the most that fits. */
+  .locks dd { min-height: 0; }
   .items { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); padding-bottom: 8rem; }
   /* Spells take up more of the first page, so everything on it sits closer together. */
   #sheet:has(#box-spell-summary) { row-gap: 0.8rem; }
   #sheet:has(#box-spell-summary) .window { padding-block: 1.1rem 0.7rem; }
   #sheet:has(#box-spell-summary) .items { padding-bottom: 3rem; }
   .circles { grid-auto-flow: column; justify-content: center; }
+  /* With several levels of slots, the table takes two thirds and the other boxes stack beside it. */
+  #sheet:has(.slots thead th:nth-child(4)) #box-spell-slots { grid-column: 2 / 6; }
+  #sheet:has(.slots thead th:nth-child(4)) :is(#box-spells-known, #box-spells-prepared) { grid-column: 6 / 8; grid-row: 6; }
+  #sheet:has(.slots thead th:nth-child(4)) #box-spells-prepared { align-self: end; }
+  .slots:has(thead th:nth-child(4)) .circles { grid-auto-flow: row; }
   .trait, .trait-choices { break-inside: avoid; }
   .trait:has(+ .trait-choices) { break-after: avoid; }
   .trait-choices select { min-height: 0; padding: 0; border: 0; background: none; }

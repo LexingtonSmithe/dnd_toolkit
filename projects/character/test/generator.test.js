@@ -61,7 +61,7 @@ test('every subrace and subclass named by a parent exists and can be asked for',
   for (const entry of options.classes) {
     for (const subclass of entry.subclasses) {
       assert.ok(subclasses.some((item) => item.name === subclass), subclass);
-      assert.equal(createCharacter({ class: entry.name, subclass }).Class['Sub-Class'], subclass);
+      assert.equal(createCharacter({ class: entry.name, subclass, level: entry.subclass_level }).Class['Sub-Class'], subclass);
     }
   }
 });
@@ -73,8 +73,14 @@ test('subraces and subclasses appear only where they belong, and all turn up', (
     const race = options.races.find((entry) => entry.name === c.Race.Race);
     const charClass = options.classes.find((entry) => entry.name === c.Class.Class);
     assert.ok((race.subraces.length ? race.subraces : ['None']).includes(c.Race['Sub-Race']));
-    assert.ok((charClass.subclasses.length ? charClass.subclasses : ['None']).includes(c.Class['Sub-Class']));
+    assert.ok((charClass.subclass_level === 1 ? charClass.subclasses : ['None']).includes(c.Class['Sub-Class']));
     seen.add(c.Race['Sub-Race']).add(c.Class['Sub-Class']);
+  }
+  for (const { name, subclasses: later, subclass_level: level } of options.classes.filter((entry) => entry.subclass_level > 1)) {
+    const c = createCharacter({ seed: 'a', class: name, level });
+    assert.ok(later.includes(c.Class['Sub-Class']), name);
+    assert.equal(createCharacter({ seed: 'a', class: name, level: level - 1 }).Class['Sub-Class'], 'None');
+    seen.add(c.Class['Sub-Class']);
   }
   for (const entry of [...subraces, ...subclasses]) assert.ok(seen.has(entry.name), entry.name);
 });
@@ -297,8 +303,9 @@ test('every choice is made, and every option offered can be picked', () => {
     { class: 'Fighter' }, { class: 'Rogue' }, { class: 'Ranger' }, { class: 'Ranger', favoured_enemy: 'Humanoids (two kinds)' },
     { class: 'Cleric', subclass: 'Knowledge' }, { class: 'Cleric', subclass: 'Nature' },
     { class: 'Sorcerer', subclass: 'Draconic Bloodline' }, { class: 'Barbarian', race: 'Elf', subrace: 'High Elf' },
+    ...['Artificer', 'Bard', 'Druid', 'Fighter', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'].map((name) => ({ class: name, level: 20 })),
   ]) {
-    for (const seed of seeds.slice(0, 15)) {
+    for (const seed of seeds.slice(0, base.level ? 2 : 15)) {
       const first = createCharacter({ seed, ...base });
       for (const [name, { value, options: offered }] of Object.entries(choicesOf(first))) {
         seen.add(name);
@@ -306,6 +313,7 @@ test('every choice is made, and every option offered can be picked', () => {
         for (const option of offered) {
           const picked = createCharacter({ seed, ...base, [name]: option });
           assert.equal(choicesOf(picked)[name].value, option, name);
+          for (const other of Object.keys(choicesOf(picked))) seen.add(other);
           assert.equal(picked.Name, first.Name);
         }
       }
@@ -331,6 +339,8 @@ test('unknown and mismatched options are refused', () => {
     { class: 'Fighter', fighting_style: 'Biting' }, { class: 'Wizard', fighting_style: 'Archery' },
     { class: 'Ranger', favoured_enemy: 'Beasts', enemy_kind_1: 'Orcs' },
     { class: 'Rogue', background: 'Urchin', expertise_1: 'Stealth', expertise_2: 'Stealth' },
+    { level: 0 }, { level: 21 }, { level: 1.5 }, { class: 'Fighter', subclass: 'Champion' }, { class: 'Fighter', improvement_4: 'Tough' },
+    { class: 'Wizard', level: 4, improvement_4: 'Grappler' }, { class: 'Fighter', level: 6, improvement_4: 'Tough', improvement_6: 'Tough' },
     { race: 'Robot' }, { race: 'Elf', subrace: 'Rock Gnome' }, { race: 'Human', subrace: 'High Elf' },
     { subrace: 'High Elf' }, { subclass: 'Life' }, { stat_generation: 'cheat' }, { scores: [10, 10, 10, 10, 10, 10] },
     { stat_generation: 'roll_in_order', scores: [19, 10, 10, 10, 10, 10] }, { race: '__proto__' },
@@ -356,7 +366,7 @@ test('API', async (t) => {
   const stats = JSON.parse((await get('/api/rollStats')).body).stats;
   for (const score of Object.values(stats['Ability Scores'])) assert.ok(score >= 3 && score <= 18);
 
-  for (const url of ['race=Robot', 'race=Elf&race=Human', 'race[a]=b', 'no_evil=maybe', 'stat_generation=roll_in_order&scores=1,2', `seed=${'x'.repeat(65)}`]) {
+  for (const url of ['race=Robot', 'race=Elf&race=Human', 'race[a]=b', 'no_evil=maybe', 'level=x', 'level=21', 'stat_generation=roll_in_order&scores=1,2', `seed=${'x'.repeat(65)}`]) {
     const res = await get(`/api/generateCharacter?${url}`);
     assert.equal(res.status, 400, url);
     assert.ok(JSON.parse(res.body).error);
@@ -378,7 +388,7 @@ test('casters come with a spell list that matches their spellcasting', () => {
         continue;
       }
       assert.equal(chosen.filter((spell) => spell.level === 0).length, casting.Cantrips, name);
-      assert.equal(ready, casting['First level known'] ?? casting.Prepared, name);
+      assert.equal(ready, casting.Known ?? casting.Prepared, name);
       assert.ok(list.every((spell, i) => i === 0 || list[i - 1].level <= spell.level), name);
     }
   }

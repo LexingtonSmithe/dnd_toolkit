@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import app from '../server.js';
 import { createSpellList } from '../public/generator/spelllist.js';
 import { spellLimits } from '../public/generator/spellcasting.js';
-import progression, { subclassSpells } from '../public/generator/library/spellcasting.js';
+import progression, { landSpells, subclassSpells } from '../public/generator/library/spellcasting.js';
 import classes from '../public/generator/library/classes.js';
 import library from '../public/generator/library/spells.js';
 import { createCharacter, readOptions, OptionError } from '../public/generator/builder.js';
-import coreSpells from '../public/generator/library/corespells.js';
+import coreSpells, { strongSpells } from '../public/generator/library/corespells.js';
 
 const levels = Array.from({ length: 20 }, (_, i) => i + 1);
 const list = (className, level, modifier = 3, seed = 'a') => (
@@ -145,6 +145,22 @@ test('races give their cantrip to any class, on top of the usual number', () => 
 const casters = ['Artificer', 'Bard', 'Cleric', 'Druid', 'Sorcerer', 'Warlock', 'Wizard'];
 const names = (spells, test = () => true) => spells.filter(test).map((spell) => spell.name);
 
+test('optimal spells after level 1 are the strong ones', () => {
+  for (const spell of strongSpells) assert.ok(library.some((entry) => entry.name === spell), spell);
+  const wizard = createCharacter({ class: 'Wizard', spells: 'optimal', seed: 'o', level: 5 });
+  const third = wizard['Spell List'].filter((spell) => spell.level === 3);
+  assert.equal(third.length, 2);
+  assert.ok(third.every((spell) => strongSpells.includes(spell.name)));
+});
+
+test('druids of the land always have the spells of their circle', () => {
+  for (const [land, spells] of Object.entries(landSpells)) {
+    assert.deepEqual(spells.map((name) => library.find((entry) => entry.name === name)?.level), [2, 2, 3, 3, 4, 4, 5, 5], land);
+    const c = createCharacter({ class: 'Druid', level: 9, circle_land: land, seed: 'l' });
+    for (const name of spells) assert.ok(c['Spell List'].some((spell) => spell.name === name && spell.prepared && spell.granted_by), name);
+  }
+});
+
 test('optimal spells are the class’s core ones, with a ranged damage cantrip', () => {
   for (const [name, { core, good }] of Object.entries(coreSpells)) {
     for (const spell of [...core, ...good]) {
@@ -160,7 +176,7 @@ test('optimal spells are the class’s core ones, with a ranged damage cantrip',
       const chosen = spells.filter((spell) => !spell.granted_by);
       const label = `${name} o${i}`;
       assert.equal(count(chosen, (spell) => spell.level === 0 && spell.known), limits.Cantrips, label);
-      assert.equal(count(chosen, (spell) => spell.level > 0 && spell.prepared), limits.Prepared ?? limits['First level known'], label);
+      assert.equal(count(chosen, (spell) => spell.level > 0 && spell.prepared), limits.Prepared ?? limits.Known, label);
       const attack = spells.find((spell) => spell.name === coreSpells[name].core[0]);
       assert.ok(attack?.level === 0 && attack.known && /damage/.test(attack.description), label);
       if (name === 'Cleric') assert.ok(spells.some((spell) => spell.name === 'Cure Wounds' && spell.prepared), label);
@@ -211,7 +227,7 @@ test('the player’s own spells replace the generated ones', () => {
 
   const read = readOptions({ known: 'Light,Shield', prepared: 'none' });
   assert.deepEqual(read, { known: ['Light', 'Shield'], prepared: [] });
-  assert.throws(() => readOptions({ known: 'x'.repeat(601) }), OptionError);
+  assert.throws(() => readOptions({ known: 'x'.repeat(1501) }), OptionError);
 });
 
 test('spell list API', async (t) => {

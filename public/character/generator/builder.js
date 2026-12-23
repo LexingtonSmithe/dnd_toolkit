@@ -1,11 +1,13 @@
 import { createRng, createSeed, rollStatDice } from './utils.js';
 import {
-  ABILITIES, SKILLS, LEVEL, PROFICIENCY_BONUS, modifier, skillModifiers, savingThrows,
+  ABILITIES, SKILLS, MAX_LEVEL, proficiencyBonus, modifier, skillModifiers, savingThrows,
 } from './character.js';
-import { chooseEquipment, armourClass, attacks, equip, itemNames } from './equipment.js';
+import { chooseEquipment, armourClass, attacks, equip, itemNames, weaponsCarried } from './equipment.js';
 import { spellLimits } from './spellcasting.js';
-import { SPELL_CHOICES, createSpellList, freeSpellList, racialSpells } from './spelllist.js';
-import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait } from './choices.js';
+import { SPELL_CHOICES, createSpellList, freeSpellList, learnCantrips, racialSpells } from './spelllist.js';
+import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, settleFromSpells } from './choices.js';
+import { settleImprovement } from './improvements.js';
+import { by, improvementsFor, classFeatures, subclassFeatures, grown } from './library/advancement.js';
 import names from './library/names.js';
 import progression from './library/spellcasting.js';
 import races from './library/races.js';
@@ -19,15 +21,22 @@ import appearances from './library/appearances.js';
 const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const STAT_METHODS = ['standard_array', 'roll_for_class', 'roll_in_order'];
 const OPTION_NAMES = [
-  'seed', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
+  'seed', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
   'spells',
   ...CHOICE_NAMES,
 ];
 const MAX_OPTION_LENGTH = 64;
 // Lists of spell names the player has chosen, separated by commas, or 'none' for an empty list.
 const SPELL_PICKS = ['known', 'prepared'];
-const MAX_SPELL_PICKS_LENGTH = 600;
-const EXTRA_HEALTH_TRAITS = ['Dwarven Toughness', 'Draconic Resilience'];
+const MAX_SPELL_PICKS_LENGTH = 1500;
+const EXTRA_HEALTH_TRAITS = ['Dwarven Toughness', 'Draconic Resilience']; // 1 hit point a level
+
+// Fighting styles that classes other than the fighter choose from, and when.
+const LATER_STYLES = {
+  Paladin: { level: 2, styles: ['Defence', 'Dueling', 'Great Weapon Fighting', 'Protection'] },
+  Ranger: { level: 2, styles: ['Archery', 'Defence', 'Dueling', 'Two-weapon Fighting'] },
+};
+const SECOND_STYLE_LEVEL = 10; // for champions
 
 const byName = (list, name) => list.find((entry) => entry.name === name);
 const isEvil = (alignment) => alignment.Alignment.endsWith('Evil');
@@ -159,35 +168,88 @@ function chooseTraits(chooser, rng, sources) {
   ]);
 }
 
-function spellCasting(mods, { name, spellcasting }) {
-  if (!spellcasting.modifier) return {};
-  const attack = PROFICIENCY_BONUS + mods[spellcasting.modifier];
-  const limits = spellLimits(name, LEVEL, mods[spellcasting.modifier]);
+const castsSpells = ({ name, spellcasting }, level) => Boolean(spellcasting.modifier) && level >= progression[name].starts;
+
+// Words a feature for the character's level, now that some have grown since they gained it.
+function describeTrait(trait, level) {
+  const grow = grown[trait.name] ?? grown[trait.name.split(': ')[0]];
+  const description = typeof trait.description === 'function' ? trait.description({ level }) : trait.description;
+  return { ...trait, description: grow && level > 1 && trait.level === undefined ? grow(description, { level }) : description };
+}
+
+// Everything the class gives after level 1, in the order it comes. Improvements depend on
+// what came before them, so each feature is settled before the next.
+function chooseLaterTraits(chooser, stream, known, charClass, subclass, settle) {
+  const traits = [];
+  const improvements = improvementsFor(charClass.name).filter((from) => from <= known.level);
+  const styles = classes.find((entry) => entry.name === 'Fighter').choose_one;
+  const chooseStyle = (choice, options, reserved) => chooseTrait(chooser, stream(choice), { choice, choose_one: options, reserved });
+  const later = LATER_STYLES[charClass.name];
+  known.modsAt = { 1: { ...modifiers(known.scores) } };
+
+  for (let now = 2; now <= known.level; now++) {
+    if (later?.level === now) {
+      traits.push(chooseStyle('fighting_style', styles.filter((style) => later.styles.includes(style.name.split(': ')[1]))));
+    }
+    const gained = [...classFeatures[charClass.name], ...((subclass && subclassFeatures[subclass.name]) || [])]
+      .filter((trait) => trait.level === now);
+    for (const trait of gained) {
+      const { level, ...rest } = settle(describeTrait(trait, known.level));
+      traits.push(rest);
+    }
+    for (const { skill } of known.laterSkills.filter(({ from }) => from === now)) {
+      if (!known.skills.includes(skill)) known.skills.push(skill);
+    }
+    if (subclass?.name === 'Champion' && now === SECOND_STYLE_LEVEL) {
+      const second = chooseStyle('fighting_style_2', styles, [known.style]);
+      traits.push({ ...second, name: second.name.replace('Fighting Style', 'Additional Fighting Style') });
+    }
+    if (improvements.includes(now)) {
+      traits.push(settleImprovement(chooser, stream, known, now, improvements.filter((from) => from > now)));
+    }
+    if (charClass.name === 'Barbarian' && now === 20) {
+      for (const ability of ['Strength', 'Constitution']) known.scores[ability] = Math.min(24, known.scores[ability] + 4);
+    }
+    known.modsAt[now] = modifiers(known.scores);
+  }
+  return traits;
+}
+
+const modifiers = (scores) => Object.fromEntries(ABILITIES.map((ability) => [ability, modifier(scores[ability])]));
+
+function spellCasting(mods, charClass, subclass, level) {
+  if (!castsSpells(charClass, level)) return {};
+  const { name, spellcasting } = charClass;
+  const attack = proficiencyBonus(level) + mods[spellcasting.modifier];
+  const limits = spellLimits(name, level, mods[spellcasting.modifier], subclass?.name);
   return {
     'Modifier': spellcasting.modifier,
     'Spell save DC': 8 + attack,
     'Spell attack modifier': attack,
     'Cantrips': limits.cantrips,
-    'First level slots': limits.slots[1],
-    ...(limits.known !== null && { 'First level known': limits.known }),
+    'Slots': limits.slots,
+    ...(limits.known !== null && { 'Known': limits.known }),
     ...(limits.spellbook !== null && { 'Spellbook': limits.spellbook }),
     ...(limits.prepared !== null && { 'Prepared': limits.prepared }),
     'Ritual Casting': Boolean(progression[name].rituals),
   };
 }
 
-function spellList(seed, options, mods, { name, spellcasting }, subclass, racialAbilities, classAbilities) {
-  const free = racialSpells(racialAbilities);
-  if (!spellcasting.modifier) {
-    if (options.known || options.prepared) throw new OptionError(`A level ${LEVEL} ${name} has no spells to choose`);
-    return freeSpellList(free, LEVEL);
+function spellList(seed, options, known, charClass, subclass, classAbilities) {
+  const { name, spellcasting } = charClass;
+  const { level, free, modsAt } = known;
+  if (!castsSpells(charClass, level)) {
+    if (options.known || options.prepared) throw new OptionError(`A level ${level} ${name} has no spells to choose`);
+    return freeSpellList(free, level);
   }
   const natureCantrip = classAbilities.flatMap((trait) => trait.choices || []).find((choice) => choice.name === 'nature_cantrip');
   return createSpellList({
     class: name,
     subclass: subclass ? subclass.name : undefined,
-    level: LEVEL,
-    modifier: mods[spellcasting.modifier],
+    level,
+    modifier: modsAt[level][spellcasting.modifier],
+    modifierAt: (now) => modsAt[now][spellcasting.modifier],
+    land: known.land,
     natureCantrip: natureCantrip && natureCantrip.value,
     free,
     choice: options.spells,
@@ -212,6 +274,10 @@ function readOptions(query) {
     if (!['true', 'false'].includes(options.no_evil)) throw new OptionError('no_evil must be true or false');
     options.no_evil = options.no_evil === 'true';
   }
+  if (options.level !== undefined) {
+    if (!/^\d{1,2}$/.test(options.level)) throw new OptionError(`level must be a whole number from 1 to ${MAX_LEVEL}`);
+    options.level = Number(options.level);
+  }
   for (const key of SPELL_PICKS.filter((name) => options[name] !== undefined)) {
     options[key] = options[key] === 'none' ? [] : options[key].split(',');
   }
@@ -223,14 +289,19 @@ function readOptions(query) {
 }
 
 /**
- * Builds a level 1 character. Anything left out is chosen at random.
+ * Builds a character, at level 1 unless told otherwise. Anything left out is chosen at random.
  *
  * Each part draws from its own random stream, so fixing one choice (say, the
- * race) leaves unrelated parts of a seeded character as they were.
+ * race) leaves unrelated parts of a seeded character as they were. In the same way, a
+ * higher level adds to what the character had at the one before.
  */
 function createCharacter(options = {}) {
   const seed = options.seed || createSeed();
   const stream = (part) => createRng(`${seed}:${part}`);
+  const { level = 1 } = options;
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
+    throw new OptionError(`level must be a whole number from 1 to ${MAX_LEVEL}`);
+  }
   const method = options.stat_generation || 'standard_array';
   if (!STAT_METHODS.includes(method)) throw new OptionError(`Unknown stat_generation: ${method}`);
   if (options.spells && !SPELL_CHOICES.includes(options.spells)) throw new OptionError(`Unknown spells: ${options.spells}`);
@@ -252,36 +323,96 @@ function createCharacter(options = {}) {
   const race = choose(stream('race'), races, options.race, 'race');
   const subrace = chooseVariant(stream('subrace'), race.name, race.subraces, subraces, options.subrace, 'subrace');
   const charClass = chooseClass(stream, options.class);
-  const subclass = chooseVariant(stream('subclass'), charClass.name, charClass.subclasses, subclasses, options.subclass, 'subclass');
+  const hasSubclass = level >= charClass.subclass_level;
+  if (options.subclass && !hasSubclass) {
+    throw new OptionError(`${charClass.name}s choose a subclass at level ${charClass.subclass_level}`);
+  }
+  const subclass = hasSubclass
+    ? chooseVariant(stream('subclass'), charClass.name, charClass.subclasses, subclasses, options.subclass, 'subclass') : null;
   const background = choose(stream('background'), backgrounds, options.background, 'background');
 
   const raceParts = [race, subrace].filter(Boolean);
   const classParts = [charClass, subclass].filter(Boolean);
 
   const scores = chooseScores(stream('scores'), method, options.scores, race, subrace, charClass);
-  const mods = Object.fromEntries(ABILITIES.map((ability) => [ability, modifier(scores[ability])]));
   const proficientSkills = chooseSkills(stream('skills'), race, subrace, charClass, background);
   const languages = chooseLanguages(stream('languages'), raceParts);
 
   const chooser = createChooser(options, stream);
-  const known = { skills: proficientSkills, languages, expertise: [] };
-  const settle = (trait) => settleTrait(chooser, known, stream, trait);
-  const racialAbilities = chooseTraits(chooser, stream('racial traits'), raceParts).map(settle);
-  const classAbilities = chooseTraits(chooser, stream('class traits'), classParts).map(settle);
-  chooser.checkAllUsed();
-  proficientSkills.sort();
-  const skills = skillModifiers(scores, proficientSkills, known.expertise);
-  const extraHealth = [...racialAbilities, ...classAbilities]
-    .filter((trait) => EXTRA_HEALTH_TRAITS.includes(trait.name)).length;
-  const money = stream('money');
-
   const proficiencies = unique(...[...raceParts, ...classParts].map((part) => part.starting_proficiencies || []));
   const equipment = chooseEquipment(stream('equipment'), charClass.name, proficiencies, race.size);
+
+  // What the character has so far. Settling a feature can add to it, or depend on it.
+  const known = {
+    level,
+    className: charClass.name,
+    priority: charClass.stat_weighting,
+    casts: castsSpells(charClass, level),
+    weapons: weaponsCarried(equipment),
+    scores,
+    skills: proficientSkills,
+    laterSkills: [],
+    languages,
+    expertise: [],
+    saves: [...charClass.saving_throws],
+    feats: [],
+    free: [],
+  };
+  const settle = (trait) => settleTrait(chooser, known, stream, trait);
+  const grow = (trait) => describeTrait(trait, level);
+  const racialAbilities = chooseTraits(chooser, stream('racial traits'), raceParts).map(grow).map(settle);
+  known.free.push(...racialSpells(racialAbilities));
+  known.cantripsAt = (now) => {
+    if (options.known || options.spells === 'none') return options.known ?? [];
+    const taken = known.free.filter(({ from }) => from === 1).map(({ spell }) => spell);
+    return learnCantrips({ class: charClass.name, level: now, taken, choice: options.spells, seed }).map((spell) => spell.name);
+  };
+  const styled = subclass?.name === 'Champion' && level >= SECOND_STYLE_LEVEL
+    ? { ...charClass, reserved: [chooser.picked('fighting_style_2')] } : charClass;
+  const firstAbilities = chooseTraits(chooser, stream('class traits'), [styled, ...classParts.slice(1)]).map(grow).map(settle);
+  known.style = firstAbilities.find((trait) => trait.name.startsWith('Fighting Style: '))?.name.split(': ')[1];
+  const settled = [...firstAbilities, ...chooseLaterTraits(chooser, stream, known, charClass, subclass, settle)];
+  const mods = known.modsAt[level];
+  const list = spellList(seed, options, known, charClass, subclass, settled);
+  // Spells the player marked are listed in the order they were learned.
+  const bookAt = (now) => {
+    const whole = list.filter((spell) => spell.known && !spell.granted_by && spell.level > 0);
+    if (now === level) return whole;
+    const { Spellbook: size } = spellCasting(known.modsAt[now], charClass, subclass, now);
+    if (options.known) return options.known.map((name) => byName(whole, name)).filter(Boolean).slice(0, size);
+    return spellList(seed, { spells: options.spells }, { ...known, level: now }, charClass, subclass, settled)
+      .filter((spell) => spell.known && !spell.granted_by && spell.level > 0);
+  };
+  const classAbilities = settled.map((trait) => settleFromSpells(chooser, stream, known, bookAt, trait));
+  chooser.checkAllUsed();
+  proficientSkills.sort();
+
+  const has = (name) => classAbilities.some((trait) => trait.name === name);
+  const bonus = proficiencyBonus(level);
+  const untrained = (ability) => {
+    if (has('Jack Of All Trades')) return Math.floor(bonus / 2);
+    return has('Remarkable Athlete') && ABILITIES.indexOf(ability) < 3 ? Math.ceil(bonus / 2) : 0;
+  };
+  const skills = skillModifiers(scores, proficientSkills, known.expertise, bonus, untrained);
+  if (has('Slippery Mind')) known.saves = unique(known.saves, ['Wisdom']);
+  if (has('Diamond Soul')) known.saves = [...ABILITIES];
+  const saveBonus = has('Aura Of Protection') ? Math.max(1, mods.Charisma) : 0;
+  const perLevel = mods.Constitution + (known.feats.includes('Tough') ? 2 : 0)
+    + [...racialAbilities, ...classAbilities].filter((trait) => EXTRA_HEALTH_TRAITS.includes(trait.name)).length;
+  // The average roll of the hit die, rounded up, for each level after the first.
+  const health = Math.max(1, charClass.hit_die + perLevel) + (level - 1) * Math.max(1, charClass.hit_die / 2 + 1 + perLevel);
+  const extraSpeed = (has('Fast Movement') ? 10 : 0) + (known.feats.includes('Mobile') ? 10 : 0)
+    + (has('Unarmoured Movement') ? by(level, [[2, 10], [6, 15], [10, 20], [14, 25], [18, 30]]) : 0);
+  const observant = known.feats.includes('Observant') ? 5 : 0;
+  const money = stream('money');
+
   const wearer = {
     race: race.name,
     className: charClass.name,
     subclassName: subclass ? subclass.name : 'None',
-    traits: classAbilities.map((trait) => trait.name),
+    traits: classAbilities.map((trait) => trait.name.replace('Additional Fighting Style', 'Fighting Style')),
+    bonus,
+    martialDie: `1d${by(level, [[1, 4], [5, 6], [11, 8], [17, 10]])}`,
   };
   const armour = armourClass(equipment, mods, scores, wearer);
   const { equipped, backpack } = equip(equipment);
@@ -289,7 +420,7 @@ function createCharacter(options = {}) {
   return {
     'Seed': seed,
     'Name': chooseName(stream('name'), race),
-    'Level': LEVEL,
+    'Level': level,
     'Race': {
       'Race': race.name,
       'Sub-Race': subrace ? subrace.name : 'None',
@@ -306,29 +437,29 @@ function createCharacter(options = {}) {
     'Personality': choosePersonality(stream('personality'), background),
     'Ability Scores': scores,
     'Stats': {
-      'Proficiency Bonus': PROFICIENCY_BONUS,
+      'Proficiency Bonus': bonus,
       'Hit Die': charClass.hit_die,
-      'Max Health': Math.max(1, charClass.hit_die + mods.Constitution + extraHealth),
-      'Speed': race.speed - armour.speedLoss,
+      'Max Health': health,
+      'Speed': race.speed - armour.speedLoss + extraSpeed,
       'Size': race.size,
       'Armour Class': armour.total,
       'Armour': armour.worn,
       'Stealth Disadvantage': armour.noisy,
-      'Initiative': mods.Dexterity,
-      'Passive Perception': 10 + skills.Perception,
+      'Initiative': mods.Dexterity + untrained('Dexterity') + (known.feats.includes('Alert') ? 5 : 0),
+      'Passive Perception': 10 + skills.Perception + observant,
       'Passive Insight': 10 + skills.Insight,
     },
     'Skills': skills,
     'Proficient Skills': proficientSkills,
     'Expert Skills': known.expertise,
-    'Saving Throws': savingThrows(scores, charClass.saving_throws),
-    'Proficient Saves': [...charClass.saving_throws],
+    'Saving Throws': savingThrows(scores, known.saves, bonus, saveBonus),
+    'Proficient Saves': known.saves,
     'Appearance': chooseAppearance(stream('appearance'), race, subrace),
     'Racial Abilities': racialAbilities,
     'Background Feature': background.feature,
     'Class Abilities': classAbilities,
-    'Spell Casting': spellCasting(mods, charClass),
-    'Spell List': spellList(seed, options, mods, charClass, subclass, racialAbilities, classAbilities),
+    'Spell Casting': spellCasting(mods, charClass, subclass, level),
+    'Spell List': list,
     'Weapons': attacks(equipment, mods, proficiencies, wearer),
     'Proficiencies': proficiencies,
     'Tool Proficiencies': unique(charClass.tool_proficiencies || [], background.tool_proficiencies),
@@ -352,6 +483,7 @@ function listOptions() {
     classes: classes.map((entry) => ({
       name: entry.name,
       subclasses: entry.subclasses,
+      subclass_level: entry.subclass_level,
       ability_priority: entry.stat_weighting,
     })),
     backgrounds: backgrounds.map((background) => background.name),

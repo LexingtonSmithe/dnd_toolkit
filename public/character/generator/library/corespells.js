@@ -1,3 +1,28 @@
+// The best spells of each level for the 'optimal' choice after level 1, whichever classes
+// get them. The highest level a character can cast comes first.
+export const strongSpells = [
+  // level 1, for paladins and rangers, whose first spells come later
+  'Absorb Elements', 'Bless', 'Cure Wounds', 'Divine Favour', 'Ensnaring Strike', 'Goodberry', "Hunter's Mark", 'Shield of Faith',
+  // level 2
+  'Aid', 'Blindness/Deafness', 'Find Steed', 'Hold Person', 'Invisibility', 'Lesser Restoration', 'Mirror Image', 'Misty Step',
+  'Moonbeam', 'Pass without Trace', 'Scorching Ray', 'Spike Growth', 'Spiritual Weapon', 'Suggestion', 'Web',
+  // level 3
+  "Aura of Vitality", 'Call Lightning', 'Conjure Animals', 'Counterspell', 'Dispel Magic', 'Fireball', 'Fly', 'Haste',
+  'Hypnotic Pattern', 'Mass Healing Word', 'Revivify', 'Spirit Guardians',
+  // level 4
+  'Banishment', 'Death Ward', 'Dimension Door', 'Freedom of Movement', 'Greater Invisibility', 'Guardian of Nature', 'Polymorph', 'Wall of Fire',
+  // level 5
+  'Animate Objects', 'Cone of Cold', 'Flame Strike', 'Greater Restoration', 'Hold Monster', 'Mass Cure Wounds', 'Synaptic Static', 'Wall of Force',
+  // level 6
+  'Chain Lightning', 'Disintegrate', 'Heal', "Heroes' Feast", 'Mass Suggestion', 'Sunbeam', 'Transport via Plants',
+  // level 7
+  'Fire Storm', 'Forcecage', 'Plane Shift', 'Regenerate', 'Teleport',
+  // level 8
+  'Dominate Monster', 'Feeblemind', 'Holy Aura', 'Sunburst',
+  // level 9
+  'Foresight', 'Mass Heal', 'Meteor Swarm', 'Power Word Kill', 'Shapechange', 'Wish',
+];
+
 // What a class wants most at level 1, for the 'optimal' spell choice. Those under `core`
 // are always taken, in order, as far as the numbers go. The rest come at random from `good`.
 // The first is always a cantrip that deals damage at range.

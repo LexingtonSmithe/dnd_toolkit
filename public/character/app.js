@@ -1,11 +1,12 @@
 import { createCharacter, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, OptionError } from './generator/builder.js';
 import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
-import { ABILITIES, SKILLS } from './generator/character.js';
+import { ABILITIES, SKILLS, MAX_LEVEL } from './generator/character.js';
+import { fillSpells, describeLevel } from './generator/levelup.js';
 import { summariseSpells } from './generator/spellsummary.js';
 import { GLOSSARY } from './glossary.js';
 
-const SHORTCUTS = { r: 'roll', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
+const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
 const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
 const SAVED_KEY = 'saved-characters';
 const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'spells'];
@@ -17,6 +18,7 @@ const sheet = document.getElementById('sheet');
 const statusLine = document.getElementById('status');
 
 let character;
+let level = 1;
 let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
 let picks = {}; // options chosen on the sheet, from dropdowns on features or by marking spells
 let onlyPrepared = false; // whether the Spells tab leaves out what isn't prepared
@@ -61,7 +63,9 @@ function updateDependents() {
     const select = form.elements[child];
     const previous = select.value;
     const found = list.find((entry) => entry.name === form.elements[parent].value);
-    const values = found ? found[child === 'subrace' ? 'subraces' : 'subclasses'] : [];
+    // Some classes choose a subclass at a later level.
+    const open = found && (child === 'subrace' || level >= found.subclass_level);
+    const values = open ? found[child === 'subrace' ? 'subraces' : 'subclasses'] : [];
     fillSelect(child, values, found && !values.length ? 'None' : 'Random');
     if (values.includes(previous)) select.value = previous;
     select.disabled = !values.length;
@@ -81,6 +85,7 @@ function clearScores() {
 
 function setForm(query) {
   clearScores();
+  level = Number(query.level) || 1;
   rolledScores = query.scores || null;
   picks = Object.fromEntries([...CHOICE_NAMES, ...SPELL_PICKS].filter((name) => query[name]).map((name) => [name, query[name]]));
   form.elements.race.value = query.race || '';
@@ -95,6 +100,7 @@ function setForm(query) {
 
 function readForm(seed) {
   const query = { seed };
+  if (level > 1) query.level = String(level);
   for (const name of FIELDS) {
     const { value } = form.elements[name];
     if (value && value !== DEFAULTS[name]) query[name] = value;
@@ -148,6 +154,26 @@ function addSpellPicks(query) {
 }
 
 // ---------- Showing a character ----------
+
+// Every choice that comes with the new level is made for the player, and can be changed after.
+function levelUp() {
+  if (level >= MAX_LEVEL) {
+    say(`${character.Name} is already level ${MAX_LEVEL}, the highest there is.`);
+    return;
+  }
+  // Which scores to raise depends on what they are.
+  if (needsScores()) {
+    say('Roll the ability scores before levelling up.');
+    return;
+  }
+  const before = character;
+  level += 1;
+  updateDependents();
+  const query = readForm(character.Seed);
+  for (const [name, spells] of Object.entries(fillSpells(readOptions(query)))) picks[name] = joinNames(spells);
+  show(readForm(character.Seed));
+  say(describeLevel(before, character));
+}
 
 // The address always describes the character on screen, so it can be shared.
 function show(query, { replace = false } = {}) {
@@ -280,7 +306,7 @@ function spellSummary(spells, list) {
     el('td', {}, level ? String(level) : el('abbr', { title: 'Cantrip', textContent: 'C' })),
     el('th', { scope: 'row', textContent: name }),
     ...[range, effect, targets].map((text) => el('td', { textContent: text })));
-  const rows = summariseSpells(list.filter((spell) => isReady(spells, spell)), modifier).map(row);
+  const rows = summariseSpells(list.filter((spell) => isReady(spells, spell)), modifier, character.Level).map(row);
   // Nothing chosen yet, so leave a line to write on.
   if (!rows.length) rows.push(el('tr', {}, el('td'), el('th', { scope: 'row' }, blank()), el('td'), el('td'), el('td')));
   const box = section('Spells', el('table', { className: 'weapons' },
@@ -309,7 +335,9 @@ function equippedList(slots) {
 
 // One aspect of the character, with a button that stops rerolls changing it.
 // Locking sets the matching choice in the form, so the two always agree.
+// A row with nothing to lock stays, left blank, so the box keeps its size from one roll to the next.
 function lockRow(name, value, parent = {}) {
+  if (!isSet(value)) return el('div', {}, el('dt', { textContent: name }), el('dd', {}, blank()));
   const locked = form.elements[name].value === value;
   const button = el('button', {
     type: 'button',
@@ -333,9 +361,11 @@ function lockRow(name, value, parent = {}) {
   return el('div', {}, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: value }), button));
 }
 
-// How many spells there are of each level, cantrips first.
-function spellCounts(cantrips, firstLevel) {
-  const columns = [['Cantrips', cantrips], ['Level 1', firstLevel]];
+const highestSlot = (spells) => Math.max(...Object.keys(spells.Slots));
+
+// How many cantrips and other spells there are.
+function spellCounts(cantrips, others) {
+  const columns = [['Cantrips', cantrips], [highestSlot(character['Spell Casting']) > 1 ? 'Spells' : 'Level 1', others]];
   return el('table', { className: 'spell-counts' },
     el('thead', {}, el('tr', {}, ...columns.map(([title]) => el('th', { scope: 'col', textContent: title })))),
     el('tbody', {}, el('tr', {}, ...columns.map(([, count]) => el('td', { textContent: count })))));
@@ -371,8 +401,9 @@ function spellBoxes(spells, known, list) {
     count((spell) => spell.level === 0 && spell.known),
     spells.Cantrips + count((spell) => spell.level === 0 && spell.granted_by),
   );
-  const learns = spells['First level known'] ?? spells.Spellbook;
-  const learned = count((spell) => spell.level > 0 && spell.known);
+  const learns = spells.Known ?? spells.Spellbook;
+  // Free spells, and a warlock's once a day ones, are extra to what can be learned.
+  const learned = count((spell) => spell.level > 0 && spell.known && !spell.granted_by && !spell.once_a_day);
   const ready = count((spell) => spell.level > 0 && spell.prepared);
   const always = count((spell) => spell.level > 0 && spell.granted_by);
   return [
@@ -393,7 +424,7 @@ const learnsSpell = (spells, spell) => spell.level === 0 || !('Prepared' in spel
 
 // Marks or unmarks a spell as known or prepared. The new lists go in the address with every other choice.
 function toggleSpell(spells, spell, kind) {
-  const chosen = character['Spell List'].filter((entry) => !entry.granted_by);
+  const chosen = character['Spell List'].filter((entry) => !entry.granted_by && !entry.once_a_day);
   const lists = {
     known: chosen.filter((entry) => entry.known && learnsSpell(spells, entry)),
     prepared: chosen.filter((entry) => entry.prepared && entry.level > 0),
@@ -401,9 +432,9 @@ function toggleSpell(spells, spell, kind) {
   const adding = !lists[kind].includes(spell);
   if (adding) {
     const most = kind === 'prepared' ? spells.Prepared
-      : spell.level === 0 ? spells.Cantrips : spells['First level known'] ?? spells.Spellbook;
+      : spell.level === 0 ? spells.Cantrips : spells.Known ?? spells.Spellbook;
     if (lists[kind].filter((entry) => !entry.level === !spell.level).length >= most) {
-      say(`Already at ${most} ${spell.level === 0 ? 'cantrips' : 'level 1 spells'} ${kind}. Unmark one to swap it.`);
+      say(`Already at ${most} ${spell.level === 0 ? 'cantrips' : highestSlot(spells) > 1 ? 'spells' : 'level 1 spells'} ${kind}. Unmark one to swap it.`);
       return;
     }
     lists[kind].push(spell);
@@ -444,6 +475,8 @@ function spellMarks(spells, spell) {
   const marks = [];
   if (spell.granted_by) {
     marks.push(el('span', { textContent: spell.level && 'Prepared' in spells ? 'Always prepared' : 'Always known' }));
+  } else if (spell.once_a_day) {
+    marks.push(el('span', { textContent: 'Once a day' }));
   } else {
     if (learnsSpell(spells, spell)) marks.push(spellToggle(spells, spell, 'known'));
     if (spell.level && spell.known && 'Prepared' in spells) {
@@ -638,9 +671,9 @@ function render() {
         el('h2', { textContent: c.Name })),
       el('dl', { className: 'locks' },
         lockRow('race', race),
-        isSet(subrace) ? lockRow('subrace', subrace, { race }) : null,
+        lockRow('subrace', subrace, { race }),
         lockRow('class', charClass),
-        isSet(subclass) ? lockRow('subclass', subclass, { class: charClass }) : null,
+        lockRow('subclass', subclass, { class: charClass }),
         lockRow('background', c.Background.Name),
         lockRow('alignment', c.Alignment.Alignment))),
     tabBar(),
@@ -662,7 +695,7 @@ function render() {
       section('Weapons', weaponTable(c.Weapons)),
       spells.Modifier ? spellcasting(spells, known) : null,
       spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
-      spells.Modifier ? section('Spell slots', slotTable({ 1: spells['First level slots'] })) : null),
+      spells.Modifier ? section('Spell slots', slotTable(spells.Slots)) : null),
     panel('Equipment',
       section('Equipped', equippedList(c.Equipped)),
       section('Backpack', el('ul', { className: 'items' },
@@ -737,6 +770,8 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   clearScores();
   picks = {};
+  level = 1;
+  updateDependents();
   show(readForm(createSeed()));
   if (needsScores()) openTab('Core');
   greet();
@@ -756,9 +791,11 @@ form.addEventListener('change', (event) => {
 });
 
 document.getElementById('clear').addEventListener('click', () => {
-  setForm({});
+  setForm({ level });
   show(readForm(character.Seed));
 });
+
+document.getElementById('level-up').addEventListener('click', levelUp);
 
 document.getElementById('save').addEventListener('click', () => {
   const query = readForm(character.Seed);
@@ -767,7 +804,7 @@ document.getElementById('save').addEventListener('click', () => {
     say(`${character.Name} is already saved.`);
     return;
   }
-  const summary = `${character.Race.Race} ${character.Class.Class}`;
+  const summary = `${character.Race.Race} ${character.Class.Class}${level > 1 ? `, level ${level}` : ''}`;
   if (writeSaved([{ name: character.Name, summary, query }, ...saved])) {
     renderSaved();
     say(`Saved ${character.Name} in this browser.`);

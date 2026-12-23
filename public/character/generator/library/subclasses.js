@@ -247,4 +247,75 @@ export default [
       }
     ]
   },
+  // These are chosen after level 1, so all their traits are in advancement.js.
+  // artificer - alchemist
+  {
+    "name": "Alchemist",
+    "description": "Alchemists believe there is very little that the right mixture can't fix. Their bottles heal, burn, lift people off the ground and occasionally do something nobody planned for.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // barbarian - berserker
+  {
+    "name": "Berserker",
+    "description": "Berserkers follow their rage as far as it will go. In the thick of a fight they stop counting wounds or weighing risks, and there is a grim sort of joy in it.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // bard - lore
+  {
+    "name": "Lore",
+    "description": "Bards of the College of Lore collect knowledge wherever it hides, from scholarly books to tavern gossip. They use what they learn to charm a crowd, and to take the powerful down a peg.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // druid - land
+  {
+    "name": "Land",
+    "description": "Druids of the Circle of the Land keep old knowledge and rites, passed on by word of mouth. Their magic is shaped by the place where they first learned to listen.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // fighter - champion
+  {
+    "name": "Champion",
+    "description": "Champions put everything into raw strength and skill, trained until both are close to perfect. There is nothing fancy about how they fight, and nothing easy about stopping it.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // monk - open hand
+  {
+    "name": "Open Hand",
+    "description": "Monks of the Way of the Open Hand are masters of fighting without weapons. They learn to push, trip and unsettle an opponent, and to turn the same energy to healing themselves.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // paladin - devotion
+  {
+    "name": "Devotion",
+    "description": "The Oath of Devotion holds a paladin to honesty, courage, compassion, honour and duty. Those who swear it try to be the knight in the old stories, and hold themselves to it when nobody is looking.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // ranger - hunter
+  {
+    "name": "Hunter",
+    "description": "Hunters stand between ordinary people and the things that would eat them. They study how each threat fights, and learn the answer to it.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // rogue - thief
+  {
+    "name": "Thief",
+    "description": "Thieves have practised every larcenous art there is, from cutting purses to climbing walls. Many prefer to be called treasure seekers, explorers or investigators.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
+  // wizard - evocation
+  {
+    "name": "Evocation",
+    "description": "Evokers study magic that makes raw power out of nothing: bitter cold, searing flame and crackling lightning. The careful ones learn to leave their friends standing.",
+    "starting_proficiencies": [],
+    "traits": []
+  },
 ]

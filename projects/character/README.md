@@ -1,6 +1,6 @@
 # random_char_generator
 
-Rolls random level 1 D&D characters using the Player's Handbook options, plus the artificer. Keep the parts you like, reroll the rest.
+Rolls random D&D characters using the Player's Handbook options, plus the artificer. Keep the parts you like, reroll the rest, then level them up as far as 20.
 
 Ability scores can be arranged to suit the class, or rolled in order if you want a dragonborn rogue with no dexterity and high wisdom. Probably just use it as inspiration...
 
@@ -11,6 +11,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **Roll a character** makes a new one. Anything picked under Choices is respected; the rest is random.
 - **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
 - **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again.
+- **Level up** takes the character up a level and makes every choice that comes with it: ability scores or a feat, subclass, spells, expertise and so on. Use the dropdowns on the Features tab to change any of them, or the browser's Back button to undo it. Rolling a new character starts again at level 1.
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
 - **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
 - **Copy link** shares the exact character on screen.
@@ -54,13 +55,23 @@ Both character endpoints accept these optional parameters. Unknown values return
 | Parameter | Values |
 | --- | --- |
 | `race`, `subrace`, `class`, `subclass`, `background`, `alignment` | A name from `/api/options` |
+| `level` | 1 (default) to 20. The same seed at a higher level is the same character, with more added |
 | `stat_generation` | `standard_array` (default), `roll_for_class` or `roll_in_order` |
 | `spells` | How spells are picked: `random` (default), `optimal` for a damage cantrip and the class's best spells first, or `none` to leave them for the player |
 | `known`, `prepared` | The player's own spells, as names separated by commas, or `none`. Each replaces what `spells` would pick. Leave out free spells, and for an Artificer, Cleric or Druid only put cantrips in `known` |
 | `no_evil` | `true` (default) or `false` |
 | `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
 | `seed` | Up to 64 characters. The same seed and choices give the same character |
-| `fighting_style`, `favoured_enemy`, `expertise_1` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
+| `fighting_style`, `favoured_enemy`, `expertise_1`, `improvement_4` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
+
+### Levelling up
+
+- Hit points go up by the average of the hit die, rounded up, plus the Constitution modifier.
+- An improvement raises the class's most important ability until it reaches 20, then the next. If one point is enough to raise its modifier, the other point goes to another ability, ideally one whose modifier it also raises.
+- About a third of improvements are a feat instead, and all of them once the most important ability is 20. Random feats are ones that suit the character. Any they qualify for can be chosen.
+- Classes that choose a subclass after level 1 have one each, from the SRD where it has one. Multiclassing isn't covered.
+
+Later features are in `public/generator/library/advancement.js`, feats in `feats.js` and the lists some features choose from in `options.js`.
 
 ### Spell lists
 
@@ -69,7 +80,7 @@ For example, `/api/generateSpellList?class=Wizard&level=5&modifier=4`. Missing o
 | Parameter | Values |
 | --- | --- |
 | `class` | A spellcasting class from `/api/options` |
-| `subclass` | Optional. One of the class's subclasses from `/api/options`. Cleric domains and Warlock patrons add spells |
+| `subclass` | Optional. One of the class's subclasses from `/api/options`. Most of those for spellcasters add spells. Needs a level high enough to have chosen it |
 | `level` | 1 to 20 |
 | `modifier` | The class's spellcasting ability modifier, -5 to 10 |
 | `seed` | Optional. The same seed and values give the same list |
@@ -91,7 +102,7 @@ The `optimal` picks are in `public/generator/library/corespells.js`.
 
 ## Shortcuts and font
 
-On the site, press `R` to roll, `S` to save, `C` to copy the link, `D` to download the character as JSON, `P` to print and `I` to swap black and white.
+On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the link, `D` to download the character as JSON, `P` to print and `I` to swap black and white.
 
 The typeface is Handjet, used under the SIL Open Font License (`public/fonts/handjet-LICENSE.txt`).
 
@@ -101,6 +112,6 @@ This work includes material taken from the System Reference Document 5.1 (“SRD
 
 The SRD text has been shortened and put into British spelling. The SRD covers most race and class features, the spells, and the Acolyte background. Other descriptions are original. Do not paste in text from the Player's Handbook or other books: most of it is not in the SRD. The credit above also appears at the foot of the site and has to stay there.
 
-Race and class features are written for level 1, so leave out what changes at later levels.
+Race and class features in `races.js`, `classes.js` and similar are written for level 1, so leave out what changes at later levels. If a feature grows, add how to `grown` in `advancement.js`.
 
 In a description, `\n` starts a new paragraph, and a line starting with `* ` is an item in a list. Introduce a list with a line ending in a colon.

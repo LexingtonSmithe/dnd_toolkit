@@ -24,8 +24,8 @@ export const fullCasterSlots = [
   [4, 3, 3, 3, 3, 2, 2, 1, 1],
 ];
 
-// Spells a subclass adds, gained along with slots of their level. A cleric always has
-// domain spells prepared. A warlock can choose patron spells when learning new ones.
+// Spells a subclass adds, gained along with slots of their level. Classes that prepare
+// spells always have these ready. A warlock can choose patron spells when learning new ones.
 export const subclassSpells = {
   // cleric
   'Knowledge': [
@@ -57,6 +57,16 @@ export const subclassSpells = {
     'Divine Favour', 'Shield of Faith', 'Magic Weapon', 'Spiritual Weapon', "Crusader's Mantle", 'Spirit Guardians',
     'Freedom of Movement', 'Stoneskin', 'Flame Strike', 'Hold Monster',
   ],
+  // artificer
+  'Alchemist': [
+    'Healing Word', 'Ray of Sickness', 'Flaming Sphere', "Melf's Acid Arrow", 'Gaseous Form', 'Mass Healing Word',
+    'Blight', 'Death Ward', 'Cloudkill', 'Raise Dead',
+  ],
+  // paladin
+  'Devotion': [
+    'Protection from Evil and Good', 'Sanctuary', 'Lesser Restoration', 'Zone of Truth', 'Beacon of Hope', 'Dispel Magic',
+    'Freedom of Movement', 'Guardian of Faith', 'Commune', 'Flame Strike',
+  ],
   // warlock
   'The Archfey': [
     'Faerie Fire', 'Sleep', 'Calm Emotions', 'Phantasmal Force', 'Blink', 'Plant Growth',
@@ -72,14 +82,40 @@ export const subclassSpells = {
   ],
 };
 
-// Cantrips that racial traits give at level 1, by trait. `by` says who gets it and the
-// ability it uses. High elves choose theirs, so its name is in the trait's own name.
-// Tieflings and drow gain more spells at levels 3 and 5, which are not covered here.
+// What the Land subclass adds instead, by the land chosen.
+export const landSpells = {
+  'Arctic': ['Hold Person', 'Spike Growth', 'Sleet Storm', 'Slow', 'Freedom of Movement', 'Ice Storm', 'Commune with Nature', 'Cone of Cold'],
+  'Coast': ['Mirror Image', 'Misty Step', 'Water Breathing', 'Water Walk', 'Control Water', 'Freedom of Movement', 'Conjure Elemental', 'Scrying'],
+  'Desert': ['Blur', 'Silence', 'Create Food and Water', 'Protection from Energy', 'Blight', 'Hallucinatory Terrain', 'Insect Plague', 'Wall of Stone'],
+  'Forest': ['Barkskin', 'Spider Climb', 'Call Lightning', 'Plant Growth', 'Divination', 'Freedom of Movement', 'Commune with Nature', 'Tree Stride'],
+  'Grassland': ['Invisibility', 'Pass without Trace', 'Daylight', 'Haste', 'Divination', 'Freedom of Movement', 'Dream', 'Insect Plague'],
+  'Mountain': ['Spider Climb', 'Spike Growth', 'Lightning Bolt', 'Meld into Stone', 'Stone Shape', 'Stoneskin', 'Passwall', 'Wall of Stone'],
+  'Swamp': ['Darkness', "Melf's Acid Arrow", 'Water Walk', 'Stinking Cloud', 'Freedom of Movement', 'Locate Creature', 'Insect Plague', 'Scrying'],
+};
+
+// Subclasses that raise how many spells or cantrips are known, and from which level. Lore's
+// two spells can come from any class.
+export const subclassExtras = {
+  'Land': { from: 2, cantrips: 1 },
+  'Lore': { from: 6, known: 2 },
+};
+
+// Spells that racial traits give, by trait. `by` says who gets it and the ability it uses,
+// and `from` the level it comes at. High elves choose theirs, so its name is in the trait's
+// own name.
 export const HIGH_ELF_CANTRIP = 'High Elf Cantrip: ';
-export const racialCantrips = {
-  'Infernal Legacy': { spell: 'Thaumaturgy', by: 'Tiefling (Charisma)' },
-  'Drow Magic': { spell: 'Dancing Lights', by: 'Drow (Charisma)' },
-  'Natural Illusionist': { spell: 'Minor Illusion', by: 'Forest Gnome (Intelligence)' },
+export const racialSpells = {
+  'Infernal Legacy': [
+    { spell: 'Thaumaturgy', by: 'Tiefling (Charisma)', from: 1 },
+    { spell: 'Hellish Rebuke', by: 'Tiefling (Charisma)', from: 3 },
+    { spell: 'Darkness', by: 'Tiefling (Charisma)', from: 5 },
+  ],
+  'Drow Magic': [
+    { spell: 'Dancing Lights', by: 'Drow (Charisma)', from: 1 },
+    { spell: 'Faerie Fire', by: 'Drow (Charisma)', from: 3 },
+    { spell: 'Darkness', by: 'Drow (Charisma)', from: 5 },
+  ],
+  'Natural Illusionist': [{ spell: 'Minor Illusion', by: 'Forest Gnome (Intelligence)', from: 1 }],
 };
 
 // `cantrips` is how many are known to begin with, `more_cantrips` the levels that add one.

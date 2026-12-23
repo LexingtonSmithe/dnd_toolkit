@@ -1,6 +1,5 @@
-import progression, { fullCasterSlots } from './library/spellcasting.js';
-
-const MAX_LEVEL = 20;
+import { MAX_LEVEL } from './character.js';
+import progression, { fullCasterSlots, subclassExtras } from './library/spellcasting.js';
 
 // A warlock's few slots are all of one level, up to 5th.
 function pactSlots(level) {
@@ -15,8 +14,8 @@ function slotsFor(caster, level) {
 }
 
 /**
- * How many spells a single-class character can have, before anything a subclass,
- * race or feat adds. Returns null for a class that doesn't cast spells.
+ * How many spells a single-class character can have, including any extra choices from
+ * their subclass, but not spells that come free. Returns null for a class that doesn't cast spells.
  *
  * - `slots`: slots by spell level, such as { 1: 4, 2: 2 }
  * - `slots_return_on`: the rest that restores them, 'long rest' or 'short rest'
@@ -27,7 +26,7 @@ function slotsFor(caster, level) {
  *
  * `known` and `prepared` don't include cantrips.
  */
-function spellLimits(className, level, abilityModifier) {
+function spellLimits(className, level, abilityModifier, subclass) {
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
     throw new RangeError(`level must be a whole number from 1 to ${MAX_LEVEL}`);
   }
@@ -37,14 +36,16 @@ function spellLimits(className, level, abilityModifier) {
   const rules = progression[className];
   const casting = level >= rules.starts;
   const pact = rules.caster === 'pact';
+  const bonus = subclassExtras[subclass];
+  const extra = (kind) => (bonus && level >= bonus.from && bonus[kind]) || 0;
   let prepared = null;
   if (rules.prepares) prepared = casting ? Math.max(1, Math.floor(level * rules.prepares) + abilityModifier) : 0;
 
   return {
-    cantrips: rules.cantrips + rules.more_cantrips.filter((from) => level >= from).length,
+    cantrips: rules.cantrips + rules.more_cantrips.filter((from) => level >= from).length + extra('cantrips'),
     slots: casting ? slotsFor(rules.caster, level) : {},
     slots_return_on: pact ? 'short rest' : 'long rest',
-    known: rules.known ? rules.known[level - 1] : null,
+    known: rules.known ? rules.known[level - 1] + extra('known') : null,
     prepared,
     spellbook: rules.spellbook ? 6 + 2 * (level - 1) : null,
     once_a_day: pact ? [6, 7, 8, 9].filter((spellLevel) => level >= spellLevel * 2 - 1) : [],

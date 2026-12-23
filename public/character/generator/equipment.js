@@ -1,5 +1,4 @@
 // Chooses starting equipment, then works out armour class and attacks from it.
-import { PROFICIENCY_BONUS } from './character.js';
 import { weapons, damageCodes, armours, SHIELD_BONUS, kits } from './library/equipment.js';
 
 const HEAVY_ARMOUR_SPEED_LOSS = 10;
@@ -91,13 +90,17 @@ function properties(entry) {
   ].filter(Boolean);
 }
 
-function attack(name, entry, count, mods, { proficient, isMonk, traits }) {
+// The larger of two single dice, such as 1d6 and 1d8.
+const largerDie = (dice, other) => (Number(other.split('d')[1]) > Number(dice.split('d')[1]) ? other : dice);
+
+function attack(name, entry, count, mods, { proficient, isMonk, traits, bonus, martialDie }) {
   const isMelee = entry.kind === 'melee';
   // Monks can use Dexterity with shortswords and simple one-handed melee weapons.
   const isMonkWeapon = isMonk && isMelee && !entry.twoHanded && !entry.heavy
     && (entry.category === 'Simple' || name === 'Shortsword');
   const best = Math.max(mods.Strength, mods.Dexterity);
   const modifier = entry.finesse || isMonkWeapon ? best : mods[isMelee ? 'Strength' : 'Dexterity'];
+  const dice = isMonkWeapon ? largerDie(entry.dice, martialDie) : entry.dice;
   const archery = !isMelee && traits.includes('Fighting Style: Archery') ? 2 : 0;
   const dueling = isMelee && !entry.twoHanded && traits.includes('Fighting Style: Dueling') ? 2 : 0;
 
@@ -105,25 +108,25 @@ function attack(name, entry, count, mods, { proficient, isMonk, traits }) {
     'Name': name,
     'Quantity': count,
     'Range': isMelee ? 'Melee' : `${entry.range || entry.thrown}ft`,
-    'To Hit': modifier + archery + (proficient ? PROFICIENCY_BONUS : 0),
-    'Dice': entry.dice,
-    'Damage': withBonus(entry.dice, modifier + dueling),
+    'To Hit': modifier + archery + (proficient ? bonus : 0),
+    'Dice': dice,
+    'Damage': withBonus(dice, modifier + dueling),
     'Damage Type': entry.type,
     'Damage Code': damageCodes[entry.type],
     'Properties': properties(entry),
   };
 }
 
-function attacks(items, mods, proficiencies, { className, traits }) {
+function attacks(items, mods, proficiencies, { className, traits, bonus, martialDie }) {
   const isMonk = className === 'Monk';
   const list = [...items]
     .filter(([name]) => weapons[name])
     .map(([name, count]) => attack(name, weapons[name], count, mods, {
-      proficient: canUseWeapon(name, proficiencies), isMonk, traits,
+      proficient: canUseWeapon(name, proficiencies), isMonk, traits, bonus, martialDie,
     }));
   if (isMonk) {
     const fist = { category: 'Simple', kind: 'melee', dice: '1d4', type: 'Bludgeoning' };
-    list.push(attack('Unarmed Strike', fist, 1, mods, { proficient: true, isMonk, traits }));
+    list.push(attack('Unarmed Strike', fist, 1, mods, { proficient: true, isMonk, traits, bonus, martialDie }));
   }
   return list;
 }
@@ -166,4 +169,7 @@ function equip(items) {
   };
 }
 
-export { chooseEquipment, armourClass, attacks, equip, itemNames };
+// The details of each kind of weapon carried.
+const weaponsCarried = (items) => [...items.keys()].filter((name) => weapons[name]).map((name) => weapons[name]);
+
+export { weaponsCarried, chooseEquipment, armourClass, attacks, equip, itemNames };

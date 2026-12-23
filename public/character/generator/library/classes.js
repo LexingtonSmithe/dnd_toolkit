@@ -1,5 +1,8 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
+//
+// Traits are the ones gained at level 1. Later ones are in advancement.js. A class picks from
+// its `subclasses` at `subclass_level`, and one that casts spells starts at the level in spellcasting.js.
 export default [
   // artificer
   {
@@ -49,7 +52,10 @@ export default [
       "Constitution",
       "Intelligence"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Alchemist"
+    ]
   },
   // barbarian
   {
@@ -94,7 +100,10 @@ export default [
     "starting_equipment": {
 
     },
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Berserker"
+    ]
   },
   // bard
   {
@@ -150,7 +159,10 @@ export default [
       "Dexterity",
       "Charisma"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Lore"
+    ]
   },
   // cleric
   {
@@ -183,6 +195,7 @@ export default [
       "Wisdom",
       "Charisma"
     ],
+    "subclass_level": 1,
     "subclasses": [
       "Life",
       "Light",
@@ -244,7 +257,10 @@ export default [
       "Intelligence",
       "Wisdom"
     ],
-    "subclasses": []
+    "subclass_level": 2,
+    "subclasses": [
+      "Land"
+    ]
   },
   // fighter
   {
@@ -312,7 +328,10 @@ export default [
       "Strength",
       "Constitution"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Champion"
+    ]
   },
   // monk
   {
@@ -354,7 +373,10 @@ export default [
       "Dexterity",
       "Strength"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Open Hand"
+    ]
   },
   // paladin
   {
@@ -392,12 +414,17 @@ export default [
         "description": "You have a pool of healing power that replenishes when you take a long rest. With that pool, you can restore a total of 5 hit points.\nAs an action, you can touch a creature and do one of these:\n* Restore a number of hit points to it, up to the amount remaining in your pool\n* Expend 5 hit points from your pool to cure it of one disease or neutralise one poison affecting it\nThis feature has no effect on undead and constructs."
       }
     ],
-    "spellcasting":{},
+    "spellcasting":{
+      "modifier": "Charisma"
+    },
     "saving_throws": [
       "Wisdom",
       "Charisma"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Devotion"
+    ]
   },
   // ranger
   {
@@ -436,12 +463,17 @@ export default [
         "description": "You know one type of terrain particularly well.\nWhen you make an Intelligence or Wisdom check related to your favoured terrain, your proficiency bonus is doubled if you are using a skill that you're proficient in.\nWhile travelling for an hour or more in your favoured terrain:\n* Difficult terrain doesn't slow your group's travel\n* Your group can't become lost except by magical means\n* You remain alert to danger even when you are engaged in another activity\n* If you are travelling alone, you can move stealthily at a normal pace\n* When you forage, you find twice as much food\n* While tracking other creatures, you also learn their exact number, their sizes, and how long ago they passed through the area"
       }
     ],
-    "spellcasting":{},
+    "spellcasting":{
+      "modifier": "Wisdom"
+    },
     "saving_throws": [
       "Strength",
       "Dexterity"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Hunter"
+    ]
   },
   // rogue
   {
@@ -496,7 +528,10 @@ export default [
       "Intelligence",
       "Dexterity"
     ],
-    "subclasses": []
+    "subclass_level": 3,
+    "subclasses": [
+      "Thief"
+    ]
   },
   // sorcerer
   {
@@ -531,6 +566,7 @@ export default [
       "Constitution",
       "Charisma"
     ],
+    "subclass_level": 1,
     "subclasses": [
       "Draconic Bloodline",
       "Wild Magic"
@@ -572,6 +608,7 @@ export default [
       "Wisdom",
       "Charisma"
     ],
+    "subclass_level": 1,
     "subclasses": [
       "The Archfey",
       "The Fiend",
@@ -620,6 +657,9 @@ export default [
       "Wisdom",
       "Intelligence"
     ],
-    "subclasses": []
+    "subclass_level": 2,
+    "subclasses": [
+      "Evocation"
+    ]
   },
 ]

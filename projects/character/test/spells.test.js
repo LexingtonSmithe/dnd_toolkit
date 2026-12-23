@@ -101,9 +101,9 @@ test('spell limits handle low modifiers, other classes and bad levels', () => {
 test('the sheet shows the limits for the class', () => {
   const sheet = (name) => createCharacter({ seed: 'limits', class: name, race: 'Tiefling' })['Spell Casting'];
   assert.equal(sheet('Cleric').Cantrips, 3);
-  assert.equal(sheet('Warlock')['First level slots'], 1);
-  assert.equal(sheet('Bard')['First level known'], 4);
-  assert.ok(!('Prepared' in sheet('Bard')) && !('First level known' in sheet('Cleric')));
+  assert.deepEqual(sheet('Warlock')['Slots'], { 1: 1 });
+  assert.equal(sheet('Bard').Known, 4);
+  assert.ok(!('Prepared' in sheet('Bard')) && !('Known' in sheet('Cleric')));
   const wizard = sheet('Wizard');
   assert.equal(wizard.Spellbook, 6);
   assert.equal(wizard.Prepared, 1 + wizard['Spell attack modifier'] - 2);

@@ -22,28 +22,30 @@ const SKILLS = {
   'Survival': 'Wisdom',
 };
 
-const LEVEL = 1;
-const PROFICIENCY_BONUS = 2; // at level 1
+const MAX_LEVEL = 20;
+const proficiencyBonus = (level) => 1 + Math.ceil(level / 4);
 
 function modifier(score) {
   return Math.floor((score - 10) / 2);
 }
 
-// Expertise doubles the bonus for skills the character is already proficient in.
-function skillModifiers(scores, proficient = [], expert = []) {
+// Expertise doubles the bonus for skills the character is already proficient in. `untrained`
+// gives what a feature adds to checks with an ability when the bonus doesn't apply.
+function skillModifiers(scores, proficient = [], expert = [], bonus = proficiencyBonus(1), untrained = () => 0) {
   return Object.fromEntries(Object.entries(SKILLS).map(([skill, ability]) => [
     skill,
     modifier(scores[ability])
-      + (proficient.includes(skill) ? PROFICIENCY_BONUS : 0)
-      + (expert.includes(skill) ? PROFICIENCY_BONUS : 0),
+      + (proficient.includes(skill) ? bonus : untrained(ability))
+      + (expert.includes(skill) ? bonus : 0),
   ]));
 }
 
-function savingThrows(scores, proficient = []) {
+// `extra` is added to every save.
+function savingThrows(scores, proficient, bonus, extra = 0) {
   return Object.fromEntries(ABILITIES.map((ability) => [
     ability,
-    modifier(scores[ability]) + (proficient.includes(ability) ? PROFICIENCY_BONUS : 0),
+    modifier(scores[ability]) + (proficient.includes(ability) ? bonus : 0) + extra,
   ]));
 }
 
-export { ABILITIES, SKILLS, LEVEL, PROFICIENCY_BONUS, modifier, skillModifiers, savingThrows };
+export { ABILITIES, SKILLS, MAX_LEVEL, proficiencyBonus, modifier, skillModifiers, savingThrows };

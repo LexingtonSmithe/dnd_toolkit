@@ -1,5 +1,5 @@
 // Spells in a few words, for the short table on the Core tab: what each does, then who
-// or what it affects. Only cantrips and 1st-level spells, as characters are level 1.
+// or what it affects. Only cantrips and 1st-level spells. Anything higher is read from its description.
 //
 // Each effect has to make sense to someone who doesn't know the spell. "On a hit" means it
 // needs a spell attack. A save either avoids the spell or halves its damage.

@@ -69,7 +69,7 @@ test('every subrace and subclass named by a parent exists and can be asked for',
 test('subraces and subclasses appear only where they belong, and all turn up', () => {
   const seen = new Set();
   for (const seed of seeds) {
-    const c = createCharacter({ seed });
+    const c = createCharacter({ seed, exotic: true });
     const race = options.races.find((entry) => entry.name === c.Race.Race);
     const charClass = options.classes.find((entry) => entry.name === c.Class.Class);
     assert.ok((race.subraces.length ? race.subraces : ['None']).includes(c.Race['Sub-Race']));

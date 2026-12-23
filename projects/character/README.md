@@ -1,6 +1,6 @@
 # Rapid Character Maker
 
-Rolls random D&D characters using the Player's Handbook options, plus the artificer, a homebrew chef and the subclasses from Xanathar's Guide to Everything, Tasha's Cauldron of Everything and the Sword Coast Adventurer's Guide. Keep the parts you like, reroll the rest, then level them up as far as 20.
+Rolls random D&D characters using the Player's Handbook options, plus the artificer, a homebrew chef, 21 optional exotic races, 5 exotic subraces and the subclasses from Xanathar's Guide to Everything, Tasha's Cauldron of Everything and the Sword Coast Adventurer's Guide. Keep the parts you like, reroll the rest, then level them up as far as 20.
 
 Ability scores can be arranged to suit the class, or rolled in order if you want a dragonborn rogue with no dexterity and high wisdom. Probably just use it as inspiration...
 
@@ -9,7 +9,8 @@ Ability scores can be arranged to suit the class, or rolled in order if you want
 Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript, and characters are generated in the browser, so there is no build step and no server.
 
 - **Roll a character** makes a new one. Anything picked under Choices is respected; the rest is random.
-- **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
+- **Allow exotic races**, under Choices, adds races from outside the Player's Handbook, and subraces such as Sea Elf and Duergar, to the lists and to random rolls. It is off to begin with.
+- **Lock** beside the race, class, subclass, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
 - **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again. A fighting style also decides which weapons, armour and shield the character starts with.
 - **Level up** takes the character up a level and makes every choice that comes with it: ability scores or a feat, subclass, spells, expertise and so on. Use the dropdowns on the Features tab to change any of them, or the browser's Back button to undo it. You can also type a level, higher or lower, over the one beside the character's name. Rolling a new character starts again at level 1.
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
@@ -46,7 +47,7 @@ Security headers are set in `public/_headers`. The JSON API below is not part of
 | Endpoint | Returns |
 | --- | --- |
 | `/api/health` | Server health |
-| `/api/options` | Every race, class, background, alignment, score method and spell choice |
+| `/api/options` | Every race (each with a `type` of `standard` or `exotic`, and any `exotic_subraces`), class, background, alignment, score method and spell choice |
 | `/api/generateCharacter` | A full character with descriptions and stats |
 | `/api/generateCharacterLite` | No stats, for using your own system |
 | `/api/generateSpellList` | Random spells for a class at any level |
@@ -63,6 +64,7 @@ Both character endpoints accept these optional parameters. Unknown values return
 | `spells` | How spells are picked: `random` (default), `optimal` for a damage cantrip and the class's best spells first, or `none` to leave them for the player |
 | `known`, `prepared` | The player's own spells, as names separated by commas, or `none`. Each replaces what `spells` would pick. Leave out free spells, and for an Artificer, Cleric or Druid only put cantrips in `known` |
 | `no_evil` | `true` (default) or `false` |
+| `exotic` | `true` or `false` (default). Whether a random race can be an exotic one. Naming one as `race` or `subrace` works either way |
 | `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
 | `seed` | Up to 64 characters. The same seed and choices give the same character |
 | `fighting_style`, `favoured_enemy`, `expertise_1`, `improvement_4` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
@@ -76,11 +78,25 @@ Both character endpoints accept these optional parameters. Unknown values return
 
 Later features are in `public/generator/library/advancement.js`, feats in `feats.js` and the lists some features choose from in `options.js`.
 
+### Names
+
+The sheet shows race and subrace as one name, such as Wood Elf, and uses each class's own word for its subclasses, such as Domain or Circle of the. Both are worked out in `public/generator/library/titles.js`. Links and the API keep the separate names from `/api/options`.
+
 ### Subclasses from other books
 
-These are in `public/generator/library/expansions/`, by class. `index.js` there explains what each part of an entry does. They are short summaries, so check the book for the full rules. Only the subclasses are included, not the feats, backgrounds, races or optional class features. Two things are left to add by hand: the languages some of them teach, and an Arcana cleric's Arcane Mastery spells.
+These are in `public/generator/library/expansions/`, by class. `index.js` there explains what each part of an entry does. They are short summaries, so check the book for the full rules. Only the subclasses are included, not the feats, backgrounds or optional class features. Two things are left to add by hand: the languages some of them teach, and an Arcana cleric's Arcane Mastery spells.
 
 The barbarian's is called Path Of Wild Magic, because subclass names have to be different and the sorcerer has Wild Magic.
+
+### Exotic races
+
+These are in `public/generator/library/exotic.js`, with a `type` of `exotic`. The Player's Handbook races are in `races.js`, with a `type` of `standard`. Like the subclasses, they are short summaries in original wording, so check the book for the full rules.
+
+- Races that have been printed more than once use the earlier version, with set ability score increases.
+- Fairies, harengons and owlin can put their increases anywhere, so they get +2 in the class's most important ability and +1 in the next.
+- Sea Elf, Eladrin and Shadar-Kai are subraces of Elf, Duergar of Dwarf and Deep Gnome of Gnome. They are only offered with the exotic races.
+- Tortles can't use armour, so they start without any.
+- Flying, swimming and climbing speeds are described in the racial traits. The speed on the sheet is for walking.
 
 ### Chef
 

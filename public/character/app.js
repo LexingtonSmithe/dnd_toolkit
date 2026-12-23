@@ -3,6 +3,7 @@ import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
 import { ABILITIES, SKILLS, MAX_LEVEL } from './generator/character.js';
 import { fillSpells, describeLevel } from './generator/levelup.js';
+import { subclassWord, subclassName, subclassLabel, raceTitle } from './generator/library/titles.js';
 import { summariseSpells } from './generator/spellsummary.js';
 import { GLOSSARY } from './glossary.js';
 import { signed, isSet, weaponProperties, spellDetails } from './format.js';
@@ -52,8 +53,20 @@ function say(message) {
 function fillSelect(name, values, placeholder = 'Random') {
   form.elements[name].replaceChildren(
     new Option(placeholder, ''),
-    ...values.map((value) => new Option(value, value)),
+    ...values.map((value) => new Option(name === 'subclass' ? subclassName(value) : value, value)),
   );
+}
+
+const isExotic = (name) => options.races.some((race) => race.name === name && race.type === 'exotic');
+const isExoticSubrace = (name) => options.races.some((race) => race.exotic_subraces.includes(name));
+
+// Exotic races are only offered once they have been allowed.
+function fillRaces() {
+  const select = form.elements.race;
+  const previous = select.value;
+  const values = options.races.map((race) => race.name).filter((name) => form.elements.exotic.checked || !isExotic(name));
+  fillSelect('race', values);
+  if (values.includes(previous)) select.value = previous;
 }
 
 // Subraces and subclasses depend on what is picked above them.
@@ -64,13 +77,15 @@ function updateDependents() {
     const found = list.find((entry) => entry.name === form.elements[parent].value);
     // Some classes choose a subclass at a later level.
     const open = found && (child === 'subrace' || level >= found.subclass_level);
-    const values = open ? found[child === 'subrace' ? 'subraces' : 'subclasses'] : [];
+    const values = (open ? found[child === 'subrace' ? 'subraces' : 'subclasses'] : [])
+      .filter((name) => child !== 'subrace' || form.elements.exotic.checked || !isExoticSubrace(name));
     fillSelect(child, values, found && !values.length ? 'None' : 'Random');
     if (values.includes(previous)) select.value = previous;
     select.disabled = !values.length;
   };
   link('race', 'subrace', options.races);
   link('class', 'subclass', options.classes);
+  document.getElementById('subclass-word').textContent = subclassWord(form.elements.class.value);
   document.getElementById('evil-field').hidden = form.elements.alignment.value !== '';
 }
 
@@ -88,6 +103,8 @@ function setForm(query) {
   ownName = query.name || '';
   rolledScores = query.scores || null;
   picks = Object.fromEntries([...CHOICE_NAMES, ...SPELL_PICKS].filter((name) => query[name]).map((name) => [name, query[name]]));
+  form.elements.exotic.checked = query.exotic === 'true' || isExotic(query.race) || isExoticSubrace(query.subrace);
+  fillRaces();
   form.elements.race.value = query.race || '';
   form.elements.class.value = query.class || '';
   updateDependents();
@@ -108,6 +125,7 @@ function readForm(seed) {
   }
   if (usesDice() && rolledScores) query.scores = rolledScores;
   if (form.elements.evil.checked && !query.alignment) query.no_evil = 'false';
+  if (form.elements.exotic.checked) query.exotic = 'true';
   addPicks(query);
   addSpellPicks(query);
   return query;
@@ -241,7 +259,7 @@ function newNameButton() {
   return button;
 }
 
-const nameTab = () => { document.title = `${character.Name}, ${character.Race.Race} ${character.Class.Class}`; };
+const nameTab = () => { document.title = `${character.Name}, ${raceTitle(character.Race)} ${character.Class.Class}`; };
 
 // The address always describes the character on screen, so it can be shared.
 function show(query, { replace = false, redraw = true } = {}) {
@@ -428,30 +446,31 @@ function equippedList(slots) {
 
 // One aspect of the character, with a button that stops rerolls changing it.
 // Locking sets the matching choice in the form, so the two always agree.
+// `choices` are the fields to set, ending with the one that unlocking clears.
 // A row with nothing to lock stays, left blank, so the box keeps its size from one roll to the next.
-function lockRow(name, value, parent = {}) {
-  if (!isSet(value)) return el('div', {}, el('dt', { textContent: name }), el('dd', {}, onLine(value)));
-  const locked = form.elements[name].value === value;
+function lockRow(name, value, choices, label = name) {
+  if (!isSet(value)) return el('div', {}, el('dt', { textContent: label }), el('dd', {}, onLine(value)));
+  const locked = Object.entries(choices).every(([field, choice]) => form.elements[field].value === choice);
+  const part = label.toLowerCase().replace(/ of( the)?$/, ''); // "circle" from "Circle of the"
   const button = el('button', {
     type: 'button',
     className: 'lock',
     textContent: locked ? 'Locked' : 'Lock',
-    'aria-label': `Lock ${name}`,
+    'aria-label': `Lock ${part}`,
     'aria-pressed': locked,
   });
   button.dataset.part = name;
   button.addEventListener('click', () => {
-    // A subrace needs its race locked too, and a subclass its class.
-    const changes = locked ? { [name]: '' } : { ...parent, [name]: value };
+    const changes = locked ? { [name]: '' } : choices;
     for (const [field, choice] of Object.entries(changes)) {
       form.elements[field].value = choice;
       updateDependents();
     }
     show(readForm(character.Seed));
-    say(locked ? `Unlocked ${name}.` : `Locked ${name}: ${value}. Roll to change the rest.`);
+    say(locked ? `Unlocked ${part}.` : `Locked ${part}: ${value}. Roll to change the rest.`);
     sheet.querySelector(`.lock[data-part="${name}"]`).focus();
   });
-  return el('div', {}, el('dt', { textContent: name }), el('dd', {}, onLine(value), button));
+  return el('div', {}, el('dt', { textContent: label }), el('dd', {}, onLine(value), button));
 }
 
 const highestSlot = (spells) => Math.max(...Object.keys(spells.Slots));
@@ -747,7 +766,7 @@ function render() {
     .map(([title, traits]) => section(title, ...traitList(traits, { open: true }))));
 
   const about = section('About', ...traitList([
-    { name: race, description: c.Race.Description },
+    { name: raceTitle(c.Race), description: c.Race.Description },
     { name: charClass, description: c.Class.Description },
     { name: c.Background.Name, description: c.Background.Description },
     { name: c.Alignment.Alignment, description: c.Alignment.Description },
@@ -763,12 +782,12 @@ function render() {
         el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', {}, levelField())),
         el('div', { className: 'naming' }, el('h2', {}, nameField()), newNameButton())),
       el('dl', { className: 'locks' },
-        lockRow('race', race),
-        lockRow('subrace', subrace, { race }),
-        lockRow('class', charClass),
-        lockRow('subclass', subclass, { class: charClass }),
-        lockRow('background', c.Background.Name),
-        lockRow('alignment', c.Alignment.Alignment))),
+        // A subrace is part of the race's name, so the two are locked together.
+        lockRow('race', raceTitle(c.Race), { race, ...(isSet(subrace) && { subrace }) }, 'Race'),
+        lockRow('class', charClass, { class: charClass }, 'Class'),
+        lockRow('subclass', subclassName(subclass), { class: charClass, subclass }, subclassLabel(charClass, subclass)),
+        lockRow('background', c.Background.Name, { background: c.Background.Name }, 'Background'),
+        lockRow('alignment', c.Alignment.Alignment, { alignment: c.Alignment.Alignment }, 'Alignment'))),
     tabBar(),
     panel('Core',
       el('div', { className: 'numbers' },
@@ -881,6 +900,7 @@ form.addEventListener('submit', (event) => {
 // Changing a choice adjusts the current character rather than rolling a new one.
 form.addEventListener('change', (event) => {
   if (event.target.name === 'stat_generation') clearScores();
+  if (event.target.name === 'exotic') fillRaces();
   // A new way of picking spells starts afresh.
   if (event.target.name === 'spells') for (const name of SPELL_PICKS) delete picks[name];
   updateDependents();
@@ -907,7 +927,7 @@ document.getElementById('save').addEventListener('click', () => {
     say(`${character.Name} is already saved.`);
     return;
   }
-  const summary = `${character.Race.Race} ${character.Class.Class}${level > 1 ? `, level ${level}` : ''}`;
+  const summary = `${raceTitle(character.Race)} ${character.Class.Class}${level > 1 ? `, level ${level}` : ''}`;
   if (writeSaved([{ name: character.Name, summary, query }, ...saved])) {
     renderSaved();
     say(`Saved ${character.Name} in this browser.`);
@@ -1062,7 +1082,7 @@ document.getElementById('mode').addEventListener('click', () => {
 
 window.addEventListener('popstate', openAddress);
 
-fillSelect('race', options.races.map((race) => race.name));
+fillRaces();
 fillSelect('class', options.classes.map((entry) => entry.name));
 fillSelect('background', [...options.backgrounds].sort());
 fillSelect('alignment', options.alignments);

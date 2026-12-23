@@ -46,7 +46,7 @@
           <label>Race <select name="race"></select></label>
           <label>Subrace <select name="subrace"></select></label>
           <label>Class <select name="class"></select></label>
-          <label>Subclass <select name="subclass"></select></label>
+          <label><span id="subclass-word">Subclass</span> <select name="subclass"></select></label>
           <label>Background <select name="background"></select></label>
           <label>Alignment <select name="alignment"></select></label>
           <label>Ability scores
@@ -64,6 +64,7 @@
             </select>
           </label>
           <div class="more">
+            <label class="check"><input type="checkbox" name="exotic"> Allow exotic races</label>
             <label class="check" id="evil-field"><input type="checkbox" name="evil"> Allow evil characters</label>
             <button type="button" id="clear">Clear choices</button>
           </div>

@@ -650,7 +650,7 @@ const classes = [
     "traits": [
       {
         "name": "Otherworldly Patron",
-        "description": "You have struck a bargain with an otherworldly being, shown as your subclass. It grants you your magic and some special features.\nAgree with your DM what it asks of you in return, and how it gets in touch."
+        "description": "You have struck a bargain with an otherworldly being, shown as your patron. It grants you your magic and some special features.\nAgree with your DM what it asks of you in return, and how it gets in touch."
       }
     ],
     "spellcasting":{

@@ -1,6 +1,7 @@
 // How each class's spellcasting grows from level 1 to 20 (2014 rules).
 
 import { partOf } from './expansions/index.js';
+import { exoticSpells } from './exotic.js';
 
 // Slots of each spell level, 1st first, for a full caster at each character level.
 export const fullCasterSlots = [
@@ -128,6 +129,7 @@ export const racialSpells = {
     { spell: 'Darkness', by: 'Drow (Charisma)', from: 5 },
   ],
   'Natural Illusionist': [{ spell: 'Minor Illusion', by: 'Forest Gnome (Intelligence)', from: 1 }],
+  ...exoticSpells,
 };
 
 // `cantrips` is how many are known to begin with, `more_cantrips` the levels that add one.

@@ -134,7 +134,8 @@ summary::before { content: "+ "; }
 .level input::selection { background: var(--back); color: var(--fore); }
 .locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 .locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
-.locks dt { text-transform: capitalize; line-height: 1; }
+.locks dt { line-height: 1; }
+.locks > :first-child { grid-column: 1 / -1; } /* race, so that class and subclass share a row */
 .locks dd { display: flex; align-items: center; gap: 0.5rem; min-height: 2.7rem; line-height: 1; }
 /* Level with the wording on the button, whether or not the row has one */
 .locks dd:not(:has(button)) { padding-right: 5.75rem; } /* keeps the line as long as those beside a button */

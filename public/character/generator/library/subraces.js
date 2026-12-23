@@ -1,6 +1,8 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
-export default [
+import { exoticSubraces } from './exotic.js';
+
+const standardSubraces = [
   // hill dwarf
   {
     "name": "Hill Dwarf",
@@ -442,3 +444,5 @@ export default [
     ]
   },
 ]
+
+export default [...standardSubraces, ...exoticSubraces];

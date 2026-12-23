@@ -1,5 +1,6 @@
 // Moves a character up a level, and says what changed.
 import { createCharacter } from './builder.js';
+import { subclassTitle } from './library/titles.js';
 
 const names = (spells) => spells.map((spell) => spell.name);
 const chosen = (character, test) => character['Spell List'].filter((spell) => !spell.granted_by && !spell.once_a_day && test(spell));
@@ -50,6 +51,7 @@ const choicesOf = (character) => new Map(character['Class Abilities']
 function describeLevel(before, after) {
   const had = new Set(before['Class Abilities'].map((trait) => trait.name));
   const picked = choicesOf(before);
+  const racial = new Set(before['Racial Abilities'].map((trait) => trait.name));
   const gains = after['Class Abilities'].flatMap((trait) => {
     const [title, detail] = trait.name.split(': ');
     if (title.endsWith(' Improvement') && detail) return had.has(trait.name) ? [] : detail.split(' and ');
@@ -57,8 +59,9 @@ function describeLevel(before, after) {
     if (had.has(trait.name) && !values.length) return [];
     return [values.length && !detail ? `${trait.name} (${values.join(', ')})` : trait.name];
   });
+  gains.push(...after['Racial Abilities'].map((trait) => trait.name).filter((name) => !racial.has(name)));
   const subclass = after.Class['Sub-Class'];
-  if (subclass !== before.Class['Sub-Class']) gains.unshift(`${subclass} subclass`);
+  if (subclass !== before.Class['Sub-Class']) gains.unshift(subclassTitle(after.Class.Class, subclass));
   const parts = [`${after.Stats['Max Health'] - before.Stats['Max Health']} more hit points`, ...gains];
 
   // Classes that know their whole list only pick what to prepare.

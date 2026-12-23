@@ -1,5 +1,6 @@
 import { ABILITIES, SKILLS, modifier } from './generator/character.js';
 import { signed, isSet, weaponProperties, spellDetails } from './format.js';
+import { raceTitle, subclassLabel, subclassName } from './generator/library/titles.js';
 
 const table = (headings, rows) => [headings, headings.map(() => '---'), ...rows]
   .map((cells) => `| ${cells.join(' | ')} |`).join('\n');
@@ -57,17 +58,16 @@ export function toMarkdown(c) {
     name, signed(value), expert.includes(name) ? 'Expertise' : proficient.includes(name) ? 'Yes' : '',
   ]);
   const about = [
-    [c.Race.Race, c.Race], [c.Class.Class, c.Class], [c.Background.Name, c.Background], [c.Alignment.Alignment, c.Alignment],
+    [raceTitle(c.Race), c.Race], [c.Class.Class, c.Class], [c.Background.Name, c.Background], [c.Alignment.Alignment, c.Alignment],
   ].map(([name, { Description: description }]) => ({ name, description }));
 
   return `${[
     `# ${c.Name}`,
     facts([
       ['Level', c.Level],
-      ['Race', c.Race.Race],
-      ['Subrace', c.Race['Sub-Race']],
+      ['Race', raceTitle(c.Race)],
       ['Class', c.Class.Class],
-      ['Subclass', c.Class['Sub-Class']],
+      [subclassLabel(c.Class.Class, c.Class['Sub-Class']), subclassName(c.Class['Sub-Class'])],
       ['Background', c.Background.Name],
       ['Alignment', c.Alignment.Alignment],
     ]),

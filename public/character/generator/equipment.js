@@ -110,7 +110,7 @@ function chooseEquipment(rng, className, proficiencies, size, [style, second] = 
   return good.find((items) => suitsStyle(items, second, size, shieldOffered)) ?? good[0];
 }
 
-function armourClass(items, mods, scores, { race, className, subclassName, traits }) {
+function armourClass(items, mods, scores, { race, naturalArmour, className, subclassName, traits }) {
   const worn = Object.keys(armours).find((name) => items.has(name));
   const hasShield = items.has('Shield');
   const armour = armours[worn];
@@ -132,9 +132,14 @@ function armourClass(items, mods, scores, { race, className, subclassName, trait
     total += 3;
   }
 
+  // Scales or a shell count when they are better than anything else.
+  const natural = naturalArmour ? naturalArmour.base + (naturalArmour.dexterity ? mods.Dexterity : 0) : 0;
+  const isNatural = natural > total;
+  total = Math.max(total, natural);
+
   return {
     total: total + (hasShield ? SHIELD_BONUS : 0),
-    worn: [worn, hasShield && 'Shield'].filter(Boolean).join(', ') || 'None',
+    worn: [worn ?? (isNatural && 'Natural armour'), hasShield && 'Shield'].filter(Boolean).join(', ') || 'None',
     noisy: Boolean(armour && armour.noisy),
     speedLoss,
   };
@@ -202,7 +207,7 @@ function byRange(a, b) {
   return near - otherNear || far - otherFar || b.Range.startsWith('Melee') - a.Range.startsWith('Melee');
 }
 
-function attacks(items, mods, proficiencies, { className, traits, bonus, martialDie }) {
+function attacks(items, mods, proficiencies, { naturalWeapon, className, traits, bonus, martialDie }) {
   const isMonk = className === 'Monk';
   const list = [...items]
     .filter(([name]) => weapons[name])
@@ -212,6 +217,10 @@ function attacks(items, mods, proficiencies, { className, traits, bonus, martial
   if (isMonk) {
     const fist = { category: 'Simple', kind: 'melee', dice: '1d4', type: 'Bludgeoning' };
     list.push(attack('Unarmed Strike', fist, 1, mods, { proficient: true, isMonk, traits, bonus, martialDie }));
+  }
+  if (naturalWeapon) {
+    const { name, dice, type } = naturalWeapon;
+    list.push(attack(name, { category: 'Simple', kind: 'melee', dice, type }, 1, mods, { proficient: true, isMonk, traits: [], bonus, martialDie }));
   }
   // A war chef's blade comes with the subclass, so it isn't in their starting equipment.
   if (traits.includes('Butcher\'s Blade')) {
@@ -263,7 +272,12 @@ function equip(items, style, size) {
   };
 }
 
+// Takes away any armour, for a race that can't use it. Shields are fine.
+function removeArmour(items) {
+  for (const name of Object.keys(armours)) items.delete(name);
+}
+
 // The details of each kind of weapon carried.
 const weaponsCarried = (items) => held(items).map((name) => weapons[name]);
 
-export { weaponsCarried, suitsStyle, chooseEquipment, armourClass, attacks, equip, itemNames };
+export { removeArmour, weaponsCarried, suitsStyle, chooseEquipment, armourClass, attacks, equip, itemNames };

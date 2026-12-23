@@ -2,7 +2,7 @@ import { createRng, createSeed, isOldSeed, rollStatDice } from './utils.js';
 import {
   ABILITIES, SKILLS, MAX_LEVEL, proficiencyBonus, modifier, skillModifiers, savingThrows,
 } from './character.js';
-import { chooseEquipment, armourClass, attacks, equip, itemNames, weaponsCarried, suitsStyle } from './equipment.js';
+import { chooseEquipment, removeArmour, armourClass, attacks, equip, itemNames, weaponsCarried, suitsStyle } from './equipment.js';
 import { spellLimits } from './spellcasting.js';
 import { SPELL_CHOICES, createSpellList, freeSpellList, learnCantrips, racialSpells } from './spelllist.js';
 import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, settleFromSpells } from './choices.js';
@@ -22,7 +22,7 @@ import appearances from './library/appearances.js';
 const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const STAT_METHODS = ['standard_array', 'roll_for_class', 'roll_in_order'];
 const OPTION_NAMES = [
-  'seed', 'name', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
+  'seed', 'name', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'exotic', 'scores',
   'spells',
   ...CHOICE_NAMES,
 ];
@@ -64,6 +64,16 @@ function chooseClass(stream, wanted) {
   return added[stream('added class').int(0, classes.length - 1)] || original;
 }
 
+// Exotic races only come up when asked for. They are drawn separately, so that allowing them
+// leaves anyone who still gets a standard race as they were. Every race is equally likely.
+function chooseRace(stream, wanted, allowExotic) {
+  if (wanted) return choose(stream('race'), races, wanted, 'race');
+  const standard = stream('race').pick(races.filter((race) => race.type === 'standard'));
+  if (!allowExotic) return standard;
+  const exotic = races.filter((race) => race.type === 'exotic');
+  return exotic[stream('exotic race').int(0, races.length - 1)] || standard;
+}
+
 // Picks a subrace or subclass by name, or null when the parent has none. `likely` are the
 // ones that can come up at random.
 function chooseVariant(rng, parentName, variantNames, library, wanted, label, likely = variantNames) {
@@ -72,6 +82,16 @@ function chooseVariant(rng, parentName, variantNames, library, wanted, label, li
     return null;
   }
   return byName(library, choose(rng, wanted ? variantNames : likely, wanted, `${parentName} ${label}`));
+}
+
+const isExoticSubrace = (name) => byName(subraces, name).type === 'exotic';
+
+// Standard races can have exotic subraces, which are drawn in the same way as exotic races.
+function chooseSubrace(stream, race, wanted, allowExotic) {
+  const exotic = race.subraces.filter(isExoticSubrace);
+  const standard = chooseVariant(stream('subrace'), race.name, race.subraces, subraces, wanted, 'subrace', race.subraces.filter((name) => !exotic.includes(name)));
+  if (wanted || !allowExotic || !exotic.length) return standard;
+  return byName(subraces, exotic[stream('exotic subrace').int(0, race.subraces.length - 1)]) || standard;
 }
 
 function chooseLanguages(rng, sources) {
@@ -91,6 +111,7 @@ function chooseSkills(rng, race, subrace, charClass, background) {
   const add = (options, howMany) => {
     skills.push(...rng.sample(options.filter((skill) => !skills.includes(skill)), howMany));
   };
+  if (race.skill_options) add(race.skill_options.choices, race.skill_options.how_many);
   const repeats = background.bonuses.filter((skill) => skills.includes(skill)).length;
   add(background.bonuses, background.bonuses.length);
   add(charClass.proficiency_choices.choices, charClass.proficiency_choices.how_many);
@@ -128,6 +149,8 @@ function chooseScores(rng, method, given, race, subrace, charClass) {
     const options = ABILITIES.filter((ability, i) => !race.ability_bonuses[i]);
     for (const ability of rng.sample(options, race.ability_choices)) scores[ability] += 1;
   }
+  // Some races add to any abilities, so these go where the class needs them most.
+  (race.ability_increases ?? []).forEach((amount, i) => { scores[charClass.stat_weighting[i]] += amount; });
   return scores;
 }
 
@@ -139,12 +162,12 @@ function chooseName(rng, race) {
 // A fresh name to suit a race, for a character who already has one.
 const rollName = (raceName) => chooseName(createRng(createSeed()), byName(races, raceName));
 
-function chooseAppearance(rng, race, subrace) {
-  const inches = rng.int(race.min_height * 12, race.max_height * 12 + 11);
+function chooseAppearance(rng, race, subrace, growth) {
+  const inches = rng.int(race.min_height * 12, race.max_height * 12 + 11) + (growth?.inches ?? 0);
   const appearance = {
     'Age': `${rng.int(race.min_age, race.max_age)} years old`,
     'Height': `${Math.floor(inches / 12)}ft ${inches % 12}in`,
-    'Weight': `${rng.int(race.min_weight, race.max_weight)}kg`,
+    'Weight': `${rng.int(race.min_weight, race.max_weight) + (growth?.kilos ?? 0)}kg`,
     'Eyes': rng.pick(appearances.eyes),
     'Hair': `${rng.pick(appearances.hair_colour)} - ${rng.pick(appearances.hair_style)}`,
     'Skin': rng.pick(appearances.skin),
@@ -155,6 +178,7 @@ function chooseAppearance(rng, race, subrace) {
     appearance.Hair = 'None';
     appearance.Skin = `${subrace.name} scales`;
   }
+  for (const [part, options] of Object.entries({ ...race.looks, ...subrace?.looks })) appearance[part] = rng.pick(options);
   return appearance;
 }
 
@@ -280,9 +304,9 @@ function readOptions(query) {
     }
     options[key] = value;
   }
-  if (options.no_evil !== undefined) {
-    if (!['true', 'false'].includes(options.no_evil)) throw new OptionError('no_evil must be true or false');
-    options.no_evil = options.no_evil === 'true';
+  for (const key of ['no_evil', 'exotic'].filter((name) => options[name] !== undefined)) {
+    if (!['true', 'false'].includes(options[key])) throw new OptionError(`${key} must be true or false`);
+    options[key] = options[key] === 'true';
   }
   if (options.level !== undefined) {
     if (!/^\d{1,2}$/.test(options.level)) throw new OptionError(`level must be a whole number from 1 to ${MAX_LEVEL}`);
@@ -330,8 +354,9 @@ function createCharacter(options = {}) {
     : alignments.filter((alignment) => !isEvil(alignment));
   const alignment = choose(stream('alignment'), allowed, options.alignment, 'alignment');
 
-  const race = choose(stream('race'), races, options.race, 'race');
-  const subrace = chooseVariant(stream('subrace'), race.name, race.subraces, subraces, options.subrace, 'subrace');
+  // In the same way, any race can be asked for by name.
+  const race = chooseRace(stream, options.race, options.exotic);
+  const subrace = chooseSubrace(stream, race, options.subrace, options.exotic);
   const charClass = chooseClass(stream, options.class);
   const hasSubclass = level >= charClass.subclass_level;
   if (options.subclass && !hasSubclass) {
@@ -344,6 +369,7 @@ function createCharacter(options = {}) {
 
   const raceParts = [race, subrace].filter(Boolean);
   const classParts = [charClass, subclass].filter(Boolean);
+  const growth = race.grows && level >= race.grows.level ? race.grows : undefined;
 
   const scores = chooseScores(stream('scores'), method, options.scores, race, subrace, charClass);
   const startingSkills = chooseSkills(stream('skills'), race, subrace, charClass, background);
@@ -366,14 +392,15 @@ function createCharacter(options = {}) {
     languages,
     expertise: [],
     saves: [...charClass.saving_throws],
-    tools: [...(subclass?.tool_proficiencies ?? [])],
+    tools: [...raceParts.flatMap((part) => part.tool_proficiencies ?? []), ...(subclass?.tool_proficiencies ?? [])],
     proficiencies: [], // gained after level 1, too late to affect the starting equipment
     feats: [],
     free: [],
   };
   const settle = (trait) => settleTrait(chooser, known, stream, trait);
   const grow = (trait) => describeTrait(trait, level);
-  const racialAbilities = chooseTraits(chooser, stream('racial traits'), raceParts).map(grow).map(settle);
+  const racialAbilities = chooseTraits(chooser, stream('racial traits'), raceParts)
+    .filter((trait) => level >= (trait.level ?? 1)).map(grow).map(settle).map(({ level: from, ...trait }) => trait);
   known.free.push(...racialSpells(racialAbilities));
   known.cantripsAt = (now) => {
     if (options.known || options.spells === 'none') return options.known ?? [];
@@ -389,6 +416,7 @@ function createCharacter(options = {}) {
   const style = known.style ?? (LATER_STYLES[charClass.name]
     && (options.fighting_style || styleOf(stream('fighting_style').pick(laterStyles(charClass.name)))));
   const equipment = chooseEquipment(stream('equipment'), charClass.name, proficiencies, race.size, [style, options.fighting_style_2]);
+  if (race.natural_armour?.instead) removeArmour(equipment);
   known.equipment = equipment;
   known.weapons = weaponsCarried(equipment);
   const settled = [...firstAbilities, ...chooseLaterTraits(chooser, stream, known, charClass, subclass, settle)];
@@ -430,6 +458,7 @@ function createCharacter(options = {}) {
     + (has('Aura Of Alacrity') ? 10 : 0) + (has('Superior Mobility') ? 10 : 0)
     + (has('Unarmoured Movement') ? by(level, [[2, 10], [6, 15], [10, 20], [14, 25], [18, 30]]) : 0);
   const initiative = mods.Dexterity + untrained('Dexterity') + (known.feats.includes('Alert') ? 5 : 0)
+    + (racialAbilities.some((trait) => trait.name === 'Hare-Trigger') ? bonus : 0)
     + (has('Aura Of The Sentinel') ? bonus : 0) + (has('Rakish Audacity') ? mods.Charisma : 0)
     + (has('Dread Ambusher') ? mods.Wisdom : 0) + (has('Tactical Wit') ? mods.Intelligence : 0);
   const observant = known.feats.includes('Observant') ? 5 : 0;
@@ -438,6 +467,8 @@ function createCharacter(options = {}) {
   const swordsStyle = classAbilities.flatMap((trait) => trait.choices ?? []).find((choice) => choice.name === 'swords_style');
   const wearer = {
     race: race.name,
+    naturalArmour: race.natural_armour,
+    naturalWeapon: race.natural_weapon,
     className: charClass.name,
     subclassName: subclass ? subclass.name : 'None',
     traits: [
@@ -457,7 +488,7 @@ function createCharacter(options = {}) {
     'Race': {
       'Race': race.name,
       'Sub-Race': subrace ? subrace.name : 'None',
-      'Description': race.description,
+      'Description': raceParts.map((part) => part.description).filter(Boolean).join('\n'),
     },
     'Class': {
       'Class': charClass.name,
@@ -474,7 +505,7 @@ function createCharacter(options = {}) {
       'Hit Die': charClass.hit_die,
       'Max Health': health,
       'Speed': race.speed - armour.speedLoss + extraSpeed,
-      'Size': race.size,
+      'Size': growth?.size ?? race.size,
       'Armour Class': armour.total,
       'Armour': armour.worn,
       'Stealth Disadvantage': armour.noisy,
@@ -487,7 +518,7 @@ function createCharacter(options = {}) {
     'Expert Skills': known.expertise,
     'Saving Throws': savingThrows(scores, known.saves, bonus, saveBonus),
     'Proficient Saves': known.saves,
-    'Appearance': chooseAppearance(stream('appearance'), race, subrace),
+    'Appearance': chooseAppearance(stream('appearance'), race, subrace, growth),
     'Racial Abilities': racialAbilities,
     'Background Feature': background.feature,
     'Class Abilities': classAbilities,
@@ -512,7 +543,7 @@ function createCharacter(options = {}) {
 // Everything a caller can ask for by name.
 function listOptions() {
   return {
-    races: races.map((race) => ({ name: race.name, subraces: race.subraces })),
+    races: races.map((race) => ({ name: race.name, type: race.type, subraces: race.subraces, exotic_subraces: race.subraces.filter(isExoticSubrace) })),
     classes: classes.map((entry) => ({
       name: entry.name,
       subclasses: entry.subclasses,

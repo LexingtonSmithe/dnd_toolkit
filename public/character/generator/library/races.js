@@ -1,9 +1,13 @@
 // Rules text is adapted from the SRD 5.1 (CC BY 4.0, credited in index.html) where it covers
 // the entry. Everything else, including the introductions, is original.
-export default [
+import { exoticRaces } from './exotic.js';
+
+// `type` is 'standard' for the Player's Handbook races, or 'exotic' for those in exotic.js.
+const standardRaces = [
   // dwarf
   {
     "name": "Dwarf",
+    "type": "standard",
     "description": "Short, broad and hard to knock over. Dwarves live long, work stone and metal, and remember every favour and every insult. Most grow up in close clans, often underground, where good work is praised and shoddy work is never forgotten.",
     "min_age": 50,
     "max_age": 350,
@@ -44,11 +48,13 @@ export default [
     ],
     "subraces": [
       "Hill Dwarf",
-      "Mountain Dwarf"
+      "Mountain Dwarf",
+      "Duergar"
     ]},
   // elf
   {
     "name": "Elf",
+    "type": "standard",
     "description": "Elves live for centuries, and it shows. They are graceful, patient and rarely in a hurry, with sharp senses and a love of beautiful things. A quarrel from two hundred years ago can feel like last week to them.",
     "min_age": 100,
     "max_age": 750,
@@ -87,11 +93,15 @@ export default [
     "subraces": [
       "High Elf",
       "Wood Elf",
-      "Dark Elf (Drow)"
+      "Dark Elf (Drow)",
+      "Sea Elf",
+      "Eladrin",
+      "Shadar-Kai"
     ]},
   // halfling
   {
     "name": "Halfling",
+    "type": "standard",
     "description": "Halflings are half the height of a human and twice as fond of supper. They are cheerful, practical and harder to frighten than they look. Luck seems to follow them about, though they would rather put it down to good sense.",
     "min_age": 20,
     "max_age": 250,
@@ -133,6 +143,7 @@ export default [
   // human
   {
     "name": "Human",
+    "type": "standard",
     "description": "Humans turn up everywhere and try everything. Their lives are short beside those of elves and dwarves, so they tend to be in a rush: building, exploring, arguing and starting again. No two are alike, which is their great strength.",
     "min_age": 18,
     "max_age": 90,
@@ -175,6 +186,7 @@ export default [
   // dragonborn
   {
     "name": "Dragonborn",
+    "type": "standard",
     "description": "Dragonborn walk upright like people but have the scales, claws and breath of a dragon. They have no wings or tail. They are tall and powerful, they take pride in their clan and their word, and they do not enjoy being called lizards.",
     "min_age": 12,
     "max_age": 70,
@@ -197,7 +209,7 @@ export default [
     "traits": [
       {
         "name": "Draconic Ancestry",
-        "description": "You are descended from the type of dragon shown as your subrace. It decides the damage type of your breath weapon and what you have resistance to."
+        "description": "You are descended from the type of dragon shown in your race. It decides the damage type of your breath weapon and what you have resistance to."
       }
     ],
     "subraces": [
@@ -216,6 +228,7 @@ export default [
   // gnome
   {
     "name": "Gnome",
+    "type": "standard",
     "description": "Gnomes are small, bright-eyed and interested in absolutely everything. They fill their long lives with inventions, jokes, puzzles and hobbies, and they will happily tell you about all of them. What looks like chaos to others is usually a gnome's work in progress.",
     "min_age": 35,
     "max_age": 400,
@@ -247,12 +260,14 @@ export default [
     ],
     "subraces": [
       "Forest Gnome",
-      "Rock Gnome"
+      "Rock Gnome",
+      "Deep Gnome"
     ]
   },
   // half-elf
   {
     "name": "Half-Elf",
+    "type": "standard",
     "description": "Half-elves have one foot in each of two worlds and do not quite fit either. They have some of an elf's grace and some of a human's drive. Many become travellers or go-betweens, because they learned early how to get along with anyone.",
     "min_age": 20,
     "max_age": 160,
@@ -308,6 +323,7 @@ export default [
   // half-orc
   {
     "name": "Half-Orc",
+    "type": "standard",
     "description": "Half-orcs are big, strong and very hard to put down. People often judge them on sight, so some learn to be frightening and others learn to be patient. They feel things deeply, laugh loudly and stand by those who stand by them.",
     "min_age": 14,
     "max_age": 75,
@@ -348,6 +364,7 @@ export default [
   // tiefling
   {
     "name": "Tiefling",
+    "type": "standard",
     "description": "Somewhere in a tiefling's family tree is a bargain with a devil. It shows in their horns, their tail and their strangely coloured eyes. Strangers can be wary of them, so tieflings tend to rely on themselves and trust slowly, but completely.",
     "min_age": 18,
     "max_age": 80,
@@ -384,3 +401,5 @@ export default [
     "subraces": []
   },
 ]
+
+export default [...standardRaces, ...exoticRaces];

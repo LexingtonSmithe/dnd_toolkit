@@ -210,7 +210,7 @@ const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 function premiseBox({ time, hook }) {
   const { premise, tone } = shot.setup;
   return section('The premise', stack(
-    lead('The plot', premise.plot), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`),
+    lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`),
     el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id))));
 }
 

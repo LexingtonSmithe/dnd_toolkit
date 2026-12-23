@@ -32,7 +32,7 @@ export function generateOneShot(params) {
   const faction = fromTable('faction', factions);
   const goal = fromTable('goal', goals);
   const tone = fromTable('tone', tones);
-  const hook = fromTable('hook', hooks);
+  const hook = fromTable('hook', hooks.filter((h) => h.id === params.hook || h.not !== setting.id));
   const time = fromTable('time', times);
   const hazard = chooseHazard({ seed, setting: setting.id, hazard: params.hazard, turn: turn('hazard') });
   const diff = difficulty(level, danger, threat);
@@ -56,7 +56,7 @@ export function generateOneShot(params) {
     inner: setting.inner, passage: setting.passage, arena: setting.arena,
     faction: faction.name, factionLower: faction.name.toLowerCase(),
     goal: goal.goal, stakes: goal.stakes, clue: goal.clue, goalSuccess: goal.success, goalFailure: goal.failure,
-    toneOpen: tone.open, toneClose: tone.close, hook: hook.text,
+    toneOpen: tone.open, toneClose: tone.close, hook: hook.text, payoff: hook.payoff ? ` ${hook.payoff}` : '',
     timeName: time.name, timeLight: time.light,
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
     villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
@@ -69,10 +69,11 @@ export function generateOneShot(params) {
   const fill = (entry) => renderAll(entry, values);
   Object.assign(patron, fill({ want: stake.want, secret: stake.secret, scene: { room: stake.room, name: stake.name } }));
   Object.assign(villain, fill({ want: `to {{goal}}, ${byId(npcs.villains, villain.type.id).why}`, secret: villainSecret }));
-  // The whole adventure in three lines: who is doing what and why, where it goes, and who is paying.
+  // The whole adventure in four lines: who is doing what and why, how the party come into it, where it goes, and who is paying.
   const [start, middle, end] = setting.route;
   const premise = fill({
     plot: `${villain.name}, ${withArticle(villain.occupation)}, is using the {{factionLower}} to ${villain.want.slice(3)}. {{stakes}}`,
+    start: hook.start,
     route: `${setting.the.charAt(0).toUpperCase()}${setting.the.slice(1)}. It starts ${start}, leads to ${middle}, then on to ${end}, where ${villain.name} is waiting.`,
     reward: `${patron.name}, ${withArticle(patron.occupation)}, will pay the party {{gold}} gold pieces to stop it. They also want ${patron.want}.`,
   });

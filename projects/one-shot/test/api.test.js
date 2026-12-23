@@ -264,6 +264,16 @@ test('the premise says who, what, where and what for', () => {
   }
 });
 
+test('every hook explains itself, and jail is never the way into a prison', () => {
+  for (const { id } of hooks) {
+    const { setup, scripts: { outro } } = oneShot({ hook: id });
+    assert.ok(setup.premise.start.includes(setup.patron.name), id);
+    assert.equal(outro.success.includes('your papers'), id === 'pardon');
+  }
+  for (let i = 0; i < 100; i++) assert.notEqual(oneShot({ seed: `jail${i}`, setting: 'prison' }).rooms[0].hook.id, 'pardon');
+  assert.equal(oneShot({ setting: 'prison', hook: 'pardon' }).rooms[0].hook.id, 'pardon');
+});
+
 test('no two people in a one-shot are alike', () => {
   for (let i = 0; i < 200; i++) {
     const { setup, rooms } = oneShot({ seed: `cast${i}`, challengePick: 'the-trial' });

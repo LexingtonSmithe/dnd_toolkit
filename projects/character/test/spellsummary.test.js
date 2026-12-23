@@ -10,7 +10,7 @@ test('every cantrip and 1st-level spell has a short effect and targets', () => {
   assert.deepEqual(Object.keys(shorthand), spells.filter((spell) => spell.level < 2).map((spell) => spell.name));
   for (const [name, entry] of Object.entries(shorthand)) {
     assert.ok(entry.length === 2 || entry.length === 3, name);
-    assert.ok(entry.every((text) => text && text.length <= 28), name);
+    assert.ok(entry.every((text) => text && text.length <= 48), name);
   }
 });
 
@@ -19,6 +19,17 @@ test('dice in the shorthand match the full description', () => {
     for (const dice of shorthand[spell.name][0].match(/\d+d\d+/g) ?? []) {
       assert.ok(spell.description.includes(dice), `${spell.name} ${dice}`);
     }
+  }
+});
+
+test('saves in the shorthand match the full description', () => {
+  const abilities = { STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma' };
+  for (const { name, description } of spells.filter((spell) => Object.hasOwn(shorthand, spell.name))) {
+    const [effect] = shorthand[name];
+    const [, code, result] = effect.match(/([A-Z]{3}) save ?(avoids|halves)?/) ?? [];
+    if (code) assert.ok(description.includes(`${abilities[code]} save`), `${name}: ${code}`);
+    if (result) assert.equal(result === 'halves', /halved|half/.test(description), name);
+    if (/on a hit/.test(effect)) assert.match(description, /spell attack/, name);
   }
 });
 

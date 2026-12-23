@@ -4,9 +4,10 @@ import {
 } from './character.js';
 import { chooseEquipment, armourClass, attacks, equip, itemNames } from './equipment.js';
 import { spellLimits } from './spellcasting.js';
-import { createSpellList, freeSpellList, racialSpells } from './spelllist.js';
+import { SPELL_CHOICES, createSpellList, freeSpellList, racialSpells } from './spelllist.js';
 import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait } from './choices.js';
 import names from './library/names.js';
+import progression from './library/spellcasting.js';
 import races from './library/races.js';
 import subraces from './library/subraces.js';
 import classes from './library/classes.js';
@@ -19,9 +20,13 @@ const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const STAT_METHODS = ['standard_array', 'roll_for_class', 'roll_in_order'];
 const OPTION_NAMES = [
   'seed', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
+  'spells',
   ...CHOICE_NAMES,
 ];
 const MAX_OPTION_LENGTH = 64;
+// Lists of spell names the player has chosen, separated by commas, or 'none' for an empty list.
+const SPELL_PICKS = ['known', 'prepared'];
+const MAX_SPELL_PICKS_LENGTH = 600;
 const EXTRA_HEALTH_TRAITS = ['Dwarven Toughness', 'Draconic Resilience'];
 
 const byName = (list, name) => list.find((entry) => entry.name === name);
@@ -167,12 +172,16 @@ function spellCasting(mods, { name, spellcasting }) {
     ...(limits.known !== null && { 'First level known': limits.known }),
     ...(limits.spellbook !== null && { 'Spellbook': limits.spellbook }),
     ...(limits.prepared !== null && { 'Prepared': limits.prepared }),
+    'Ritual Casting': Boolean(progression[name].rituals),
   };
 }
 
-function spellList(seed, mods, { name, spellcasting }, subclass, racialAbilities, classAbilities) {
+function spellList(seed, options, mods, { name, spellcasting }, subclass, racialAbilities, classAbilities) {
   const free = racialSpells(racialAbilities);
-  if (!spellcasting.modifier) return freeSpellList(free, LEVEL);
+  if (!spellcasting.modifier) {
+    if (options.known || options.prepared) throw new OptionError(`A level ${LEVEL} ${name} has no spells to choose`);
+    return freeSpellList(free, LEVEL);
+  }
   const natureCantrip = classAbilities.flatMap((trait) => trait.choices || []).find((choice) => choice.name === 'nature_cantrip');
   return createSpellList({
     class: name,
@@ -181,6 +190,8 @@ function spellList(seed, mods, { name, spellcasting }, subclass, racialAbilities
     modifier: mods[spellcasting.modifier],
     natureCantrip: natureCantrip && natureCantrip.value,
     free,
+    choice: options.spells,
+    chosen: { known: options.known, prepared: options.prepared },
     seed,
   }).spells;
 }
@@ -188,17 +199,21 @@ function spellList(seed, mods, { name, spellcasting }, subclass, racialAbilities
 // Checks raw query values and turns them into options for createCharacter.
 function readOptions(query) {
   const options = {};
-  for (const key of OPTION_NAMES) {
+  for (const key of [...OPTION_NAMES, ...SPELL_PICKS]) {
     const value = query[key];
     if (value === undefined || value === '') continue;
-    if (typeof value !== 'string' || value.length > MAX_OPTION_LENGTH) {
-      throw new OptionError(`${key} must be text of ${MAX_OPTION_LENGTH} characters or fewer`);
+    const longest = SPELL_PICKS.includes(key) ? MAX_SPELL_PICKS_LENGTH : MAX_OPTION_LENGTH;
+    if (typeof value !== 'string' || value.length > longest) {
+      throw new OptionError(`${key} must be text of ${longest} characters or fewer`);
     }
     options[key] = value;
   }
   if (options.no_evil !== undefined) {
     if (!['true', 'false'].includes(options.no_evil)) throw new OptionError('no_evil must be true or false');
     options.no_evil = options.no_evil === 'true';
+  }
+  for (const key of SPELL_PICKS.filter((name) => options[name] !== undefined)) {
+    options[key] = options[key] === 'none' ? [] : options[key].split(',');
   }
   if (options.scores !== undefined) {
     if (!/^\d{1,2}(,\d{1,2}){5}$/.test(options.scores)) throw new OptionError('scores must be six numbers separated by commas');
@@ -218,6 +233,7 @@ function createCharacter(options = {}) {
   const stream = (part) => createRng(`${seed}:${part}`);
   const method = options.stat_generation || 'standard_array';
   if (!STAT_METHODS.includes(method)) throw new OptionError(`Unknown stat_generation: ${method}`);
+  if (options.spells && !SPELL_CHOICES.includes(options.spells)) throw new OptionError(`Unknown spells: ${options.spells}`);
   if (options.scores) {
     if (method === 'standard_array') throw new OptionError('scores need a rolled stat_generation');
     if (options.scores.length !== 6 || !options.scores.every((score) => Number.isInteger(score) && score >= 3 && score <= 18)) {
@@ -312,7 +328,7 @@ function createCharacter(options = {}) {
     'Background Feature': background.feature,
     'Class Abilities': classAbilities,
     'Spell Casting': spellCasting(mods, charClass),
-    'Spell List': spellList(seed, mods, charClass, subclass, racialAbilities, classAbilities),
+    'Spell List': spellList(seed, options, mods, charClass, subclass, racialAbilities, classAbilities),
     'Weapons': attacks(equipment, mods, proficiencies, wearer),
     'Proficiencies': proficiencies,
     'Tool Proficiencies': unique(charClass.tool_proficiencies || [], background.tool_proficiencies),
@@ -341,7 +357,8 @@ function listOptions() {
     backgrounds: backgrounds.map((background) => background.name),
     alignments: alignments.map((alignment) => alignment.Alignment),
     stat_generation: STAT_METHODS,
+    spells: SPELL_CHOICES,
   };
 }
 
-export { readOptions, createCharacter, listOptions, suggestAbility, CHOICE_NAMES, OptionError };
+export { readOptions, createCharacter, listOptions, suggestAbility, CHOICE_NAMES, SPELL_PICKS, OptionError };

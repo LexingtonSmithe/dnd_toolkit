@@ -1,4 +1,4 @@
-import { createCharacter, listOptions, readOptions, CHOICE_NAMES, OptionError } from './generator/builder.js';
+import { createCharacter, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, OptionError } from './generator/builder.js';
 import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
 import { ABILITIES, SKILLS } from './generator/character.js';
@@ -8,7 +8,8 @@ import { GLOSSARY } from './glossary.js';
 const SHORTCUTS = { r: 'roll', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
 const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
 const SAVED_KEY = 'saved-characters';
-const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation'];
+const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'spells'];
+const DEFAULTS = { stat_generation: 'standard_array', spells: 'random' }; // the rest default to blank
 
 const options = listOptions();
 const form = document.getElementById('options');
@@ -17,7 +18,8 @@ const statusLine = document.getElementById('status');
 
 let character;
 let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
-let picks = {}; // options chosen from the dropdowns on features, by choice name
+let picks = {}; // options chosen on the sheet, from dropdowns on features or by marking spells
+let onlyPrepared = false; // whether the Spells tab leaves out what isn't prepared
 
 // ---------- Small helpers ----------
 
@@ -80,12 +82,12 @@ function clearScores() {
 function setForm(query) {
   clearScores();
   rolledScores = query.scores || null;
-  picks = Object.fromEntries(CHOICE_NAMES.filter((name) => query[name]).map((name) => [name, query[name]]));
+  picks = Object.fromEntries([...CHOICE_NAMES, ...SPELL_PICKS].filter((name) => query[name]).map((name) => [name, query[name]]));
   form.elements.race.value = query.race || '';
   form.elements.class.value = query.class || '';
   updateDependents();
   for (const name of FIELDS) {
-    form.elements[name].value = query[name] || (name === 'stat_generation' ? 'standard_array' : '');
+    form.elements[name].value = query[name] || DEFAULTS[name] || '';
   }
   form.elements.evil.checked = query.no_evil === 'false';
   updateDependents();
@@ -95,25 +97,53 @@ function readForm(seed) {
   const query = { seed };
   for (const name of FIELDS) {
     const { value } = form.elements[name];
-    if (value && value !== 'standard_array') query[name] = value;
+    if (value && value !== DEFAULTS[name]) query[name] = value;
   }
   if (usesDice() && rolledScores) query.scores = rolledScores;
   if (form.elements.evil.checked && !query.alignment) query.no_evil = 'false';
   addPicks(query);
+  addSpellPicks(query);
   return query;
 }
+
+const isAllowed = (query) => {
+  try {
+    createCharacter(readOptions(query));
+    return true;
+  } catch (err) {
+    if (!(err instanceof OptionError)) throw err;
+    return false;
+  }
+};
 
 // Drops any pick that no longer suits the character, such as a fighting style once
 // the class has changed.
 function addPicks(query) {
   for (const name of CHOICE_NAMES.filter((choice) => picks[choice])) {
-    try {
-      createCharacter(readOptions({ ...query, [name]: picks[name] }));
-      query[name] = picks[name];
-    } catch (err) {
-      if (!(err instanceof OptionError)) throw err;
-      delete picks[name];
+    if (isAllowed({ ...query, [name]: picks[name] })) query[name] = picks[name];
+    else delete picks[name];
+  }
+}
+
+const joinNames = (names) => names.join(',') || 'none';
+
+// Spells marked by the player last as long as the class does. Any that stop being allowed
+// are dropped, such as when a lower ability score means fewer can be prepared.
+function addSpellPicks(query) {
+  if (!SPELL_PICKS.some((name) => picks[name])) return;
+  if (createCharacter(readOptions(query)).Class.Class !== character.Class.Class) {
+    for (const name of SPELL_PICKS) delete picks[name];
+  }
+  for (const name of SPELL_PICKS.filter((pick) => picks[pick])) {
+    if (name === 'prepared' && needsScores()) continue; // not known to fit until the scores are rolled
+    if (!isAllowed({ ...query, [name]: picks[name] })) {
+      const kept = [];
+      for (const spell of picks[name].split(',')) {
+        if (isAllowed({ ...query, [name]: joinNames([...kept, spell]) })) kept.push(spell);
+      }
+      picks[name] = joinNames(kept);
     }
+    query[name] = picks[name];
   }
 }
 
@@ -250,10 +280,13 @@ function spellSummary(spells, list) {
     el('td', {}, level ? String(level) : el('abbr', { title: 'Cantrip', textContent: 'C' })),
     el('th', { scope: 'row', textContent: name }),
     ...[range, effect, targets].map((text) => el('td', { textContent: text })));
+  const rows = summariseSpells(list.filter((spell) => isReady(spells, spell)), modifier).map(row);
+  // Nothing chosen yet, so leave a line to write on.
+  if (!rows.length) rows.push(el('tr', {}, el('td'), el('th', { scope: 'row' }, blank()), el('td'), el('td'), el('td')));
   const box = section('Spells', el('table', { className: 'weapons' },
     el('thead', {}, el('tr', {}, ...['Level', 'Name', 'Range', 'Effect', 'Targets'].map((heading) => (
       el('th', { scope: 'col', textContent: heading }))))),
-    el('tbody', {}, ...summariseSpells(list.filter((spell) => isReady(spells, spell)), modifier).map(row))));
+    el('tbody', {}, ...rows)));
   box.id = 'box-spell-summary'; // the full list has the same title
   return box;
 }
@@ -331,37 +364,100 @@ function spellcasting(spells, known) {
 }
 
 function spellBoxes(spells, known, list) {
-  // A cleric's domain spells are extra to the number they can choose.
-  const cantrips = list.filter((spell) => spell.level === 0).length;
-  const always = list.filter((spell) => spell.level > 0 && spell.granted_by).length;
+  const count = (test) => list.filter(test).length;
+  // Just the number once they are all chosen. Free spells are extra to what can be chosen.
+  const progress = (chosen, most) => (chosen < most ? `${chosen}/${most}` : most);
+  const cantrips = progress(
+    count((spell) => spell.level === 0 && spell.known),
+    spells.Cantrips + count((spell) => spell.level === 0 && spell.granted_by),
+  );
+  const learns = spells['First level known'] ?? spells.Spellbook;
+  const learned = count((spell) => spell.level > 0 && spell.known);
+  const ready = count((spell) => spell.level > 0 && spell.prepared);
+  const always = count((spell) => spell.level > 0 && spell.granted_by);
   return [
     // A wizard knows what is in their book. Others who prepare spells choose from their class's whole list.
-    section('Spells known', spellCounts(cantrips, spells['First level known'] ?? spells.Spellbook ?? 'All')),
+    section('Spells known', spellCounts(cantrips, learns ? progress(learned, learns) : 'All')),
     // Cantrips never need preparing, so they are always ready.
-    'Prepared' in spells ? section('Spells prepared', spellCounts(cantrips, known(spells.Prepared + always))) : null,
+    'Prepared' in spells ? section('Spells prepared', spellCounts(cantrips, known(progress(ready, spells.Prepared + always)))) : null,
   ];
 }
 
 // How many can be prepared depends on an ability score, so before rolling only cantrips and free spells are certain.
 function isReady(spells, spell) {
-  return 'Prepared' in spells && needsScores() ? spell.level === 0 || Boolean(spell.granted_by) : spell.prepared;
+  return 'Prepared' in spells && needsScores() ? spell.known && (spell.level === 0 || Boolean(spell.granted_by)) : spell.prepared;
 }
 
-// Only shown where it matters: cantrips, and classes that know their spells, never prepare them.
-function preparedMark(spell, prepares, waiting) {
-  if (!prepares || spell.level === 0) return null;
-  if (spell.granted_by) return el('span', { className: 'prepared', textContent: 'Always prepared' });
-  const marked = spell.prepared && !waiting;
-  return el('span', { className: 'prepared' },
-    marked || waiting ? null : el('span', { className: 'visually-hidden', textContent: 'Not ' }),
-    'Prepared',
-    el('span', { className: 'mark', 'aria-hidden': 'true', textContent: marked ? 'X' : '' }));
+// Clerics, druids and artificers know every levelled spell their class has, so they only learn cantrips.
+const learnsSpell = (spells, spell) => spell.level === 0 || !('Prepared' in spells) || 'Spellbook' in spells;
+
+// Marks or unmarks a spell as known or prepared. The new lists go in the address with every other choice.
+function toggleSpell(spells, spell, kind) {
+  const chosen = character['Spell List'].filter((entry) => !entry.granted_by);
+  const lists = {
+    known: chosen.filter((entry) => entry.known && learnsSpell(spells, entry)),
+    prepared: chosen.filter((entry) => entry.prepared && entry.level > 0),
+  };
+  const adding = !lists[kind].includes(spell);
+  if (adding) {
+    const most = kind === 'prepared' ? spells.Prepared
+      : spell.level === 0 ? spells.Cantrips : spells['First level known'] ?? spells.Spellbook;
+    if (lists[kind].filter((entry) => !entry.level === !spell.level).length >= most) {
+      say(`Already at ${most} ${spell.level === 0 ? 'cantrips' : 'level 1 spells'} ${kind}. Unmark one to swap it.`);
+      return;
+    }
+    lists[kind].push(spell);
+  } else {
+    lists[kind] = lists[kind].filter((entry) => entry !== spell);
+    // A spell that isn't known can't be prepared either.
+    if (kind === 'known') lists.prepared = lists.prepared.filter((entry) => entry !== spell);
+  }
+  picks.known = joinNames(lists.known.map((entry) => entry.name));
+  if ('Prepared' in spells && !needsScores()) picks.prepared = joinNames(lists.prepared.map((entry) => entry.name));
+  show(readForm(character.Seed), { replace: true });
+  say(`${spell.name}: ${adding ? '' : 'not '}${kind}.`);
+  // The card may have moved, or gone if only prepared spells are showing.
+  const button = [...sheet.querySelectorAll('.toggle')].find((entry) => entry.dataset.toggle === `${kind} ${spell.name}`)
+    ?? document.getElementById('show-prepared');
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({ block: 'nearest' });
+}
+
+const mark = (on) => el('span', { className: 'mark', 'aria-hidden': 'true', textContent: on ? 'X' : '' });
+
+function spellToggle(spells, spell, kind) {
+  const button = el('button', {
+    type: 'button',
+    className: 'toggle',
+    'aria-label': `${kind === 'known' ? 'Known' : 'Prepared'}: ${spell.name}`,
+    'aria-pressed': spell[kind],
+  }, kind === 'known' ? 'Known' : 'Prepared', mark(spell[kind]));
+  button.dataset.toggle = `${kind} ${spell.name}`;
+  button.addEventListener('click', () => toggleSpell(spells, spell, kind));
+  return button;
+}
+
+// What the player can mark on a spell. Known cantrips are always prepared, and so is
+// everything a class that doesn't prepare spells knows, so those only say Known.
+function spellMarks(spells, spell) {
+  if (!spells.Modifier) return null;
+  const marks = [];
+  if (spell.granted_by) {
+    marks.push(el('span', { textContent: spell.level && 'Prepared' in spells ? 'Always prepared' : 'Always known' }));
+  } else {
+    if (learnsSpell(spells, spell)) marks.push(spellToggle(spells, spell, 'known'));
+    if (spell.level && spell.known && 'Prepared' in spells) {
+      // How many can be prepared isn't known until the scores are rolled.
+      marks.push(needsScores() ? el('span', { className: 'waiting' }, 'Prepared', mark(false)) : spellToggle(spells, spell, 'prepared'));
+    }
+  }
+  return el('div', { className: 'marks' }, ...marks);
 }
 
 // What is needed to cast a spell at the table. A focus or pouch covers any material without a price.
-function spellCard(spell, mark) {
-  // Spells still to be prepared belong to classes that could cast them as rituals once ready.
-  const ritual = spell.ritual_casting || (spell.ritual && !spell.prepared);
+function spellCard(spells, spell) {
+  // Any ritual says so, even if it has to be known or prepared first.
+  const ritual = spell.ritual && spells['Ritual Casting'];
   const duration = spell.duration[0].toLowerCase() + spell.duration.slice(1);
   const material = /\bgp\b|worth|consume/.test(spell.material ?? '') ? ` (${spell.material})` : '';
   const details = [
@@ -371,11 +467,23 @@ function spellCard(spell, mark) {
     ['Needs', spell.components.join(', ') + material],
   ];
   return el('li', { className: 'spell-card' },
-    el('div', { className: 'card-head' }, el('h5', { textContent: spell.name }), mark),
+    el('div', { className: 'card-head' }, el('h5', { textContent: spell.name }), spellMarks(spells, spell)),
     el('dl', {}, ...details.map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value })))),
     el('p', { textContent: spell.description }),
     spell.granted_by || spell.from_subclass
       ? el('p', { className: 'origin', textContent: `From ${spell.granted_by || character.Class['Sub-Class']}` }) : null);
+}
+
+// Set into the frame opposite the title.
+function preparedFilter() {
+  const button = el('button', { type: 'button', id: 'show-prepared', 'aria-pressed': onlyPrepared }, 'Show prepared', mark(onlyPrepared));
+  button.addEventListener('click', () => {
+    onlyPrepared = !onlyPrepared;
+    render();
+    say(onlyPrepared ? 'Showing only prepared spells.' : 'Showing every spell.');
+    document.getElementById('show-prepared').focus({ preventScroll: true });
+  });
+  return button;
 }
 
 // Every spell under a heading for its level. The list is already in order of level, then name.
@@ -387,13 +495,17 @@ function spellList(spells, list) {
   if (spells.Modifier && !prepares) notes.push(`Every spell a ${character.Class.Class} knows is always prepared.`);
   if (waiting) notes.push('Roll the ability scores to see which spells are prepared.');
   if ('Spellbook' in spells) notes.push('Rituals can be cast from the spellbook without being prepared.');
-  const levels = [...new Set(list.map((spell) => spell.level))];
+  const filtered = Boolean(spells.Modifier) && onlyPrepared;
+  const shown = filtered ? list.filter((spell) => isReady(spells, spell)) : list;
+  if (!shown.length) notes.push('Nothing is prepared yet.');
+  const levels = [...new Set(shown.map((spell) => spell.level))];
   const box = section('Spells',
+    spells.Modifier ? preparedFilter() : null,
     notes.length ? el('p', { className: 'spell-note', textContent: notes.join(' ') }) : null,
     ...levels.flatMap((level) => [
       el('h4', { textContent: level ? `Level ${level}` : 'Cantrips' }),
-      el('ul', { className: 'spell-cards' }, ...list.filter((spell) => spell.level === level)
-        .map((spell) => spellCard(spell, preparedMark(spell, prepares, waiting)))),
+      el('ul', { className: 'spell-cards' }, ...shown.filter((spell) => spell.level === level)
+        .map((spell) => spellCard(spells, spell))),
     ]));
   box.classList.add('spell-list');
   return box;
@@ -633,6 +745,8 @@ form.addEventListener('submit', (event) => {
 // Changing a choice adjusts the current character rather than rolling a new one.
 form.addEventListener('change', (event) => {
   if (event.target.name === 'stat_generation') clearScores();
+  // A new way of picking spells starts afresh.
+  if (event.target.name === 'spells') for (const name of SPELL_PICKS) delete picks[name];
   updateDependents();
   show(readForm(character.Seed));
   if (event.target.name === 'stat_generation' && needsScores()) {

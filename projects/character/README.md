@@ -43,7 +43,7 @@ Security headers are set in `public/_headers`. The JSON API below is not part of
 | Endpoint | Returns |
 | --- | --- |
 | `/api/health` | Server health |
-| `/api/options` | Every race, class, background, alignment and score method |
+| `/api/options` | Every race, class, background, alignment, score method and spell choice |
 | `/api/generateCharacter` | A full character with descriptions and stats |
 | `/api/generateCharacterLite` | No stats, for using your own system |
 | `/api/generateSpellList` | Random spells for a class at any level |
@@ -55,6 +55,8 @@ Both character endpoints accept these optional parameters. Unknown values return
 | --- | --- |
 | `race`, `subrace`, `class`, `subclass`, `background`, `alignment` | A name from `/api/options` |
 | `stat_generation` | `standard_array` (default), `roll_for_class` or `roll_in_order` |
+| `spells` | How spells are picked: `random` (default), `optimal` for a damage cantrip and the class's best spells first, or `none` to leave them for the player |
+| `known`, `prepared` | The player's own spells, as names separated by commas, or `none`. Each replaces what `spells` would pick. Leave out free spells, and for an Artificer, Cleric or Druid only put cantrips in `known` |
 | `no_evil` | `true` (default) or `false` |
 | `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
 | `seed` | Up to 64 characters. The same seed and choices give the same character |
@@ -74,7 +76,8 @@ For example, `/api/generateSpellList?class=Wizard&level=5&modifier=4`. Missing o
 
 The result has the spell `slots` and a list of `spells`: the ones a Bard, Ranger, Sorcerer or Warlock knows, a Wizard's spellbook, or every spell another class can prepare. Known cantrips are included. Each spell has these flags:
 
-- `prepared`: ready to cast. Always true for cantrips and for classes that know their spells; otherwise chosen at random.
+- `known`: the character knows it. False only for spells still on offer to a character with some left to choose.
+- `prepared`: ready to cast. Always true for known cantrips and for classes that know their spells; otherwise chosen at random.
 - `ritual_casting`: can be cast as a ritual now. Wizards can do this with any ritual in their book, so other spells are prepared first. Other classes with Ritual Casting need the spell prepared or known.
 - `once_a_day`: a Warlock's 6th to 9th-level spell, cast without a slot.
 - `from_subclass`: added by the subclass. A Cleric's domain spells are always prepared and don't count towards the usual number. A Warlock's patron spells are extra ones to learn from, so only those learned are listed.
@@ -83,6 +86,8 @@ The result has the spell `slots` and a list of `spells`: the ones a Bard, Ranger
 Descriptions suit the character's level: cantrips have the right number of dice, and what a higher slot does is only mentioned if they have one.
 
 The `Spell List` in `/api/generateCharacter` has the same spells and flags, plus any cantrip from the character's race.
+
+The `optimal` picks are in `public/generator/library/corespells.js`.
 
 ## Shortcuts and font
 

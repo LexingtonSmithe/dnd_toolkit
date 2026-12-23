@@ -3,17 +3,43 @@ import { OptionError } from './choices.js';
 import { spellLimits } from './spellcasting.js';
 import { spellText } from './spelltext.js';
 import classes from './library/classes.js';
+import coreSpells from './library/corespells.js';
 import { druidCantrips } from './library/choices.js';
 import progression, { HIGH_ELF_CANTRIP, racialCantrips, subclassSpells } from './library/spellcasting.js';
 import spells from './library/spells.js';
 
 const MAX_TEXT_LENGTH = 64;
+const SPELL_CHOICES = ['random', 'optimal', 'none'];
 
 const highestSlot = (limits) => Math.max(0, ...Object.keys(limits.slots).map(Number));
 
+// Picks spells at random. With `wanted`, a class's entry from corespells.js, its core
+// spells come first, then its good ones, then any others.
+function pickSpells(rng, options, howMany, wanted) {
+  if (!wanted) return rng.sample(options, howMany);
+  const picked = wanted.core.map((name) => options.find((spell) => spell.name === name)).filter(Boolean).slice(0, howMany);
+  const isGood = (spell) => wanted.good.includes(spell.name);
+  for (const group of [options.filter(isGood), options.filter((spell) => !isGood(spell))]) {
+    picked.push(...rng.sample(group.filter((spell) => !picked.includes(spell)), howMany - picked.length));
+  }
+  return picked;
+}
+
+// Finds the spells a player chose by name, checking that each is allowed.
+function findChosen(names, options, howMany, label) {
+  if (new Set(names).size < names.length) throw new OptionError(`A spell can only be ${label} once`);
+  const chosen = names.map((name) => {
+    const found = options.find((spell) => spell.name === name);
+    if (!found) throw new OptionError(`${name} can't be chosen as a ${label} spell`);
+    return found;
+  });
+  if (chosen.length > howMany) throw new OptionError(`Only ${howMany} of those spells can be ${label}`);
+  return chosen;
+}
+
 // Learns spells one character level at a time, so each is of a level the character
 // could cast when they learned it. `total` gives how many are known by a level.
-function learnSpells(rng, className, level, total, extra = []) {
+function learnSpells(rng, className, level, total, { extra = [], wanted } = {}) {
   const { magical_secrets: secrets = [] } = progression[className];
   const learned = [];
   for (let now = 1; now <= level; now++) {
@@ -21,16 +47,16 @@ function learnSpells(rng, className, level, total, extra = []) {
     const options = spells.filter((spell) => spell.level >= 1 && spell.level <= highest
       && (secrets.includes(now) || spell.classes.includes(className) || extra.includes(spell.name))
       && !learned.includes(spell));
-    learned.push(...rng.sample(options, total(now) - learned.length));
+    learned.push(...pickSpells(rng, options, total(now) - learned.length, wanted));
   }
   return learned;
 }
 
 // A wizard can cast rituals straight from the book, so other spells are prepared first.
-function prepareSpells(rng, available, howMany, ritualsNeedPreparing) {
-  if (ritualsNeedPreparing) return rng.sample(available, howMany);
-  const picked = rng.sample(available.filter((spell) => !spell.ritual), howMany);
-  return [...picked, ...rng.sample(available.filter((spell) => spell.ritual), howMany - picked.length)];
+function prepareSpells(rng, available, howMany, ritualsNeedPreparing, wanted) {
+  if (ritualsNeedPreparing) return pickSpells(rng, available, howMany, wanted);
+  const picked = pickSpells(rng, available.filter((spell) => !spell.ritual), howMany, wanted);
+  return [...picked, ...pickSpells(rng, available.filter((spell) => spell.ritual), howMany - picked.length, wanted)];
 }
 
 // The spells a character's racial traits give them, as { spell, by }.
@@ -48,6 +74,7 @@ function freeSpellList(free, level) {
   return spells.filter((spell) => free.some((entry) => entry.spell === spell.name)).map((spell) => ({
     ...spell,
     description: spellText(spell, level, 0),
+    known: true,
     prepared: true,
     ritual_casting: false,
     once_a_day: false,
@@ -72,10 +99,21 @@ function freeSpellList(free, level) {
  * prepared and extra to the usual number. `granted_by` says where a free spell came
  * from, and is null for the rest.
  *
+ * `choice` is how spells are picked: 'random', 'optimal' (the class's best first) or
+ * 'none', which leaves them all for the player. `chosen` holds what the player has picked,
+ * as { known, prepared }, two lists of names that each replace what would be generated.
+ * Free spells don't go in either. Neither do levelled spells in `known` for a class that
+ * can prepare anything on its list.
+ *
+ * While there are spells left to choose, the ones on offer are listed too, with `known`
+ * false. With 'none' they are always listed.
+ *
  * `ritual_casting` marks spells the character can cast as a ritual right now.
  * `once_a_day` marks a warlock's high-level spells, which don't use slots.
  */
-function createSpellList({ class: className, subclass, level, modifier, natureCantrip, free = [], seed = createSeed() }) {
+function createSpellList({
+  class: className, subclass, level, modifier, natureCantrip, free = [], choice = 'random', chosen = {}, seed = createSeed(),
+}) {
   const limits = spellLimits(className, level, modifier);
   if (!limits) throw new OptionError(`${className} doesn't cast spells`);
   const stream = (part) => createRng(`${seed}:${part}`);
@@ -90,22 +128,47 @@ function createSpellList({ class: className, subclass, level, modifier, natureCa
   // Nobody spends a choice on something they already get for free.
   const toChoose = (list) => list.filter((spell) => !granted.includes(spell));
 
-  const cantrips = stream('cantrips').sample(toChoose(onList.filter((spell) => spell.level === 0)), limits.cantrips);
+  const wanted = choice === 'optimal' ? coreSpells[className] : undefined;
+  const nothing = choice === 'none';
+  const highest = highestSlot(limits);
+  const learns = limits.known ?? limits.spellbook; // null for classes that know their whole list
+  const canLearn = learns === null ? [] : spells.filter((spell) => spell.level >= 1 && spell.level <= highest
+    && (onList.includes(spell) || (limits.known !== null && extra.includes(spell.name))));
+  const cantripOptions = toChoose(onList.filter((spell) => spell.level === 0));
+
+  const isCantrip = (name) => cantripOptions.some((spell) => spell.name === name);
+  const chosenCantrips = chosen.known?.filter(isCantrip) ?? (nothing ? [] : null);
+  const chosenSpells = chosen.known?.filter((name) => !isCantrip(name)) ?? (nothing ? [] : null);
+  const cantrips = chosenCantrips
+    ? findChosen(chosenCantrips, cantripOptions, limits.cantrips, 'known')
+    : pickSpells(stream('cantrips'), cantripOptions, limits.cantrips, wanted);
+  const learned = chosenSpells && findChosen(chosenSpells, canLearn, learns ?? 0, 'known');
   const onceADay = limits.once_a_day.map((spellLevel) => (
     stream(`once a day ${spellLevel}`).pick(onList.filter((spell) => spell.level === spellLevel))));
 
   let available;
   let ready;
   if (limits.known !== null) {
-    available = learnSpells(stream('known'), className, level, (now) => spellLimits(className, now, 0).known, extra);
+    if (chosen.prepared) throw new OptionError(`A ${className} doesn't prepare spells`);
+    available = learned
+      ?? learnSpells(stream('known'), className, level, (now) => spellLimits(className, now, 0).known, { extra, wanted });
     ready = available;
   } else {
     available = limits.spellbook !== null
-      ? learnSpells(stream('spellbook'), className, level, (now) => spellLimits(className, now, 0).spellbook)
-      : onList.filter((spell) => spell.level >= 1 && spell.level <= highestSlot(limits));
-    ready = prepareSpells(stream('prepared'), toChoose(available), limits.prepared, rituals !== 'spellbook');
+      ? learned ?? learnSpells(stream('spellbook'), className, level, (now) => spellLimits(className, now, 0).spellbook, { wanted })
+      : onList.filter((spell) => spell.level >= 1 && spell.level <= highest);
+    const chosenReady = chosen.prepared ?? (nothing ? [] : null);
+    ready = chosenReady
+      ? findChosen(chosenReady, toChoose(available), limits.prepared, 'prepared')
+      : prepareSpells(stream('prepared'), toChoose(available), limits.prepared, rituals !== 'spellbook', wanted);
   }
 
+  const onOffer = [
+    ...(nothing || cantrips.length < limits.cantrips ? cantripOptions : []),
+    ...(nothing || available.length < learns ? canLearn : []),
+  ];
+
+  const known = new Set([...cantrips, ...granted, ...available, ...onceADay]);
   const prepared = new Set([...cantrips, ...granted, ...ready, ...onceADay]);
   const { slots, slots_return_on } = limits;
   return {
@@ -118,12 +181,13 @@ function createSpellList({ class: className, subclass, level, modifier, natureCa
     slots_return_on,
     // The library is sorted by level then name, and filtering it keeps that order.
     spells: spells
-      .filter((spell) => prepared.has(spell) || available.includes(spell))
+      .filter((spell) => known.has(spell) || onOffer.includes(spell))
       .map((spell) => ({
         ...spell,
-        description: spellText(spell, level, highestSlot(limits)),
+        description: spellText(spell, level, highest),
+        known: known.has(spell),
         prepared: prepared.has(spell),
-        ritual_casting: spell.ritual && (rituals === 'spellbook' || (rituals === 'prepared' && prepared.has(spell))),
+        ritual_casting: spell.ritual && ((rituals === 'spellbook' && known.has(spell)) || (rituals === 'prepared' && prepared.has(spell))),
         once_a_day: onceADay.includes(spell),
         from_subclass: extra.includes(spell.name),
         granted_by: granted.includes(spell) ? givers.get(spell.name) : null,
@@ -164,4 +228,4 @@ function readSpellListOptions(query) {
   };
 }
 
-export { createSpellList, freeSpellList, racialSpells, readSpellListOptions };
+export { SPELL_CHOICES, createSpellList, freeSpellList, racialSpells, readSpellListOptions };

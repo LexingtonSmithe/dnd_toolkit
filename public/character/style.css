@@ -88,6 +88,7 @@ select:enabled:hover, select:focus-visible {
   background-image: var(--arrow-inverted);
 }
 option { background: var(--back); color: var(--fore); }
+#choices .more { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 2rem; }
 #choices .check { display: flex; align-items: center; min-height: 2rem; cursor: pointer; }
 .check input { appearance: none; margin: 0 0.5rem 0 0; font: inherit; color: inherit; cursor: pointer; }
 .check input::before { content: "[ ]"; white-space: pre; display: inline-block; min-width: 1.2em; }
@@ -216,7 +217,10 @@ summary::before { content: "+ "; }
 .spell-card { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; padding: 0.4rem 0.6rem 0.5rem; border: 2px solid var(--fore); break-inside: avoid; }
 .card-head { display: flex; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.3rem; border-bottom: 2px solid var(--fore); }
 .card-head h5 { text-transform: uppercase; }
-.prepared { display: flex; flex: none; gap: 0.4rem; }
+.marks { display: grid; flex: none; justify-items: end; align-content: start; }
+.marks > *, #show-prepared { display: flex; gap: 0.4rem; }
+.toggle { min-height: 0; margin-right: -0.25rem; padding: 0 0.25rem; }
+#show-prepared { position: absolute; top: -0.85rem; right: 0.75rem; min-height: 0; padding: 0 0.5rem; text-transform: uppercase; }
 .spell-card dl div { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); }
 .origin { margin-top: auto; text-align: right; }
 .items { display: grid; gap: 0.1rem 1.5rem; padding-bottom: 8rem; }
@@ -287,6 +291,9 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 .commands button:hover, .commands button:focus-visible { background-color: var(--back) !important; color: var(--fore) !important; }
 .commands u { text-underline-offset: 0.15em; }
 
+@media screen {
+  #box-spell-summary tbody tr > * { padding-bottom: 0.3rem; }
+}
 @media screen and (max-width: 1300px) {
   .vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Each slot's name goes above its item, as the columns are too narrow for both. */
@@ -319,8 +326,11 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
   .score { flex-direction: column; align-items: center; gap: 0; }
   .commands button { padding-inline: 0.3rem; }
+  /* The effect goes on a line of its own, under the rest of the row. */
+  #box-spell-summary tr { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3.75rem 6.5rem; }
+  #box-spell-summary tr > :nth-child(4) { grid-area: 2 / 2 / 3 / -1; }
+  #box-spell-summary thead :nth-child(4) { display: none; }
   #box-spell-summary td:last-child { white-space: normal; }
-  #box-spell-summary th, #box-spell-summary td { padding-right: 0.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cursor, .rolling .die { animation: none; }
@@ -330,7 +340,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 @media print {
   @page { size: A4; margin: 10mm; }
   :root { color-scheme: light; --back: #fff; --fore: #000; font-size: 9px; }
-  h1, form, dialog, #roll-scores, #saved, .menu, .tabs, .lock, .about, #box-glossary, .no-spells, footer { display: none; }
+  h1, form, dialog, #roll-scores, #show-prepared, #saved, .menu, .tabs, .lock, .about, #box-glossary, .no-spells, footer { display: none; }
   .layout { display: block; max-width: none; padding: 0; }
   dt, .score span:first-child { letter-spacing: 0; }
   .window { break-inside: avoid; }
@@ -360,6 +370,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .spell-list { grid-column: 1 / -1; break-inside: auto; }
   #box-spells { grid-row: 13; break-before: page; }
   #sheet:has(.no-spells) #box-spells { break-before: auto; }
+  .toggle { margin: 0; padding: 0; }
   .spell-list h4 { break-after: avoid; }
   .features .window { columns: 2; column-gap: 2.5rem; }
   /* Columns leave room to write in more. The space below is about the most that fits. */

@@ -6,7 +6,8 @@ import { spellLimits } from '../public/generator/spellcasting.js';
 import progression, { subclassSpells } from '../public/generator/library/spellcasting.js';
 import classes from '../public/generator/library/classes.js';
 import library from '../public/generator/library/spells.js';
-import { createCharacter } from '../public/generator/builder.js';
+import { createCharacter, readOptions, OptionError } from '../public/generator/builder.js';
+import coreSpells from '../public/generator/library/corespells.js';
 
 const levels = Array.from({ length: 20 }, (_, i) => i + 1);
 const list = (className, level, modifier = 3, seed = 'a') => (
@@ -139,6 +140,78 @@ test('races give their cantrip to any class, on top of the usual number', () => 
       }
     }
   }
+});
+
+const casters = ['Artificer', 'Bard', 'Cleric', 'Druid', 'Sorcerer', 'Warlock', 'Wizard'];
+const names = (spells, test = () => true) => spells.filter(test).map((spell) => spell.name);
+
+test('optimal spells are the class’s core ones, with a ranged damage cantrip', () => {
+  for (const [name, { core, good }] of Object.entries(coreSpells)) {
+    for (const spell of [...core, ...good]) {
+      const found = library.find((entry) => entry.name === spell);
+      assert.ok(found?.level < 2 && found.classes.includes(name), `${name}: ${spell}`);
+    }
+  }
+  for (const name of casters) {
+    for (let i = 0; i < 60; i++) {
+      const c = createCharacter({ class: name, spells: 'optimal', seed: `o${i}` });
+      const limits = c['Spell Casting'];
+      const spells = c['Spell List'];
+      const chosen = spells.filter((spell) => !spell.granted_by);
+      const label = `${name} o${i}`;
+      assert.equal(count(chosen, (spell) => spell.level === 0 && spell.known), limits.Cantrips, label);
+      assert.equal(count(chosen, (spell) => spell.level > 0 && spell.prepared), limits.Prepared ?? limits['First level known'], label);
+      const attack = spells.find((spell) => spell.name === coreSpells[name].core[0]);
+      assert.ok(attack?.level === 0 && attack.known && /damage/.test(attack.description), label);
+      if (name === 'Cleric') assert.ok(spells.some((spell) => spell.name === 'Cure Wounds' && spell.prepared), label);
+    }
+  }
+});
+
+test('with no spells picked, everything on offer is listed', () => {
+  for (const name of casters) {
+    const c = createCharacter({ class: name, race: 'Tiefling', spells: 'none', seed: 'n' });
+    const spells = c['Spell List'];
+    const onList = library.filter((spell) => spell.level < 2 && spell.classes.includes(name));
+    assert.ok(onList.every((spell) => spells.some((entry) => entry.name === spell.name)), name);
+    const wholeList = ['Artificer', 'Cleric', 'Druid'].includes(name);
+    for (const spell of spells) {
+      assert.equal(spell.known, Boolean(spell.granted_by) || (wholeList && spell.level > 0), `${name}: ${spell.name}`);
+      assert.equal(spell.prepared, Boolean(spell.granted_by), `${name}: ${spell.name}`);
+      if (!spell.known) assert.ok(!spell.ritual_casting, `${name}: ${spell.name}`);
+    }
+  }
+});
+
+test('the player’s own spells replace the generated ones', () => {
+  const base = { class: 'Wizard', race: 'Human', seed: 'p' };
+  const chosen = { known: ['Light', 'Shield', 'Sleep'], prepared: ['Sleep'] };
+  const none = createCharacter({ ...base, spells: 'none', ...chosen })['Spell List'];
+  assert.deepEqual(names(none, (spell) => spell.known), ['Light', 'Shield', 'Sleep']);
+  assert.deepEqual(names(none, (spell) => spell.prepared), ['Light', 'Sleep']);
+
+  // Marking exactly what was generated changes nothing.
+  const random = createCharacter(base)['Spell List'];
+  const known = names(random);
+  const prepared = names(random, (spell) => spell.level > 0 && spell.prepared);
+  assert.deepEqual(createCharacter({ ...base, known, prepared })['Spell List'], random);
+  // Dropping a cantrip offers the rest of the cantrips, but no more levelled spells.
+  const fewer = createCharacter({ ...base, known: known.slice(1), prepared })['Spell List'];
+  assert.equal(count(fewer, (spell) => spell.level === 0), count(library, (spell) => spell.level === 0 && spell.classes.includes('Wizard')));
+  assert.equal(count(fewer, (spell) => spell.level === 1), 6);
+
+  const wrong = [
+    { known: ['Cure Wounds'] }, { known: ['Fireball'] }, { known: ['Nope'] }, { known: ['Light', 'Light'] },
+    { known: ['Light', 'Mending', 'Message', 'Friends'] }, { known: ['Shield'], prepared: ['Sleep'] },
+    { class: 'Sorcerer', prepared: ['Shield'] }, { class: 'Cleric', known: ['Bane'] },
+    { class: 'Cleric', subclass: 'Life', prepared: ['Bless'] }, { class: 'Fighter', known: [] },
+    { race: 'Tiefling', class: 'Cleric', known: ['Thaumaturgy'] }, { spells: 'best' },
+  ];
+  for (const options of wrong) assert.throws(() => createCharacter({ ...base, ...options }), OptionError, JSON.stringify(options));
+
+  const read = readOptions({ known: 'Light,Shield', prepared: 'none' });
+  assert.deepEqual(read, { known: ['Light', 'Shield'], prepared: [] });
+  assert.throws(() => readOptions({ known: 'x'.repeat(601) }), OptionError);
 });
 
 test('spell list API', async (t) => {

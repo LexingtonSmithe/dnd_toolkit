@@ -4,7 +4,7 @@ const MOST_SHOWN = 5;
 
 // Damage and healing matter most in a fight, then other spells that use a slot, then minor cantrips.
 function rank({ level, name }) {
-  if (/^\d/.test(shorthand[name][0])) return 0;
+  if (/^(\d|Weapon attack)/.test(shorthand[name][0])) return 0;
   return level ? 1 : 2;
 }
 

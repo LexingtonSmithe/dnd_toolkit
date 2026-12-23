@@ -371,16 +371,16 @@ function spellCounts(cantrips, others) {
     el('tbody', {}, el('tr', {}, ...columns.map(([, count]) => el('td', { textContent: count })))));
 }
 
-// A total for each spell level the character has slots for, over a circle to fill in as each slot is spent.
+// A circle to fill in as each slot is spent, under each spell level the character has slots for.
 function slotTable(slots) {
   const levels = Object.entries(slots);
   const row = (title, cell) => el('tr', {}, el('th', { scope: 'row', textContent: title }), ...levels.map(cell));
   return el('table', { className: 'slots' },
     el('thead', {}, row('Level', ([level]) => el('th', { scope: 'col', textContent: level }))),
     el('tbody', {},
-      row('Total', ([, count]) => el('td', {}, el('span', { className: 'shield', textContent: count }))),
-      row('Slots', ([, count]) => el('td', {}, el('div', { className: 'circles', 'aria-hidden': 'true' },
-        ...Array.from({ length: count }, () => el('span')))))));
+      row('Slots', ([, count]) => el('td', {},
+        el('span', { className: 'visually-hidden', textContent: count }),
+        el('div', { className: 'circles', 'aria-hidden': 'true' }, ...Array.from({ length: count }, () => el('span')))))));
 }
 
 function spellcasting(spells, known) {

@@ -240,10 +240,10 @@ function section(title, ...children) {
   return el('section', { id: `box-${title.toLowerCase().replaceAll(' ', '-')}`, className: 'window' }, el('h3', { textContent: title }), ...children);
 }
 
-// Layout is 'stacked' (label above) or 'row' (label beside, all on one line where they fit).
+// Layout is 'stacked' (label above) or 'row' (label and colon beside, all on one line where they fit).
 function facts(entries, layout = 'stacked') {
   return el('dl', { className: `facts ${layout}` }, ...entries.map(([term, value]) => el('div', {},
-    el('dt', { textContent: term }), el('dd', {}, value))));
+    el('dt', { textContent: layout === 'row' ? `${term}:` : term }), el('dd', {}, value))));
 }
 
 // A dropdown for each thing a feature asks the player to choose. The label is hidden
@@ -664,14 +664,16 @@ function render() {
 
   const stats = c.Stats;
   const vitals = el('dl', { className: 'vitals' }, ...[
-    ['Armour class', known(stats['Armour Class'])],
+    [el('abbr', { title: 'Armour class', textContent: 'AC' }), known(stats['Armour Class'])],
     ['Initiative', known(signed(stats.Initiative))],
     ['Speed', known(`${stats.Speed}ft`)],
-    ['Hit points', known(stats['Max Health'])],
-    ['Hit die', `d${stats['Hit Die']}`],
-    ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
   ].map(([term, value]) => el('div', { className: 'box' },
-    el('dt', { textContent: term }), el('dd', { textContent: value }))));
+    el('dt', {}, term), el('dd', { textContent: value }))),
+  // Current is left empty to write in.
+  el('div', { className: 'box hit-points' },
+    el('dt', { textContent: 'Hit points' }),
+    el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: 'Current' })),
+    el('dd', {}, el('span', { textContent: known(stats['Max Health']) }), el('small', { textContent: 'Max' }))));
 
   const look = Object.entries(c.Appearance).filter(([, value]) => isSet(value));
 
@@ -734,12 +736,14 @@ function render() {
         printedProficiencies,
         printedNotes),
       el('div', { className: 'beside' },
-        section('Combat', vitals, facts([
-          ['Passive Perception', known(stats['Passive Perception'])],
-          ['Passive Insight', known(stats['Passive Insight'])],
-          // Always listed, so that heavy armour doesn't add a row.
-          ['Stealth', onLine(stats['Stealth Disadvantage'] && 'Disadvantage')],
-        ], 'row')),
+        el('div', { className: 'combat-row' },
+          section('Combat', vitals),
+          section('Other stats', facts([
+            ['Hit die', `d${stats['Hit Die']}`],
+            ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
+            ['Passive Perception', known(stats['Passive Perception'])],
+            ['Passive Insight', known(stats['Passive Insight'])],
+          ], 'pairs'))),
         section('Weapons', weaponTable(c.Weapons)),
         spells.Modifier ? spellcasting(spells, known) : null,
         spells.Modifier ? spellSummary(spells, c['Spell List']) : null,
@@ -913,6 +917,5 @@ fillSelect('race', options.races.map((race) => race.name));
 fillSelect('class', options.classes.map((entry) => entry.name));
 fillSelect('background', [...options.backgrounds].sort());
 fillSelect('alignment', options.alignments);
-if (window.matchMedia('(max-width: 800px)').matches) document.getElementById('choices').open = false;
 renderSaved();
 loadFromAddress();

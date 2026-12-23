@@ -176,7 +176,19 @@ summary::before { content: "+ "; }
 .octagon::before { content: ""; position: absolute; z-index: -1; inset: 2px; background: var(--back); }
 .octagon, .octagon::before { clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%); }
 
-.vitals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
+/* Two boxes of the same height */
+.combat-row { display: grid; grid-template-columns: minmax(0, 1fr) 14.5rem; gap: 1.5rem; }
+.facts.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.2rem 2rem; }
+.pairs div { display: flex; justify-content: space-between; gap: 0.5rem; }
+.vitals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.vitals abbr { text-decoration: none; }
+#box-combat { display: grid; } /* its boxes fill the height */
+.hit-points { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hit-points dt { grid-column: 1 / -1; }
+.hit-points dd { display: grid; justify-self: stretch; justify-items: center; align-content: end; }
+.hit-points small { font-size: 1.328125rem; }
+/* A line between the two, to keep what is written in apart from the maximum */
+.hit-points dd + dd { border-left: 2px solid var(--fore); }
 .vitals .box { align-content: space-between; }
 .money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem 1.5rem; }
 .money div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; min-height: 2rem; }
@@ -208,7 +220,6 @@ summary::before { content: "+ "; }
 .on-line > * { grid-area: 1 / 1; align-self: end; justify-self: start; }
 .on-line .dots { height: 1lh; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .on-line :not(.dots, .visually-hidden) { position: relative; padding-right: 0.3em; background: var(--back); }
-.row .on-line { width: 7.5rem; }
 .attuned { display: flex; flex: none; gap: 0.4rem; }
 .weapons { width: 100%; border-collapse: collapse; }
 .weapons th, .weapons td { padding: 0 0.6rem 0 0; text-align: left; font-weight: inherit; vertical-align: top; }
@@ -315,6 +326,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
 }
 @media screen and (max-width: 1300px) {
   .vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hit-points { grid-column: 1 / -1; }
   /* Each slot's name goes above its item, as the columns are too narrow for both. */
   .equipped div { grid-template-columns: minmax(0, 1fr); padding-block: 0.35rem; }
   #sheet header { grid-template-columns: minmax(0, 1fr); }
@@ -367,6 +379,9 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   #box-weapons tr > :nth-child(6) { grid-area: 2 / 1 / 3 / 4; padding-left: 1rem; text-align: left; }
   #box-proficiencies .facts { grid-template-columns: minmax(0, 1fr); }
 }
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1100px) {
+  .combat-row { grid-template-columns: minmax(0, 1fr); }
+}
 /* Room for both ranges of a thrown weapon on one line */
 @media screen and (min-width: 950px) and (max-width: 1300px) {
   #box-weapons tr { grid-template-columns: minmax(0, 1fr) 9rem 2.25rem 4rem; }
@@ -395,7 +410,7 @@ html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops
   .beside .notes { display: none; }
   #panel-core .numbers { grid-area: 2 / 1 / 8 / 2; grid-template-rows: repeat(3, auto) 1fr; align-self: stretch; }
   .numbers .notes { grid-column: 1 / -1; }
-  #box-combat { grid-area: 2 / 2 / 3 / -1; }
+  .combat-row { grid-area: 2 / 2 / 3 / -1; }
   #box-weapons { grid-area: 3 / 2 / 4 / -1; }
   #box-spellcasting { grid-area: 4 / 2 / 5 / -1; }
   #box-spell-summary { grid-area: 5 / 2 / 6 / -1; }

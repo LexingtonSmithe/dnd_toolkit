@@ -82,11 +82,11 @@ function createChooser(picks, stream) {
 }
 
 // Takes one trait from a list such as "Fighting Style: Archery", offering the part
-// after the colon as the options.
-function chooseTrait({ choose }, rng, { choice, choose_one: traits, reserved }) {
+// after the colon as the options. `suited` lists the traits that can come up at random.
+function chooseTrait({ choose }, rng, { choice, choose_one: traits, suited = traits, reserved }) {
   const optionOf = (trait) => trait.name.split(': ')[1];
   const label = traits[0].name.split(': ')[0];
-  const choices = choose([{ name: choice, label }], traits.map(optionOf), { order: [optionOf(rng.pick(traits))], reserved });
+  const choices = choose([{ name: choice, label }], traits.map(optionOf), { order: [optionOf(rng.pick(suited))], reserved });
   return { ...traits.find((trait) => optionOf(trait) === choices[0].value), choices };
 }
 

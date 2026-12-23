@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../server.js';
-import { createCharacter, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
+import { createCharacter, rollName, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
 import { SKILLS, modifier } from '../public/generator/character.js';
 import races from '../public/generator/library/races.js';
 import classes from '../public/generator/library/classes.js';
@@ -331,8 +331,13 @@ test('choices change the sheet', () => {
   const rogue = { seed: 'x', class: 'Rogue', background: 'Urchin' };
   const stealthy = createCharacter({ ...rogue, expertise_1: 'Stealth' });
   assert.equal(stealthy.Skills.Stealth, modifier(stealthy['Ability Scores'].Dexterity) + 4);
-  const armoured = (style) => createCharacter({ seed: 'x', class: 'Fighter', fighting_style: style }).Stats['Armour Class'];
-  assert.equal(armoured('Defence'), armoured('Protection') + 1);
+  // A style can change what is worn as well.
+  for (const fighting_style of ['Defence', 'Archery', 'Protection']) {
+    const { Stats: stats } = createCharacter({ seed: 'x', class: 'Fighter', fighting_style });
+    const armour = stats.Armour.startsWith('Chain Mail') ? 16 : 11 + stats.Initiative;
+    const expected = armour + (stats.Armour.includes('Shield') ? 2 : 0) + (fighting_style === 'Defence' ? 1 : 0);
+    assert.equal(stats['Armour Class'], expected, fighting_style);
+  }
   const ranger = createCharacter({ class: 'Ranger', race: 'Dwarf', favoured_enemy: 'Dragons' });
   assert.ok(ranger.Languages.includes('Draconic'));
   const cleric = createCharacter({ class: 'Cleric', race: 'Dwarf', subclass: 'Knowledge', knowledge_skill_1: 'Arcana', knowledge_language_1: 'Infernal' });
@@ -396,5 +401,82 @@ test('casters come with a spell list that matches their spellcasting', () => {
       assert.equal(ready, casting.Known ?? casting.Prepared, name);
       assert.ok(list.every((spell, i) => i === 0 || list[i - 1].level <= spell.level), name);
     }
+  }
+});
+
+test('the player’s own name replaces the rolled one and changes nothing else', () => {
+  const { Name: rolled, ...rest } = createCharacter({ seed: 'a' });
+  const { Name: own, ...same } = createCharacter({ seed: 'a', name: ' Bob the Bold ' });
+  assert.equal(own, 'Bob the Bold');
+  assert.deepEqual(same, rest);
+  assert.equal(createCharacter({ seed: 'a', name: ' ' }).Name, rolled);
+});
+
+test('a new name can be rolled for every race', () => {
+  for (const { name } of listOptions().races) assert.match(rollName(name), /\S/, name);
+});
+
+test('equipment works together and suits the fighting style', () => {
+  const styles = {
+    Fighter: ['Archery', 'Defence', 'Dueling', 'Great Weapon Fighting', 'Protection', 'Two-weapon Fighting'],
+    Paladin: ['Defence', 'Dueling', 'Great Weapon Fighting', 'Protection'],
+    Ranger: ['Archery', 'Defence', 'Dueling', 'Two-weapon Fighting'],
+  };
+  const check = (c, style, label) => {
+    const has = (property) => (weapon) => weapon.Properties.some((entry) => entry.startsWith(property));
+    const melee = (weapon) => weapon.Range.startsWith('Melee');
+    const slots = Object.fromEntries(c.Equipped.map((entry) => [entry.Slot, entry.Item]));
+    const [first, second] = [1, 2].map((slot) => c.Weapons.find((weapon) => weapon.Name === slots[`Weapon ${slot}`].split(' x')[0]));
+    const shield = slots.Shield !== 'None';
+    const small = c.Stats.Size === 'Small';
+    if (shield) assert.ok(!c.Weapons.some(has('Two-handed')), `${label}: shield with a two-handed weapon`);
+    if (small) assert.ok(!c.Weapons.some(has('Heavy')), `${label}: too heavy`);
+    assert.ok(c.Weapons.filter((weapon) => !melee(weapon) && has('Two-handed')(weapon)).length < 2, `${label}: two bows`);
+    if (style === 'Archery') assert.ok(!melee(first) && has('Range')(first), label);
+    if (c.Weapons.some((weapon) => weapon.Range.startsWith('Melee') && weapon.Name !== 'Unarmed Strike' && weapon.Quantity < 3)) assert.ok(first.Quantity < 3, `${label}: stack`);
+    if (style === 'Protection') assert.ok(shield && melee(first), label);
+    if (style === 'Dueling') {
+      assert.ok(melee(first) && !has('Two-handed')(first), label);
+      if (c.Class.Class === 'Ranger') assert.ok(first.Quantity === 1 && !melee(second), label);
+      else assert.ok(shield, label);
+    }
+    if (style === 'Great Weapon Fighting') assert.ok(!shield && melee(first) && has(small ? 'Versatile' : 'Two-handed')(first), label);
+    if (style === 'Two-weapon Fighting') {
+      const pair = first.Quantity > 1 ? [first] : [first, second];
+      assert.ok(!shield && pair.every((weapon) => melee(weapon) && has('Light')(weapon)), label);
+    }
+  };
+  const styleOf = (c) => choicesOf(c).fighting_style?.value;
+
+  for (const { name } of options.classes) {
+    for (const seed of seeds.slice(0, 200)) {
+      for (const level of [1, 2]) {
+        const c = createCharacter({ seed, class: name, level });
+        check(c, styleOf(c), `${seed} ${name} ${level}`);
+      }
+    }
+  }
+  for (const [name, list] of Object.entries(styles)) {
+    for (const style of list) {
+      const kits = new Set();
+      for (const race of ['Human', 'Halfling']) {
+        for (const seed of seeds.slice(0, 100)) {
+          const c = createCharacter({ seed, class: name, race, level: 2, fighting_style: style });
+          assert.equal(styleOf(c), style);
+          check(c, style, `${seed} ${race} ${name} ${style}`);
+          kits.add(c.Equipped.map((entry) => entry.Item).join());
+        }
+      }
+      assert.ok(kits.size > 1, `${name} ${style}: always the same`);
+    }
+  }
+  // A champion's second style suits the same equipment.
+  for (const seed of seeds.slice(0, 300)) {
+    const c = createCharacter({ seed, class: 'Fighter', subclass: 'Champion', level: 10 });
+    const second = choicesOf(c).fighting_style_2.value;
+    assert.notEqual(second, styleOf(c));
+    const shield = c.Stats.Armour.includes('Shield');
+    if (second === 'Protection' || second === 'Dueling') assert.ok(shield, seed);
+    if (['Archery', 'Great Weapon Fighting', 'Two-weapon Fighting'].includes(second)) assert.ok(!shield, seed);
   }
 });

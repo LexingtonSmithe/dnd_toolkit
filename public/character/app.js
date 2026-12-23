@@ -1,12 +1,18 @@
-import { createCharacter, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, OptionError } from './generator/builder.js';
+import { createCharacter, rollName, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, OptionError } from './generator/builder.js';
 import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
 import { ABILITIES, SKILLS, MAX_LEVEL } from './generator/character.js';
 import { fillSpells, describeLevel } from './generator/levelup.js';
 import { summariseSpells } from './generator/spellsummary.js';
 import { GLOSSARY } from './glossary.js';
+import { signed, isSet, weaponProperties, spellDetails } from './format.js';
+import { toMarkdown } from './markdown.js';
+import { el } from './dom.js';
+import { outstanding, spellProgress } from './outstanding.js';
+import { closePrint, isPrinting, openPrint } from './print.js';
 
-const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', i: 'invert' };
+const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
+const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
 const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
 const SAVED_KEY = 'saved-characters';
 const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'spells'];
@@ -19,26 +25,13 @@ const statusLine = document.getElementById('status');
 
 let character;
 let level = 1;
+let ownName = ''; // the player's own name for the character, if they have typed one
 let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
 let picks = {}; // options chosen on the sheet, from dropdowns on features or by marking spells
 let pressed = false; // whether the mouse is down on the sheet
 let onlyPrepared = false; // whether the Spells tab leaves out what isn't prepared
 
 // ---------- Small helpers ----------
-
-// Builds an element. Text is always added as text, never as HTML.
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key in node) node[key] = value;
-    else node.setAttribute(key, value);
-  }
-  node.append(...children.filter((child) => child !== null));
-  return node;
-}
-
-const signed = (number) => (number < 0 ? `−${-number}` : `+${number}`);
-const isSet = (value) => value && value !== 'None';
 
 // A dotted line to write on, for anything the character doesn't have.
 const dots = (count = 14) => el('span', { className: 'dots', 'aria-hidden': 'true', textContent: '.'.repeat(count) });
@@ -92,6 +85,7 @@ function clearScores() {
 function setForm(query) {
   clearScores();
   level = Number(query.level) || 1;
+  ownName = query.name || '';
   rolledScores = query.scores || null;
   picks = Object.fromEntries([...CHOICE_NAMES, ...SPELL_PICKS].filter((name) => query[name]).map((name) => [name, query[name]]));
   form.elements.race.value = query.race || '';
@@ -106,6 +100,7 @@ function setForm(query) {
 
 function readForm(seed) {
   const query = { seed };
+  if (ownName) query.name = ownName;
   if (level > 1) query.level = String(level);
   for (const name of FIELDS) {
     const { value } = form.elements[name];
@@ -207,13 +202,54 @@ function levelField() {
   return input;
 }
 
+// The name can be typed over. Leaving it blank brings back the one that was rolled.
+function nameField() {
+  const field = el('span', {
+    className: 'name', contenteditable: 'plaintext-only', role: 'textbox', 'aria-label': 'Name', title: 'Type a name', spellcheck: false,
+    textContent: character.Name,
+  });
+  field.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') field.textContent = character.Name;
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.preventDefault();
+    field.blur();
+  });
+  field.addEventListener('blur', () => {
+    const typed = field.textContent.replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_LENGTH).trim();
+    if (typed !== character.Name) rename(typed);
+    else field.textContent = character.Name;
+  });
+  return field;
+}
+
+// Nothing else on the sheet has the name in it, and redrawing would lose a click elsewhere on it.
+function rename(name) {
+  ownName = name;
+  show(readForm(character.Seed), { redraw: false });
+  nameTab();
+  sheet.querySelector('.name').textContent = character.Name;
+  say(`Now called ${character.Name}.`);
+}
+
+function newNameButton() {
+  const button = el('button', { type: 'button', id: 'new-name', textContent: 'New name' });
+  button.addEventListener('click', () => {
+    let name;
+    do name = rollName(character.Race.Race); while (name === character.Name);
+    rename(name);
+  });
+  return button;
+}
+
+const nameTab = () => { document.title = `${character.Name}, ${character.Race.Race} ${character.Class.Class}`; };
+
 // The address always describes the character on screen, so it can be shared.
-function show(query, { replace = false } = {}) {
+function show(query, { replace = false, redraw = true } = {}) {
   character = createCharacter(readOptions(query));
   const url = `?${new URLSearchParams(query)}`;
   if (replace) history.replaceState(null, '', url);
   else if (url !== location.search) history.pushState(null, '', url);
-  render();
+  if (redraw) render();
 }
 
 function loadFromAddress() {
@@ -230,6 +266,16 @@ function loadFromAddress() {
     show(readForm(createSeed()), { replace: true });
     say(`That link didn’t work (${err.message}), so here’s a new character.`);
   }
+}
+
+// The address may also be for the print layout.
+function openAddress() {
+  const printing = location.hash === PRINT_HASH;
+  closePrint();
+  loadFromAddress();
+  if (!printing) return;
+  history.replaceState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
 }
 
 function greet() {
@@ -297,6 +343,19 @@ function bonusList(bonuses, proficient, { note, expert = [] } = {}) {
   }));
 }
 
+// Shows that the armour class includes a shield.
+function shieldMark() {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(namespace, 'svg');
+  const path = document.createElementNS(namespace, 'path');
+  svg.setAttribute('viewBox', '0 0 12 14');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M0 0h12v8h-1v2h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-2h-1zM6 2h4v6h-1v2h-1v1h-1v1h-1z');
+  svg.append(path);
+  return el('span', { className: 'shield-mark', title: 'Includes a shield' },
+    svg, el('span', { className: 'visually-hidden', textContent: ' with a shield' }));
+}
+
 function rollScores() {
   if (rolledScores) resetDice();
   const { name, ability_priority: priority } = options.classes.find((entry) => entry.name === character.Class.Class);
@@ -313,25 +372,17 @@ function rollScores() {
   });
 }
 
-// The range has a column of its own, so it isn't repeated here.
-const weaponProperties = (weapon) => weapon.Properties
-  .filter((property) => !property.startsWith('Range '))
-  .map((property) => (property.startsWith('Thrown ') ? 'Thrown' : property))
-  .join(', ');
-
 // Until the scores are rolled, only the weapon's own dice are known.
 function weaponTable(list) {
-  const row = (weapon) => {
-    const name = weapon.Quantity > 1 ? `${weapon.Name} x${weapon.Quantity}` : weapon.Name;
-    return el('tbody', {},
+  const row = (weapon) => (
+    el('tbody', {},
       el('tr', {},
-        el('th', { scope: 'row', textContent: name }),
+        el('th', { scope: 'row', textContent: weapon.Name }),
         el('td', { textContent: weapon.Range }),
         el('td', { textContent: needsScores() ? UNKNOWN : signed(weapon['To Hit']) }),
         el('td', { textContent: needsScores() ? weapon.Dice : weapon.Damage }),
         el('td', {}, el('abbr', { title: weapon['Damage Type'], textContent: weapon['Damage Code'] })),
-        el('td', { textContent: weaponProperties(weapon) })));
-  };
+        el('td', { textContent: weaponProperties(weapon) }))));
   return el('table', { className: 'weapons' },
     el('thead', {}, el('tr', {}, ...['Weapon', 'Range', 'Hit', 'Damage', 'Type', 'Properties'].map((heading) => (
       el('th', { scope: 'col', textContent: heading }))))),
@@ -432,24 +483,17 @@ function spellcasting(spells, known) {
   ], 'row'));
 }
 
-function spellBoxes(spells, known, list) {
-  const count = (test) => list.filter(test).length;
+function spellBoxes(known, list) {
+  const free = (test) => list.filter((spell) => spell.granted_by && test(spell)).length;
   // Just the number once they are all chosen. Free spells are extra to what can be chosen.
-  const progress = (chosen, most) => (chosen < most ? `${chosen}/${most}` : most);
-  const cantrips = progress(
-    count((spell) => spell.level === 0 && spell.known),
-    spells.Cantrips + count((spell) => spell.level === 0 && spell.granted_by),
-  );
-  const learns = spells.Known ?? spells.Spellbook;
-  // Free spells, and a warlock's once a day ones, are extra to what can be learned.
-  const learned = count((spell) => spell.level > 0 && spell.known && !spell.granted_by && !spell.once_a_day);
-  const ready = count((spell) => spell.level > 0 && spell.prepared);
-  const always = count((spell) => spell.level > 0 && spell.granted_by);
+  const progress = ({ chosen, most }, extra = 0) => (chosen < most ? `${chosen + extra}/${most + extra}` : most + extra);
+  const { cantrips: chosenCantrips, learned, prepared } = spellProgress(character);
+  const cantrips = progress(chosenCantrips, free((spell) => spell.level === 0));
   return [
     // A wizard knows what is in their book. Others who prepare spells choose from their class's whole list.
-    section('Spells known', spellCounts(cantrips, learns ? progress(learned, learns) : 'All')),
+    section('Spells known', spellCounts(cantrips, learned ? progress(learned) : 'All')),
     // Cantrips never need preparing, so they are always ready.
-    'Prepared' in spells ? section('Spells prepared', spellCounts(cantrips, known(progress(ready, spells.Prepared + always)))) : null,
+    prepared ? section('Spells prepared', spellCounts(cantrips, known(progress(prepared, free((spell) => spell.level > 0))))) : null,
   ];
 }
 
@@ -526,24 +570,17 @@ function spellMarks(spells, spell) {
   return el('div', { className: 'marks' }, ...marks);
 }
 
-// What is needed to cast a spell at the table. A focus or pouch covers any material without a price.
 function spellCard(spells, spell) {
-  // Any ritual says so, even if it has to be known or prepared first.
-  const ritual = spell.ritual && spells['Ritual Casting'];
-  const duration = spell.duration[0].toLowerCase() + spell.duration.slice(1);
-  const material = /\bgp\b|worth|consume/.test(spell.material ?? '') ? ` (${spell.material})` : '';
-  const details = [
-    ['Cast', ritual ? `${spell.casting_time} or ritual` : spell.casting_time],
-    ['Range', spell.range],
-    ['Lasts', spell.concentration ? `Concentration, ${duration}` : spell.duration],
-    ['Needs', spell.components.join(', ') + material],
-  ];
-  return el('li', { className: 'spell-card' },
+  const card = el('li', { className: 'spell-card' },
     el('div', { className: 'card-head' }, el('h5', { textContent: spell.name }), spellMarks(spells, spell)),
-    el('dl', {}, ...details.map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value })))),
+    el('dl', {}, ...spellDetails(spells, spell).map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value })))),
     el('p', { textContent: spell.description }),
     spell.granted_by || spell.from_subclass
       ? el('p', { className: 'origin', textContent: `From ${spell.granted_by || character.Class['Sub-Class']}` }) : null);
+  // Printing leaves out spells that aren't known, and can leave out those that aren't prepared.
+  card.dataset.known = spell.known;
+  card.dataset.ready = isReady(spells, spell);
+  return card;
 }
 
 // Set into the frame opposite the title.
@@ -642,7 +679,7 @@ function render() {
   const { Race: race, 'Sub-Race': subrace } = c.Race;
   const { Class: charClass, 'Sub-Class': subclass } = c.Class;
   const spells = c['Spell Casting'];
-  document.title = `${c.Name}, ${race} ${charClass}`;
+  nameTab();
 
   // Blanks a value that can't be known until the scores are rolled.
   const known = (value) => (needsScores() ? UNKNOWN : value);
@@ -663,17 +700,21 @@ function render() {
   }));
 
   const stats = c.Stats;
+  const hasShield = c.Equipped.some(({ Slot: slot, Item: item }) => slot === 'Shield' && isSet(item));
   const vitals = el('dl', { className: 'vitals' }, ...[
-    [el('abbr', { title: 'Armour class', textContent: 'AC' }), known(stats['Armour Class'])],
+    [el('abbr', { title: 'Armour class', textContent: 'AC' }), known(stats['Armour Class']), hasShield ? shieldMark() : null],
     ['Initiative', known(signed(stats.Initiative))],
     ['Speed', known(`${stats.Speed}ft`)],
-  ].map(([term, value]) => el('div', { className: 'box' },
-    el('dt', {}, term), el('dd', { textContent: value }))),
-  // Current is left empty to write in.
-  el('div', { className: 'box hit-points' },
-    el('dt', { textContent: 'Hit points' }),
-    el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: 'Current' })),
-    el('dd', {}, el('span', { textContent: known(stats['Max Health']) }), el('small', { textContent: 'Max' }))));
+  ].map(([term, value, mark = null]) => el('div', { className: 'box' },
+    el('dt', {}, term), el('dd', {}, String(value), mark))),
+  // The first half of each is left empty to write in.
+  ...[
+    ['Hit points', 'Current', 'Max', known(stats['Max Health'])],
+    [`Hit dice d${stats['Hit Die']}`, 'Used', 'Total', c.Level],
+  ].map(([term, now, most, value]) => el('div', { className: 'box tally' },
+    el('dt', { textContent: term }),
+    el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: now })),
+    el('dd', {}, el('span', { textContent: value }), el('small', { textContent: most })))));
 
   const look = Object.entries(c.Appearance).filter(([, value]) => isSet(value));
 
@@ -715,7 +756,7 @@ function render() {
     el('header', { className: 'window' },
       el('div', { className: 'title' },
         el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', {}, levelField())),
-        el('h2', { textContent: c.Name })),
+        el('div', { className: 'naming' }, el('h2', {}, nameField()), newNameButton())),
       el('dl', { className: 'locks' },
         lockRow('race', race),
         lockRow('subrace', subrace, { race }),
@@ -739,7 +780,6 @@ function render() {
         el('div', { className: 'combat-row' },
           section('Combat', vitals),
           section('Other stats', facts([
-            ['Hit die', `d${stats['Hit Die']}`],
             ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
             ['Passive Perception', known(stats['Passive Perception'])],
             ['Passive Insight', known(stats['Passive Insight'])],
@@ -760,7 +800,7 @@ function render() {
       features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]]),
       features(['Class features', c['Class Abilities']])),
     panel('Spells',
-      ...(spells.Modifier ? [...spellBoxes(spells, known, c['Spell List']), spellList(spells, c['Spell List'])] : [
+      ...(spells.Modifier ? [...spellBoxes(known, c['Spell List']), spellList(spells, c['Spell List'])] : [
         el('p', {
           className: 'no-spells',
           textContent: `A level ${c.Level} ${charClass} doesn’t cast spells${c['Spell List'].length ? ', but does get this from their race' : ''}.`,
@@ -825,6 +865,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   clearScores();
   picks = {};
+  ownName = '';
   level = 1;
   updateDependents();
   show(readForm(createSeed()));
@@ -846,7 +887,7 @@ form.addEventListener('change', (event) => {
 });
 
 document.getElementById('clear').addEventListener('click', () => {
-  setForm({ level });
+  setForm({ level, name: ownName });
   show(readForm(character.Seed));
 });
 
@@ -877,33 +918,136 @@ document.getElementById('copy').addEventListener('click', async () => {
   }
 });
 
-document.getElementById('download').addEventListener('click', () => {
+// ---------- Printing ----------
+// The layout has an address of its own, so the browser's Back button returns to the sheet.
+const PRINT_HASH = '#print';
+const printCheck = document.getElementById('print-check');
+let unfinished = []; // what the check before printing found
+
+function startPrint() {
+  unfinished = outstanding(character, { unrolled: needsScores() });
+  if (!unfinished.length) {
+    goToPrint();
+    return;
+  }
+  document.getElementById('print-check-list').replaceChildren(...unfinished.map(({ text }) => el('li', { textContent: text })));
+  printCheck.showModal();
+}
+
+function goToPrint() {
+  history.pushState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
+}
+
+function showPrint() {
+  // The layout has its own way to leave out what isn't prepared, so it needs every spell.
+  const filtered = onlyPrepared;
+  onlyPrepared = false;
+  render();
+  onlyPrepared = filtered;
+  openPrint({ sheet, seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared, say });
+}
+
+document.getElementById('print-anyway').addEventListener('click', () => {
+  printCheck.close();
+  goToPrint();
+});
+document.getElementById('print-fix').addEventListener('click', () => {
+  printCheck.close();
+  openTab(unfinished[0].tab);
+  document.getElementById(`tab-${unfinished[0].tab.toLowerCase()}`).focus();
+});
+document.getElementById('print-back').addEventListener('click', () => {
+  history.replaceState(null, '', location.search);
+  closePrint();
+  render();
+  say(`Back to ${character.Name}.`);
+  document.getElementById('print').focus();
+});
+
+function saveFile(text, type, extension) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const fileName = `${character.Name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${extension}`;
+  el('a', { href: url, download: fileName }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  say(`Downloaded ${fileName}.`);
+}
+
+const DOWNLOADS = {
+  json: () => saveFile(JSON.stringify(character, null, 2), 'application/json', 'json'),
+  // The browser makes the PDF, from the same layout as printing.
+  pdf: startPrint,
+  markdown: () => saveFile(toMarkdown(character), 'text/markdown', 'md'),
+};
+
+const downloadButton = document.getElementById('download');
+const downloadMenu = document.getElementById('download-menu');
+const downloadItems = [...downloadMenu.children];
+
+function toggleDownloads(open) {
+  downloadMenu.hidden = !open;
+  downloadButton.setAttribute('aria-expanded', open);
+}
+
+downloadButton.addEventListener('click', () => {
   if (needsScores()) {
     say('Roll the ability scores before downloading.');
     return;
   }
-  const url = URL.createObjectURL(new Blob([JSON.stringify(character, null, 2)], { type: 'application/json' }));
-  const fileName = character.Name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  el('a', { href: url, download: `${fileName}.json` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toggleDownloads(downloadMenu.hidden);
+  if (!downloadMenu.hidden) downloadItems[0].focus();
 });
 
-document.getElementById('print').addEventListener('click', () => window.print());
+for (const item of downloadItems) {
+  item.addEventListener('click', () => {
+    toggleDownloads(false);
+    downloadButton.focus();
+    DOWNLOADS[item.dataset.format]();
+  });
+}
+
+// While the menu is open, its own letters come before the shortcuts for the whole page.
+downloadMenu.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const from = downloadItems.indexOf(event.target);
+  const to = { ArrowUp: from - 1, ArrowDown: from + 1, Home: 0, End: downloadItems.length - 1 }[event.key];
+  const chosen = downloadItems.find((item) => item.textContent[0].toLowerCase() === event.key.toLowerCase());
+  if (to !== undefined) downloadItems[(to + downloadItems.length) % downloadItems.length].focus();
+  else if (chosen) chosen.click();
+  else if (event.key === 'Escape') {
+    toggleDownloads(false);
+    downloadButton.focus();
+  } else return;
+  event.preventDefault();
+  event.stopPropagation();
+});
+
+// Clicking or tabbing away closes it.
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.dropdown')) toggleDownloads(false);
+});
+downloadMenu.addEventListener('focusout', (event) => {
+  if (event.relatedTarget && !event.relatedTarget.closest('.dropdown')) toggleDownloads(false);
+});
+
+document.getElementById('print').addEventListener('click', startPrint);
+
 // Single-key commands, except while a choice is being made from a list.
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   if (document.querySelector('dialog[open]')) return;
-  if (event.target.closest('select, input')) return;
-  const id = SHORTCUTS[event.key.toLowerCase()];
+  if (event.target.closest('select, input:not([type="checkbox"]), [contenteditable]')) return;
+  const id = (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS)[event.key.toLowerCase()];
   if (id) document.getElementById(id).click();
 });
 
-const invert = document.getElementById('invert');
-const isInverted = () => document.documentElement.dataset.theme === 'light';
-invert.setAttribute('aria-pressed', isInverted());
-invert.addEventListener('click', () => {
-  document.documentElement.dataset.theme = isInverted() ? 'dark' : 'light';
-  invert.setAttribute('aria-pressed', isInverted());
+// The button is named after the mode it switches to, not the one in use.
+const otherMode = () => (document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+const nameMode = () => { document.getElementById('other-mode').textContent = otherMode() === 'light' ? 'Light' : 'Dark'; };
+nameMode();
+document.getElementById('mode').addEventListener('click', () => {
+  document.documentElement.dataset.theme = otherMode();
+  nameMode();
   try {
     localStorage.setItem('theme', document.documentElement.dataset.theme);
   } catch {
@@ -911,11 +1055,11 @@ invert.addEventListener('click', () => {
   }
 });
 
-window.addEventListener('popstate', loadFromAddress);
+window.addEventListener('popstate', openAddress);
 
 fillSelect('race', options.races.map((race) => race.name));
 fillSelect('class', options.classes.map((entry) => entry.name));
 fillSelect('background', [...options.backgrounds].sort());
 fillSelect('alignment', options.alignments);
 renderSaved();
-loadFromAddress();
+openAddress();

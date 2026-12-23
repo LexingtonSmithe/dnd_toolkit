@@ -212,7 +212,7 @@ export default [
     "traits": [
       {
         "name": "Natural Illusionist",
-        "description": "You know the minor illusion cantrip, and\nIntelligence is your spellcasting ability for it.\nYou create a sound or an image of an object within 30 feet that lasts for 1 minute.\nThe illusion ends if you dismiss it as an action or cast this spell again.\nA sound can range in volume from a whisper to a scream.\nAn image must be no larger than a 5-foot cube, and can't create sound, light, smell, or any other sensory effect.\nPhysical interaction with the image reveals it to be an illusion, because things can pass through it. A creature can use its action to examine the sound or image, and sees through it with a successful Intelligence (Investigation) check against your spell save DC."
+        "description": "You know the minor illusion cantrip, and Intelligence is your spellcasting ability for it.\nYou create a sound or an image of an object within 30 feet that lasts for 1 minute.\nThe illusion ends if you dismiss it as an action or cast this spell again.\nA sound can range in volume from a whisper to a scream.\nAn image must be no larger than a 5-foot cube, and can't create sound, light, smell, or any other sensory effect.\nPhysical interaction with the image reveals it to be an illusion, because things can pass through it. A creature can use its action to examine the sound or image, and sees through it with a successful Intelligence (Investigation) check against your spell save DC."
       },
       {
         "name": "Speak with small beasts",

@@ -1,0 +1,150 @@
+/* The page for laying out a print. Only in use while that is open, on screen and on paper.
+   A small root sizes everything on the pages as it will be printed, so the controls around them are in pixels. */
+@page { size: A4; margin: 0; }
+:root { font-size: 9px; }
+.menu, #print-view, dialog { font-size: 21.25px; }
+/* As on the sheet, 600 leaves faint lines across the letters at this size, and 800 fills them in. */
+.menu, #status, #print-view, dialog { font-weight: 700; }
+
+.commands button { min-height: 36px; padding: 4px 20px; }
+.prompt { max-width: none; padding: 6px 24px; }
+#print-view { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px; }
+
+#print-list { position: sticky; top: 104px; max-height: calc(100vh - 128px); padding: 0 14px 14px; overflow-y: auto; }
+#print-list > h2 { position: static; margin: 10px 0 6px; padding: 0; }
+#print-list > p { margin-bottom: 12px; }
+#print-list > label { display: block; margin-bottom: 14px; }
+#print-list select { min-height: 36px; padding: 4px 32px 4px 8px; background-position: right 10px center; }
+#print-groups fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+#print-groups legend { width: 100%; padding: 0; border-bottom: 2px solid var(--fore); text-transform: uppercase; }
+#print-groups .check { display: flex; align-items: baseline; min-height: 28px; cursor: pointer; user-select: none; }
+#print-groups .check:hover { background: var(--fore); color: var(--back); }
+#print-groups .check input { flex: none; margin-right: 8px; }
+
+/* Always black on white, whichever mode the site is in */
+.paper, .new-page { color-scheme: light; --back: #fff; --fore: #000; --frame: 6px double #000; background: #fff; color: #000; }
+#print-pages { display: grid; justify-items: center; gap: 24px; min-width: 0; }
+.page { position: relative; width: calc(793px * var(--scale, 1)); height: calc(1122px * var(--scale, 1)); }
+.page:not(.new-page) { outline: 2px solid var(--fore); }
+.paper { font-weight: 600; position: relative; width: 793px; height: 1122px; overflow: hidden; transform: scale(var(--scale, 1)); transform-origin: 0 0; font-size: 1.328125rem; }
+.new-page { display: grid; place-items: center; height: 120px; border: 3px dashed #000; }
+.dragging .new-page { height: 300px; }
+
+/* Boxes */
+.slot { position: absolute; container-type: inline-size; user-select: none; cursor: grab; }
+.slot:focus-visible { outline: 3px dashed #000; outline-offset: 3px; }
+.slot.moving { outline: 3px solid #000; outline-offset: 2px; }
+.slot.moving > .content { opacity: 0.45; }
+.dragging, .dragging * { cursor: grabbing !important; }
+.content, .content > * { height: 100%; }
+.probe { left: 0; top: 0; visibility: hidden; font-size: 1.328125rem; }
+.probe > * { height: auto; }
+.tools { position: absolute; top: -8px; right: 6px; z-index: 2; display: none; gap: 2px; font-size: 16px; line-height: 20px; }
+.slot:hover > .tools, .slot:focus-within > .tools { display: flex; }
+.tools > * { min-width: 22px; min-height: 20px; padding: 0; background: #000; color: #fff; text-align: center; }
+.tools button:hover, .tools button:focus-visible { outline: 2px solid #000; }
+.grip { touch-action: none; }
+.resize { position: absolute; right: -2px; bottom: -2px; z-index: 2; display: none; width: 16px; height: 16px; background: linear-gradient(135deg, transparent 50%, #000 0); cursor: nwse-resize; touch-action: none; }
+.slot:hover > .resize, .slot:focus-within > .resize { display: block; }
+.dragging .slot:not(.moving) > :is(.tools, .resize) { display: none; }
+@media (hover: none) { .slot > .tools { display: flex; } .slot > .resize { display: block; } }
+/* Lines through the edges that are level while resizing. White either side keeps them clear of the frames. */
+.guide { position: absolute; z-index: 3; pointer-events: none; outline: 1px solid #fff; }
+.guide.down { top: 0; bottom: 0; width: 2px; margin-left: -2px; background: repeating-linear-gradient(#000 0 8px, #fff 0 12px); }
+.guide.across { left: 0; right: 0; height: 2px; margin-top: -2px; background: repeating-linear-gradient(90deg, #000 0 8px, #fff 0 12px); }
+.ghost { position: fixed; top: 0; left: 0; z-index: 3; border: 3px dashed #000; outline: 3px dashed #fff; pointer-events: none; }
+
+/* What the boxes hold, fitted to the width of each box instead of the screen */
+.paper .window, .probe .window { padding: 1.3rem 1rem 0.8rem; }
+.slot dt, .slot .score span:first-child { letter-spacing: 0; }
+#box-details { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.5rem 2.5rem; align-items: center; padding: 1rem; }
+#box-details h2 { font-size: 4rem; line-height: 1; overflow-wrap: anywhere; }
+#box-details .locks { row-gap: 0.7rem; }
+#box-details .locks dd { min-height: 0; padding-right: 0; }
+#box-abilities, #box-abilities .abilities { height: 100%; }
+.slot .vitals { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 1.1fr) repeat(2, minmax(0, 1.75fr)); gap: 0.5rem; }
+.slot .circles { grid-auto-flow: column; justify-content: center; }
+.slot .slots:has(thead th:nth-child(4)) .circles { grid-auto-flow: row; }
+.slot .items { padding-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.slot .money { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.slot .equipped { row-gap: 0; }
+#box-portrait { min-height: 0; }
+/* Other styles of border. The usual one stays, unseen, so that nothing moves, with the new line down its middle. */
+#print-view:not([data-borders="double"]) .slot .window { border: 6px solid transparent; }
+#print-view:not([data-borders="double"]) .slot .window::before { content: ""; position: absolute; inset: -4px; border: var(--frame); pointer-events: none; }
+#print-view[data-borders="single"] .slot { --frame: 2px solid #000; }
+#print-view[data-borders="dashed"] .slot { --frame: 2px dashed #000; }
+#print-view[data-borders="dotted"] .slot { --frame: 3px dotted #000; }
+#print-view[data-borders="none"] .slot { --frame: 0 none; }
+.slot .level dd { border: 6px double #000; } /* a circle, not a box */
+/* Rows to write in, tall enough for handwriting */
+.slot .blank-lines :is(tr, td) { padding-bottom: 0; }
+.line { display: block; height: 22px; border-bottom: 2px dotted #000; }
+.flow { columns: 30rem; column-gap: 2.5rem; }
+.flow > * { break-inside: avoid; }
+.trait h4 { margin: 0; padding: 0.2rem 0; font-size: inherit; font-weight: 700; }
+/* Whatever was chosen, beside its label if there is room and otherwise under it */
+.slot .trait-choices label { flex-wrap: wrap; gap: 0 0.75rem; }
+.slot .trait-choices label > .value { flex: 0 1 auto; width: auto; }
+
+@container (max-width: 60rem) {
+  #box-details { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 45rem) {
+  #box-proficiencies .facts { grid-template-columns: minmax(0, 1fr); }
+  #box-weapons tr { display: grid; grid-template-columns: minmax(0, 1fr) 9rem 2.25rem 4rem; padding-bottom: 0.3rem; }
+  #box-weapons tr > :nth-child(n + 4) { padding-right: 0; text-align: right; }
+  #box-weapons tr > :nth-child(5) { grid-area: 2 / 4; }
+  #box-weapons tr > :nth-child(6) { grid-area: 2 / 1 / 3 / 4; padding-left: 1rem; text-align: left; }
+  #box-spell-summary tr { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr) 3.75rem 5.5rem; }
+  #box-spell-summary tr > :nth-child(4) { grid-area: 2 / 2 / 3 / -1; }
+  #box-spell-summary thead :nth-child(4) { display: none; }
+  #box-spell-summary td:last-child { white-space: normal; }
+}
+@container (max-width: 65rem) {
+  .equipped div { grid-template-columns: minmax(0, 1fr); padding-block: 0.35rem; }
+}
+@container (max-width: 50rem) {
+  .equipped { grid-template: none; grid-auto-flow: row; }
+  .equipped div:nth-child(n) { grid-template-columns: 7.25rem minmax(0, 1fr); padding: 0.1rem 0; border: 0; }
+}
+@container (max-width: 31rem) {
+  .slot .vitals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .vitals .box { grid-column: span 2; }
+  .vitals .tally { grid-column: span 3; }
+  .slots:has(thead th:nth-child(6)) { width: 100%; table-layout: fixed; }
+  .slots:has(thead th:nth-child(6)) tr > :first-child { width: 3.25rem; padding-right: 0; }
+  .slots:has(thead th:nth-child(6)) td { min-width: 0; }
+  .slots:has(thead th:nth-child(6)) .circles span { width: 1.2rem; height: 1.2rem; }
+}
+@container (max-width: 17rem) {
+  .window:has(> .bonuses) { padding-inline: 0.6rem; }
+  .bonuses li { gap: 0.35rem; }
+}
+/* Ability scores go across once there is room */
+@container (min-width: 16rem) { .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 36rem) { .abilities { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Thin strokes turn grey when the pages are scaled, so text is heavier in the preview than on paper. Every weight of
+   this font is the same width, so nothing moves. */
+@media screen {
+  .paper { font-weight: 700; }
+  .paper :is(dt, h4, h5, .score span:first-child, .spell-counts th, .slots th) { font-weight: 750; }
+}
+@media screen and (max-width: 850px) {
+  #print-view { grid-template-columns: minmax(0, 1fr); padding: 16px 12px; }
+  #print-list { position: relative; top: auto; max-height: none; }
+  .commands button { padding-inline: 10px; }
+}
+
+@media print {
+  :root { color-scheme: light; --back: #fff; --fore: #000; scrollbar-gutter: auto; }
+  body { background: #fff; }
+  .menu, dialog, #print-list, .new-page, .slot > .tools, .slot > .resize, .ghost { display: none !important; }
+  #print-view, #print-pages { display: block; padding: 0; }
+  .page, .page:not(.new-page) { width: 793px; height: 1122px; outline: none; break-after: page; }
+  .page:nth-last-child(2) { break-after: auto; }
+  .paper { transform: none; }
+  .slot { outline: none !important; }
+  * { print-color-adjust: exact; }
+}

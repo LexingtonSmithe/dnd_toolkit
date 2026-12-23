@@ -16,30 +16,98 @@ function canUse(item, proficiencies) {
   return true;
 }
 
-// Small characters are never handed a random heavy weapon, as they'd struggle with it.
-function pickWeapon(rng, { any, oneHanded }, proficiencies, size, taken) {
-  const options = Object.keys(weapons).filter((name) => {
-    const { category, kind, heavy, twoHanded } = weapons[name];
-    return category === any && kind === 'melee' && canUseWeapon(name, proficiencies)
-      && !(oneHanded && twoHanded) && !(heavy && size === 'Small');
-  });
-  const fresh = options.filter((name) => !taken.has(name));
-  return rng.pick(fresh.length ? fresh : options);
+const isMelee = (name) => weapons[name].kind === 'melee';
+const isOneHanded = (name) => isMelee(name) && !weapons[name].twoHanded;
+const isLight = (name) => isMelee(name) && Boolean(weapons[name].light);
+const isBow = (name) => !isMelee(name) && Boolean(weapons[name].twoHanded); // or a crossbow
+
+// Every two-handed martial weapon is too heavy for a small character, so they hold a versatile one in both hands.
+const needsBothHands = (name, size) => isMelee(name) && Boolean(size === 'Small' ? weapons[name].versatile : weapons[name].twoHanded);
+
+const held = (items) => [...items.keys()].filter((name) => weapons[name]);
+const countOf = (items, test) => held(items).filter(test).reduce((total, name) => total + items.get(name), 0);
+
+// What each fighting style needs. `suits` picks out the weapons it is for, `enough` is how many of
+// them to carry, and `works` checks the rest. Defence is left out, as it goes with anything.
+const STYLES = {
+  'Archery': { suits: isBow, enough: 1 },
+  // Best with a shield. Rangers aren't given one, so they get a single weapon rather than a pair.
+  'Dueling': {
+    suits: isOneHanded,
+    enough: Infinity,
+    works: (items, shieldOffered) => items.has('Shield')
+      || (!shieldOffered && held(items).every((name) => !isMelee(name) || (isOneHanded(name) && items.get(name) === 1))),
+  },
+  'Great Weapon Fighting': { suits: needsBothHands, enough: 1, works: (items) => !items.has('Shield') },
+  'Protection': { suits: isOneHanded, enough: 1, works: (items) => items.has('Shield') },
+  'Two-weapon Fighting': { suits: isLight, enough: 2, works: (items) => !items.has('Shield') },
+};
+
+function suitsStyle(items, style, size, shieldOffered) {
+  if (!STYLES[style]) return true;
+  const { suits, enough, works = () => true } = STYLES[style];
+  const count = countOf(items, (name) => suits(name, size));
+  return count >= (enough === Infinity ? 1 : enough) && works(items, shieldOffered);
 }
 
-// Returns a Map of item name to how many.
-function chooseEquipment(rng, className, proficiencies, size) {
-  const { always, choices } = kits[className];
-  const chosen = choices.map((options) => rng.pick(
-    options.filter((option) => option.every((item) => canUse(item, proficiencies))),
-  ));
+// Whether everything can be used by the same character. Nobody with a shield has a hand free for
+// a two-handed weapon, heavy weapons are too big for small characters, and one bow is plenty.
+function worksTogether(items, size) {
+  const names = held(items);
+  return !(items.has('Shield') && names.some((name) => weapons[name].twoHanded))
+    && !(size === 'Small' && names.some((name) => weapons[name].heavy))
+    && names.filter(isBow).length < 2;
+}
+
+// Random weapons suit the fighting style until there are enough that do. After that, anything
+// goes that works with the rest.
+function pickWeapon(rng, { any, oneHanded }, proficiencies, size, taken, style) {
+  const { suits, enough } = STYLES[style] ?? {};
+  const wanted = suits && countOf(taken, (name) => suits(name, size)) < enough;
+  const options = Object.keys(weapons).filter((name) => {
+    const { category, heavy, twoHanded } = weapons[name];
+    return category === any && isMelee(name) && canUseWeapon(name, proficiencies)
+      && !((oneHanded || taken.has('Shield')) && twoHanded) && !(heavy && size === 'Small');
+  });
+  const suited = wanted ? options.filter((name) => suits(name, size)) : [];
+  const pool = suited.length ? suited : options;
+  const fresh = pool.filter((name) => !taken.has(name));
+  return rng.pick(fresh.length ? fresh : pool);
+}
+
+// Fills in the random weapons. A shield is counted first, since it limits what they can be.
+function gather(rng, list, proficiencies, size, style) {
   const items = new Map();
-  for (const item of [always, ...chosen].flat()) {
+  const add = (name, count) => items.set(name, (items.get(name) || 0) + count);
+  const shield = list.includes('Shield');
+  for (const item of list) {
     const [name, count] = Array.isArray(item) ? item : [item, 1];
-    const picked = name.any ? pickWeapon(rng, name, proficiencies, size, items) : name;
-    items.set(picked, (items.get(picked) || 0) + count);
+    if (name.any) {
+      const taken = shield ? new Map([...items, ['Shield', 1]]) : items;
+      add(pickWeapon(rng, name, proficiencies, size, taken, style), count);
+    } else add(name === 'Longbow' && size === 'Small' ? 'Shortbow' : name, count);
   }
   return items;
+}
+
+// Every way of taking one option from each choice.
+const combinations = (choices) => choices.reduce(
+  (sets, options) => sets.flatMap((set) => options.map((option) => [...set, option])), [[]]);
+
+/**
+ * Returns a Map of item name to how many. Everything in it can be used together, and suits the
+ * fighting style if there is one. A second style is suited too, as long as both can be.
+ */
+function chooseEquipment(rng, className, proficiencies, size, [style, second] = []) {
+  const { always, choices } = kits[className];
+  const open = choices.map((options) => options.filter((option) => option.every((item) => canUse(item, proficiencies))));
+  const shieldOffered = open.flat(2).includes('Shield');
+  // The first is as likely to be any option as another. The rest are only for when it won't do.
+  const first = open.map((options) => rng.pick(options));
+  const all = combinations(open);
+  const kitsToTry = [first, ...rng.sample(all, all.length)].map((chosen) => gather(rng, [always, ...chosen].flat(), proficiencies, size, style));
+  const good = kitsToTry.filter((items) => worksTogether(items, size) && suitsStyle(items, style, size, shieldOffered));
+  return good.find((items) => suitsStyle(items, second, size, shieldOffered)) ?? good[0];
 }
 
 function armourClass(items, mods, scores, { race, className, subclassName, traits }) {
@@ -100,15 +168,15 @@ function reachOf(entry) {
 }
 
 function attack(name, entry, count, mods, { proficient, isMonk, traits, bonus, martialDie }) {
-  const isMelee = entry.kind === 'melee';
+  const melee = entry.kind === 'melee';
   // Monks can use Dexterity with shortswords and simple one-handed melee weapons.
-  const isMonkWeapon = isMonk && isMelee && !entry.twoHanded && !entry.heavy
+  const isMonkWeapon = isMonk && melee && !entry.twoHanded && !entry.heavy
     && (entry.category === 'Simple' || name === 'Shortsword');
   const best = Math.max(mods.Strength, mods.Dexterity);
-  const modifier = entry.finesse || isMonkWeapon ? best : mods[isMelee ? 'Strength' : 'Dexterity'];
+  const modifier = entry.finesse || isMonkWeapon ? best : mods[melee ? 'Strength' : 'Dexterity'];
   const dice = isMonkWeapon ? largerDie(entry.dice, martialDie) : entry.dice;
-  const archery = !isMelee && traits.includes('Fighting Style: Archery') ? 2 : 0;
-  const dueling = isMelee && !entry.twoHanded && traits.includes('Fighting Style: Dueling') ? 2 : 0;
+  const archery = !melee && traits.includes('Fighting Style: Archery') ? 2 : 0;
+  const dueling = melee && !entry.twoHanded && traits.includes('Fighting Style: Dueling') ? 2 : 0;
 
   return {
     'Name': name,
@@ -160,17 +228,22 @@ function averageDamage(name) {
 }
 
 // Splits what is carried into things worn or held ready, and the rest.
-// The hardest-hitting weapon comes first, though a shield calls for a one-handed one.
+// The weapons a fighting style is for come first, then the hardest-hitting.
 // Only the weapon's own dice count, so rolling ability scores never swaps the slots.
-function equip(items) {
-  const byDamage = [...items.keys()].filter((name) => weapons[name])
-    .sort((a, b) => averageDamage(b) - averageDamage(a));
+function equip(items, style, size) {
+  const { suits, enough } = STYLES[style] ?? {};
+  const byDamage = held(items).sort((a, b) => averageDamage(b) - averageDamage(a));
+  // A stack to throw, such as five javelins, is only the main weapon if there is nothing else.
+  const mainFirst = [...byDamage].sort((a, b) => (items.get(a) > 2) - (items.get(b) > 2));
+  const suited = suits ? mainFirst.filter((name) => suits(name, size)) : [];
   const shield = items.has('Shield') ? 'Shield' : undefined;
-  const first = (shield && byDamage.find((name) => !weapons[name].twoHanded)) || byDamage[0];
+  const first = suited[0] ?? mainFirst[0];
+  // Fighting with two weapons takes a second light one, unless the first is already a pair.
+  const pair = enough === 2 && items.get(first) < 2 ? suited[1] : undefined;
   const slots = {
     'Armour': Object.keys(armours).find((name) => items.has(name)),
     'Weapon 1': first,
-    'Weapon 2': byDamage.find((name) => name !== first),
+    'Weapon 2': pair ?? byDamage.find((name) => name !== first),
     'Shield': shield,
     'Magic item 1': undefined,
     'Magic item 2': undefined,
@@ -186,6 +259,6 @@ function equip(items) {
 }
 
 // The details of each kind of weapon carried.
-const weaponsCarried = (items) => [...items.keys()].filter((name) => weapons[name]).map((name) => weapons[name]);
+const weaponsCarried = (items) => held(items).map((name) => weapons[name]);
 
-export { weaponsCarried, chooseEquipment, armourClass, attacks, equip, itemNames };
+export { weaponsCarried, suitsStyle, chooseEquipment, armourClass, attacks, equip, itemNames };

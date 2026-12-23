@@ -10,10 +10,12 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 
 - **Roll a character** makes a new one. Anything picked under Choices is respected; the rest is random.
 - **Lock** beside the race, class, background or alignment keeps it the same when you roll again. It is the same as picking it under Choices.
-- **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again.
+- **Features with a choice**, such as a fighting style or favoured enemy, have one picked at random. Use the dropdown under the feature to change it. Rolling a new character picks again. A fighting style also decides which weapons, armour and shield the character starts with.
 - **Level up** takes the character up a level and makes every choice that comes with it: ability scores or a feat, subclass, spells, expertise and so on. Use the dropdowns on the Features tab to change any of them, or the browser's Back button to undo it. You can also type a level, higher or lower, over the one beside the character's name. Rolling a new character starts again at level 1.
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
 - **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
+- **Name**: click it to type your own. **New name** picks another to suit the race and leaves everything else alone. Clear the name to go back to the one that came with the character. Rolling a new character picks a new name.
+- **Print** first says if anything is unfinished, such as spells still to choose or prepare, then opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. Making Weapons or Spells taller adds blank rows to write in. **Download**, **PDF** goes the same way. The layout is remembered until the browser tab is closed.
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
 
@@ -55,6 +57,7 @@ Both character endpoints accept these optional parameters. Unknown values return
 | Parameter | Values |
 | --- | --- |
 | `race`, `subrace`, `class`, `subclass`, `background`, `alignment` | A name from `/api/options` |
+| `name` | Up to 64 characters. Left out, one is picked to suit the race |
 | `level` | 1 (default) to 20. The same seed at a higher level is the same character, with more added |
 | `stat_generation` | `standard_array` (default), `roll_for_class` or `roll_in_order` |
 | `spells` | How spells are picked: `random` (default), `optimal` for a damage cantrip and the class's best spells first, or `none` to leave them for the player |
@@ -102,7 +105,7 @@ The `optimal` picks are in `public/generator/library/corespells.js`.
 
 ## Shortcuts and font
 
-On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the link, `D` to download the character as JSON, `P` to print and `I` to swap black and white.
+On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the link, `D` to download the character (then `J` for JSON, `P` for PDF or `M` for Markdown), `P` to lay out a print and `M` to switch between dark and light mode. On the print page, press `P` to print, `R` to reset the layout or `B` to go back.
 
 The typeface is Handjet, used under the SIL Open Font License (`public/fonts/handjet-LICENSE.txt`).
 

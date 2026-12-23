@@ -86,7 +86,7 @@ export const kits = {
     choices: [
       [['Mace'], ['Warhammer']],
       [['Scale Mail'], ['Leather Armour'], ['Chain Mail']],
-      [crossbow, [anySimple]],
+      [[anySimple]], // the crossbow in the rules needs both hands, so it doesn't go with a shield
       packs("Priest's", "Explorer's"),
     ],
   },
@@ -105,7 +105,7 @@ export const kits = {
   },
   Monk: {
     always: [['Dart', 10]],
-    choices: [[['Shortsword'], [anySimple]], packs("Dungeoneer's", "Explorer's")],
+    choices: [[['Shortsword'], [{ any: 'Simple', oneHanded: true }]], packs("Dungeoneer's", "Explorer's")],
   },
   Paladin: {
     always: ['Chain Mail', 'A holy symbol'],

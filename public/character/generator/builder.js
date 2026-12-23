@@ -2,7 +2,7 @@ import { createRng, createSeed, rollStatDice } from './utils.js';
 import {
   ABILITIES, SKILLS, MAX_LEVEL, proficiencyBonus, modifier, skillModifiers, savingThrows,
 } from './character.js';
-import { chooseEquipment, armourClass, attacks, equip, itemNames, weaponsCarried } from './equipment.js';
+import { chooseEquipment, armourClass, attacks, equip, itemNames, weaponsCarried, suitsStyle } from './equipment.js';
 import { spellLimits } from './spellcasting.js';
 import { SPELL_CHOICES, createSpellList, freeSpellList, learnCantrips, racialSpells } from './spelllist.js';
 import { CHOICE_NAMES, OptionError, createChooser, chooseTrait, settleTrait, settleFromSpells } from './choices.js';
@@ -21,7 +21,7 @@ import appearances from './library/appearances.js';
 const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const STAT_METHODS = ['standard_array', 'roll_for_class', 'roll_in_order'];
 const OPTION_NAMES = [
-  'seed', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
+  'seed', 'name', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'scores',
   'spells',
   ...CHOICE_NAMES,
 ];
@@ -37,6 +37,9 @@ const LATER_STYLES = {
   Ranger: { level: 2, styles: ['Archery', 'Defence', 'Dueling', 'Two-weapon Fighting'] },
 };
 const SECOND_STYLE_LEVEL = 10; // for champions
+const styleOf = (trait) => trait.name.split(': ')[1];
+const allStyles = classes.find((entry) => entry.name === 'Fighter').choose_one;
+const laterStyles = (className) => allStyles.filter((style) => LATER_STYLES[className].styles.includes(styleOf(style)));
 
 const byName = (list, name) => list.find((entry) => entry.name === name);
 const isEvil = (alignment) => alignment.Alignment.endsWith('Evil');
@@ -131,6 +134,9 @@ function chooseName(rng, race) {
   return `${rng.pick(first)} ${rng.pick(last)}`.trim();
 }
 
+// A fresh name to suit a race, for a character who already has one.
+const rollName = (raceName) => chooseName(createRng(createSeed()), byName(races, raceName));
+
 function chooseAppearance(rng, race, subrace) {
   const inches = rng.int(race.min_height * 12, race.max_height * 12 + 11);
   const appearance = {
@@ -182,14 +188,13 @@ function describeTrait(trait, level) {
 function chooseLaterTraits(chooser, stream, known, charClass, subclass, settle) {
   const traits = [];
   const improvements = improvementsFor(charClass.name).filter((from) => from <= known.level);
-  const styles = classes.find((entry) => entry.name === 'Fighter').choose_one;
-  const chooseStyle = (choice, options, reserved) => chooseTrait(chooser, stream(choice), { choice, choose_one: options, reserved });
+  const chooseStyle = (choice, options, more) => chooseTrait(chooser, stream(choice), { choice, choose_one: options, ...more });
   const later = LATER_STYLES[charClass.name];
   known.modsAt = { 1: { ...modifiers(known.scores) } };
 
   for (let now = 2; now <= known.level; now++) {
     if (later?.level === now) {
-      traits.push(chooseStyle('fighting_style', styles.filter((style) => later.styles.includes(style.name.split(': ')[1]))));
+      traits.push(chooseStyle('fighting_style', laterStyles(charClass.name)));
     }
     const gained = [...classFeatures[charClass.name], ...((subclass && subclassFeatures[subclass.name]) || [])]
       .filter((trait) => trait.level === now);
@@ -201,7 +206,9 @@ function chooseLaterTraits(chooser, stream, known, charClass, subclass, settle) 
       if (!known.skills.includes(skill)) known.skills.push(skill);
     }
     if (subclass?.name === 'Champion' && now === SECOND_STYLE_LEVEL) {
-      const second = chooseStyle('fighting_style_2', styles, [known.style]);
+      const others = allStyles.filter((style) => styleOf(style) !== known.style);
+      const suited = others.filter((style) => suitsStyle(known.equipment, styleOf(style), known.size, true));
+      const second = chooseStyle('fighting_style_2', allStyles, { suited: suited.length ? suited : others, reserved: [known.style] });
       traits.push({ ...second, name: second.name.replace('Fighting Style', 'Additional Fighting Style') });
     }
     if (improvements.includes(now)) {
@@ -340,7 +347,6 @@ function createCharacter(options = {}) {
 
   const chooser = createChooser(options, stream);
   const proficiencies = unique(...[...raceParts, ...classParts].map((part) => part.starting_proficiencies || []));
-  const equipment = chooseEquipment(stream('equipment'), charClass.name, proficiencies, race.size);
 
   // What the character has so far. Settling a feature can add to it, or depend on it.
   const known = {
@@ -348,7 +354,7 @@ function createCharacter(options = {}) {
     className: charClass.name,
     priority: charClass.stat_weighting,
     casts: castsSpells(charClass, level),
-    weapons: weaponsCarried(equipment),
+    size: race.size,
     scores,
     skills: proficientSkills,
     laterSkills: [],
@@ -371,6 +377,12 @@ function createCharacter(options = {}) {
     ? { ...charClass, reserved: [chooser.picked('fighting_style_2')] } : charClass;
   const firstAbilities = chooseTraits(chooser, stream('class traits'), [styled, ...classParts.slice(1)]).map(grow).map(settle);
   known.style = firstAbilities.find((trait) => trait.name.startsWith('Fighting Style: '))?.name.split(': ')[1];
+  // Paladins and rangers learn a style at level 2, but start with what suits the one they are heading for.
+  const style = known.style ?? (LATER_STYLES[charClass.name]
+    && (options.fighting_style || styleOf(stream('fighting_style').pick(laterStyles(charClass.name)))));
+  const equipment = chooseEquipment(stream('equipment'), charClass.name, proficiencies, race.size, [style, options.fighting_style_2]);
+  known.equipment = equipment;
+  known.weapons = weaponsCarried(equipment);
   const settled = [...firstAbilities, ...chooseLaterTraits(chooser, stream, known, charClass, subclass, settle)];
   const mods = known.modsAt[level];
   const list = spellList(seed, options, known, charClass, subclass, settled);
@@ -415,11 +427,11 @@ function createCharacter(options = {}) {
     martialDie: `1d${by(level, [[1, 4], [5, 6], [11, 8], [17, 10]])}`,
   };
   const armour = armourClass(equipment, mods, scores, wearer);
-  const { equipped, backpack } = equip(equipment);
+  const { equipped, backpack } = equip(equipment, style, race.size);
 
   return {
     'Seed': seed,
-    'Name': chooseName(stream('name'), race),
+    'Name': options.name?.trim() || chooseName(stream('name'), race),
     'Level': level,
     'Race': {
       'Race': race.name,
@@ -493,4 +505,4 @@ function listOptions() {
   };
 }
 
-export { readOptions, createCharacter, listOptions, suggestAbility, CHOICE_NAMES, SPELL_PICKS, OptionError };
+export { readOptions, createCharacter, rollName, listOptions, suggestAbility, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, OptionError };

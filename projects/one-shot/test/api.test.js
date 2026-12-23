@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, statblock, threats, tones, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -26,8 +26,47 @@ test('data tables are consistent', () => {
   const variants = new Set(hazards.flatMap((h) => h.variants.map((v) => v.id)));
   for (const s of settings) for (const h of s.hazards) assert.ok(variants.has(h), `${s.id}: ${h}`);
   for (const f of factions) {
-    assert.deepEqual(f.members.map((m) => String(m.tier)), Object.keys(levels), f.id);
-    for (const m of f.members) assert.ok(CR_XP[m.cr], `${m.name} CR ${m.cr}`);
+    for (const level of Object.keys(levels)) assert.ok(f.members.some((m) => String(m.tier) === level), `${f.id} ${level}`);
+    for (const m of f.members) {
+      const block = statblock(m.block ?? m.name);
+      assert.ok(block, m.name);
+      assert.ok(CR_XP[block.cr], `${m.name} CR ${block.cr}`);
+    }
+  }
+  for (const list of [factions, goals, hooks, settings, tones, challenges, npcs.villains, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
+  for (const { items, allyBlock } of Object.values(levels)) {
+    assert.ok(statblock(allyBlock));
+    for (const [rarity, count] of Object.entries(items)) assert.ok(treasure[rarity].items.length > count);
+  }
+});
+
+test('every stat block is complete', () => {
+  for (const f of factions) for (const m of f.members) {
+    const b = statblock(m.block ?? m.name);
+    assert.ok(b.ac > 0 && b.hp > 0 && b.actions.length, b.name);
+    assert.ok(b.scores.length === 6 && b.scores.every((n) => n > 0), b.name);
+    for (const key of ['kind', 'armour', 'dice', 'speed', 'senses', 'languages']) assert.ok(b[key], `${b.name} ${key}`);
+    assert.doesNotMatch(JSON.stringify(b), /undefined|NaN|\bXP\b/, b.name);
+  }
+});
+
+test('every placeholder in the library is filled in', () => {
+  const shots = [];
+  const each = (key, list, extra) => { for (const { id } of list) shots.push(oneShot({ [key]: id, ...extra })); };
+  each('setting', settings); each('goal', goals); each('hook', hooks); each('tone', tones); each('faction', factions);
+  each('guardianPick', rooms.guardianTactics); each('challengePick', challenges); each('setbackPick', rooms.setbacks);
+  each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', npcs.villains);
+  for (let i = 0; i < 40; i++) shots.push(oneShot({ seed: `fill${i}`, rerolls: { villain: i, title: i } }));
+  for (const shot of shots) assert.doesNotMatch(JSON.stringify(shot), /\{\{|\[\w+\](?!\()|undefined/);
+});
+
+test('enemies that cannot talk are never given anything to say', () => {
+  const wits = new Set([...rooms.guardianTactics, ...rooms.climaxTactics, ...rooms.setbacks, ...challenges].filter((e) => e.wits).map((e) => e.id));
+  for (const { id: faction } of factions.filter((f) => f.mindless)) for (let i = 0; i < 40; i++) {
+    for (const room of oneShot({ faction, seed: `dull${i}` }).rooms) {
+      assert.ok(!wits.has(room.choice.value), `${faction} ${room.choice.value}`);
+      assert.ok(!room.choice.options.some((o) => wits.has(o.id)));
+    }
   }
 });
 
@@ -94,7 +133,8 @@ test('locking what was rolled changes nothing', () => {
     const extra = { seed: `lock${i}`, rerolls: { hazard: i % 7, challenge: i % 13, reward: i % 11 } };
     const rolled = oneShot(extra);
     const pins = {
-      ...Object.fromEntries(['setting', 'faction', 'goal'].map((k) => [k, rolled.setup[k].id])),
+      ...Object.fromEntries(['setting', 'faction', 'goal', 'tone'].map((k) => [k, rolled.setup[k].id])),
+      villain: rolled.setup.villain.type.id, hook: rolled.rooms[0].hook.id,
       time: rolled.rooms[0].time.id, hazard: rolled.rooms[2].hazard.id,
       challenge: rolled.rooms[1].type, reward: rolled.rooms[4].type,
     };
@@ -104,9 +144,10 @@ test('locking what was rolled changes nothing', () => {
 });
 
 test('rerolls work through every ending and challenge', () => {
-  const seen = (key, n) => new Set(Array.from({ length: n }, (_, i) => oneShot({ rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
-  assert.equal(seen('reward', 9), 9);
-  assert.equal(seen('challenge', 12), 12);
+  const seen = (key, n, extra) => new Set(Array.from({ length: n }, (_, i) => oneShot({ ...extra, rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
+  const faction = 'goblins';
+  assert.equal(seen('reward', rooms.rewards.length, { faction }), rooms.rewards.length);
+  assert.equal(seen('challenge', challenges.length, { faction }), challenges.length);
 });
 
 test('rooms can be swapped and the title typed', async () => {
@@ -180,9 +221,9 @@ test('NPC setting and mood shape the character', async () => {
   for (const n of [shot.setup.patron, shot.setup.villain, shot.rooms[1].challenge.npc]) assert.equal(n.setting.id, shot.setup.setting.id);
 });
 
-test('there is something to read out in every room before the last', () => {
+test('there is something to read out in every room', () => {
   for (const challenge of ['puzzle', 'roleplay']) {
-    for (const room of oneShot({ challenge }).rooms.slice(0, 4)) assert.ok(room.readAloud.length > 40, room.key);
+    for (const room of oneShot({ challenge }).rooms) assert.ok(room.readAloud.length > 40, room.key);
   }
 });
 

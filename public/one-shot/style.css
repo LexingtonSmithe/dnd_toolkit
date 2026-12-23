@@ -1,44 +1,111 @@
 /* Only what is particular to one-shots. The shared look is in kit/kit.css. */
 .locks { align-content: center; }
-.level select { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 50%; background-image: none; font-size: inherit; line-height: 1; text-align: center; text-align-last: center; }
-.level select:enabled:hover, .level select:focus-visible { background-image: none; }
-.wide { grid-column: 1 / -1; }
+.level select, .boxes select { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background-image: none; font-size: inherit; line-height: 1; text-align: center; text-align-last: center; }
+.level select { border-radius: 50%; }
+:is(.level, .boxes) select:is(:enabled:hover, :focus-visible) { background-image: none; }
+.group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
 
-.boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
-.boxes .box { align-content: space-between; }
-.boxes dd { font-size: 2rem; }
-.jotter { min-height: 9rem; }
+/* The numbers under the title */
+.boxes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.boxes .box { align-content: space-between; gap: 0.2rem; }
+.boxes dd { width: 100%; font-size: 1.6rem; }
 
-.stack { display: grid; gap: 0.8rem; align-content: start; }
-.stack p { max-width: 75ch; }
-/* A person's details, read down two columns */
-.person { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 2.5rem; }
-.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
-.swap select { flex: 1; min-width: 12rem; }
+/* A room is a column of boxes. Two that belong together sit side by side at the same height. */
+.panel { grid-template-columns: minmax(0, 1fr); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.stack { display: grid; gap: 0.7rem; align-content: start; }
+.stack > .locks { grid-template-columns: minmax(0, 1fr); }
+.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; }
+.swap select { flex: 1; min-width: 12rem; max-width: 34rem; }
+.swap p:first-of-type { margin-left: auto; }
 .read { border-left: var(--frame); padding-left: 0.8rem; }
 .read p + p { margin-top: 0.7rem; }
 .rule { border: 2px solid var(--fore); padding: 0.4rem 0.6rem; }
-.rule b, .lead b { font-weight: 750; letter-spacing: 0.05em; }
-.number { text-align: right !important; }
+.rule b, .lead b, .swap b, .who b, .statblock b { font-weight: 750; letter-spacing: 0.05em; }
+.who { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; }
+/* Read down, a column at a time */
+.person { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem 2rem; padding: 0.3rem 0; }
+textarea { display: block; width: 100%; min-height: 10rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
+textarea::placeholder, input::placeholder { color: inherit; opacity: 0.6; }
+.tracker td:last-child input::placeholder { color: transparent; }
+textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 .wording { margin-top: 0.75rem; }
-.wording textarea { display: block; width: 100%; min-height: 14rem; margin: 0.5rem 0; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
-.wording textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
+.panel > .wording { margin-top: 0; }
+.wording textarea { min-height: 14rem; margin: 0.5rem 0; }
 
-@media screen and (max-width: 850px) {
-  .person { grid-template-columns: minmax(0, 1fr); }
+/* Anything that can be rolled */
+.dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+
+.together { white-space: nowrap; }
+
+/* Stat blocks */
+.statblock > p { margin-bottom: 0.7rem; }
+.scores { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+.scores .box { align-content: start; }
+.scores dd { font-size: 2rem; }
+.scores .dice { width: 100%; text-decoration-thickness: 2px; }
+.scores .score { font-size: inherit; }
+.scores .box:nth-child(-n + 2) { align-content: space-evenly; background: var(--fore); color: var(--back); }
+.columns { columns: 2; column-gap: 2.5rem; }
+.columns > * { margin-bottom: 0.6rem; }
+.columns > :last-child { margin-bottom: 0; }
+.columns .group { margin-bottom: 0.4rem; }
+.entry { white-space: pre-line; }
+.entries, .lines, .columns > .lead { break-inside: avoid; }
+
+/* Tracker */
+.turns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; }
+.turns p { margin-left: auto; }
+.tracker td, .tracker th { vertical-align: middle; padding-block: 0.1rem; }
+.tracker input { width: 100%; min-width: 0; min-height: 0; padding: 0.1rem 0.3rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; }
+.tracker input:focus { outline: none; background: var(--fore); color: var(--back); }
+.tracker :is(th, td):first-child { width: 3.6rem; }
+.tracker :is(th, td):nth-child(3) { width: 2.8rem; }
+.tracker :is(th, td):nth-child(4) { width: 8.2rem; }
+.tracker :is(th, td):last-child { width: 45%; }
+.hp { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.hp input { width: 3.6rem; }
+.tracker .acting th { background: var(--fore); color: var(--back); padding-left: 0.3rem; }
+.tracker .down th { text-decoration: line-through; }
+
+@media screen and (max-width: 1050px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .person { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 700px) {
+  .swap p:first-of-type { margin-left: 0; }
+  .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
   .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .boxes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .boxes .box { grid-column: span 2; }
+  .boxes .box:nth-child(n + 4) { grid-column: span 3; }
+  .person { grid-template-columns: minmax(0, 1fr); }
+  /* Notes go under the name, so the names have room */
+  .tracker, .tracker :is(thead, tbody) { display: block; }
+  .tracker tr { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 1.8rem 6.6rem; gap: 0.2rem 0.5rem; align-items: center; padding: 0.35rem 0; }
+  .tracker :is(th, td):is(:first-child, :nth-child(n)) { width: auto; padding: 0; }
+  .tracker thead :last-child:is(th) { display: none; }
+  .tracker td:last-child { grid-column: 2 / -1; }
+  .tracker td:last-child input::placeholder { color: inherit; }
+  .hp input { width: 2.8rem; }
 }
 @media print {
-  /* The tabs aren't printed, so each room starts with its name. */
-  .panel::before { content: attr(data-title); grid-column: 1 / -1; font-size: 2rem; line-height: 1; border-bottom: 3px dotted var(--fore); break-after: avoid; }
-  .panel { margin-top: 1rem; }
-  /* Browsers only keep a heading with what follows it outside a grid. */
-  .panel:not(#panel-guardian), .panel[hidden]:not(#panel-guardian) { display: block !important; }
-  .panel:not(#panel-guardian)::before { display: block; }
-  .panel:not(#panel-guardian) > * { margin-top: 1.5rem; }
-  #panel-reward > .window:not(.wide) { display: inline-block; width: 49%; vertical-align: top; }
-  #panel-reward > .window:not(.wide) + .window:not(.wide) { margin-left: 2%; }
-  .swap select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
+  /* The tabs aren't printed, so each room starts with its name. Browsers only keep it with what follows outside a grid. */
+  .panel, .panel[hidden] { display: block !important; margin-top: 1.5rem; }
+  .panel::before { content: attr(data-title); display: block; font-size: 2rem; line-height: 1; border-bottom: 3px dotted var(--fore); break-after: avoid; }
+  .panel > * { margin-top: 1.4rem; }
+  .panel > .swap { margin-top: 0.4rem; break-after: avoid; }
+  .pair { break-inside: avoid; gap: 1.2rem; }
+  .statblock:has(.columns > :nth-child(9)) { break-inside: auto; } /* the long ones can run on to the next page */
+  .scores, .entry { break-inside: avoid; }
+  select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
+  .swap select { flex: none; width: auto; min-width: 0; }
+  .dice { text-decoration: none; font-weight: inherit; }
+  .boxes dd, .scores dd { font-size: 1.5rem; }
+  .tracker input { border-width: 1px; }
+  textarea { min-height: 14rem; border: 0; }
+  textarea::placeholder, .tracker td input::placeholder { color: transparent; }
 }

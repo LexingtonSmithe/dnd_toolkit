@@ -1,4 +1,4 @@
-import { byId, factions, levels, npcs, settings } from './tables.js';
+import { byId, factions, levels, npcs, settings, statblock } from './tables.js';
 import { newSeed, pick } from './random.js';
 import { render } from './template.js';
 
@@ -19,23 +19,25 @@ export function generateNpc(params) {
   const mood = byId(npcs.moods, params.mood ?? choose('mood', role.moods));
   // Villains and quest givers are not locals, so they keep their own occupations.
   const local = !villain && role.id !== 'patron';
-  const occupations = villain ? npcs.villainOccupations : local ? setting.people.occupations : npcs.occupations;
+  const past = villain ? byId(npcs.villains, params.villain ?? choose('villain', npcs.villains).id) : null;
+  const occupations = local ? setting.people.occupations : npcs.occupations;
   const connection = villain ? setting.people.lair : local ? choose('reason', setting.people.reasons) : setting.people.stake;
   return {
     seed,
     name: villain ? choose('name', npcs.villainNames) : `${chooseApart('first', npcs.firstNames)} ${choose('last', npcs.lastNames)}`,
     role: { id: role.id, name: role.name },
     ancestry,
-    occupation: choose('occupation', occupations),
+    occupation: past ? past.name.toLowerCase() : choose('occupation', occupations),
+    ...(past && { type: { id: past.id, name: past.name } }),
     faction: faction ? { id: faction.id, name: faction.name } : null,
     look: chooseApart('look', npcs.looks),
     mannerism: chooseApart('mannerism', npcs.mannerisms),
     mood,
     setting: { id: setting.id, name: setting.name },
     connection,
-    want: choose('want', villain ? npcs.villainWants : npcs.wants),
+    want: past ? past.want : choose('want', npcs.wants),
     fear: chooseApart('fear', npcs.fears),
     secret: render(chooseApart('secret', npcs.secrets), { factionLower: faction ? faction.name.toLowerCase() : 'enemy' }),
-    suggestedStatblock: levels[level].allyBlock,
+    statblock: statblock(levels[level].allyBlock),
   };
 }

@@ -16,9 +16,13 @@ npm test
 ## The site
 
 - **Generate** makes a new one. Anything picked under Choices, or locked, is kept.
-- **Lock** keeps the goal, setting or enemies when you generate again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
-- **Level**: change the number in the circle (1, 3, 5, 10 or 15). The story stays the same.
+- **Lock** keeps the goal, setting, enemies, tone or villain when you generate again. The hook and time of day have their own locks in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
+- **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
 - **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
+- **Stat blocks**: every enemy has its full stat block, with a reminder of any condition it mentions.
+- **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
+- **Tracker**: rolls initiative for the enemies, keeps the turn order, and tracks hit points. Type `-5` for damage, `+5` to heal, or a number to set it. It survives a refresh.
+- **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
@@ -67,11 +71,14 @@ Fights are sized with the 2024 encounter budgets, which are never shown. Deadly 
 
 ## Changing the content
 
-Everything is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js` and give every faction a member for that tier. Enemies marked `"srd": false` have CRs entered from memory, so check them against the book.
+Everything is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js` and give every faction a member for that tier.
+
+- `wits: true` on a room entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
+- For a new enemy, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
 
 ## Making another app like this
 
-Copy `public/kit/` into it. Nothing in there is about one-shots.
+Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js`, `public/statblock.js` and `public/tracker.js` can go too, if it needs them.
 
 - `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs, dark mode and print.
 - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.
@@ -79,4 +86,4 @@ Copy `public/kit/` into it. Nothing in there is about one-shots.
 
 Start from this app's `index.html`, keep the ids, and put anything particular to the new app in its own `style.css` and `app.js`.
 
-Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site has to stay there.
+Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site, and in the downloads, has to stay there.

@@ -1,11 +1,11 @@
-import { challenges, dangers, factions, goals, hazards, levels, npcs, rooms, settings, threats, times } from './tables.js';
+import { challenges, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, settings, threats, times, tones } from './tables.js';
 
 const choice = (label, entries, fallback) => ({
   type: 'choice', label, fallback,
   options: entries.map((e) => (typeof e === 'string' ? { id: e.toLowerCase(), name: e } : { id: e.id, name: e.name })),
 });
 
-export const REROLLABLE = ['title', 'setting', 'faction', 'goal', 'time', 'hazard', 'patron', 'villain', 'person', 'guardian', 'challenge', 'setback', 'climax', 'reward'];
+export const REROLLABLE = ['title', 'setting', 'faction', 'goal', 'tone', 'hook', 'time', 'hazard', 'patron', 'villain', 'person', 'guardian', 'challenge', 'setback', 'climax', 'reward', 'treasure'];
 
 const level = choice('Party level', Object.keys(levels).map((l) => ({ id: l, name: `Level ${l}` })), '3');
 const partySize = { type: 'integer', label: 'Players', min: 1, max: 8, fallback: 4 };
@@ -20,6 +20,9 @@ export const SCHEMAS = {
   oneshots: {
     level, partySize, danger, threat, setting, faction,
     goal: choice('Their goal', goals),
+    tone: choice('Tone', tones),
+    villain: choice('Villain', npcs.villains),
+    hook: choice('Hook', hooks),
     time: choice('Time of day', times),
     hazard,
     challenge: choice('Room 2', [{ id: 'puzzle', name: 'Puzzle' }, { id: 'roleplay', name: 'Roleplay' }]),
@@ -46,6 +49,7 @@ export const SCHEMAS = {
     ancestry: choice('Ancestry', npcs.ancestries),
     setting,
     mood: choice('Mood', npcs.moods),
+    villain: choice('Villain, for that role', npcs.villains),
     level, faction, seed,
   },
 };

@@ -5,11 +5,20 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
-import { scripts as templates } from './generator/tables.js';
+import { conditionsIn, scripts as templates } from './generator/tables.js';
 import { toMarkdown } from './markdown.js';
+import { rich } from './dice.js';
+import { statBlock } from './statblock.js';
+import { tracker } from './tracker.js';
 
-const FIELDS = ['level', 'partySize', 'danger', 'threat', 'setting', 'faction', 'goal', 'time', 'hazard', 'challenge', 'reward'];
-const WORDING_KEY = 'one-shot-wording';
+const GROUPS = {
+  Party: ['level', 'partySize', 'danger', 'threat'],
+  Story: ['goal', 'setting', 'faction', 'villain', 'tone', 'hook', 'time'],
+  Rooms: ['challenge', 'hazard', 'reward'],
+};
+const FIELDS = Object.values(GROUPS).flat();
+const WORDING_KEY = 'one-shot-scripts';
+const NOTES_KEY = 'one-shot-notes';
 const NEW_LABEL = { guardian: 'New guards', challenge: 'New challenge', setback: 'New setback', climax: 'New fight', reward: 'New ending' };
 
 const form = document.getElementById('options');
@@ -41,7 +50,8 @@ function buildFields() {
     if (usual !== null) select.value = usual;
     return el('label', {}, `${label} `, select);
   };
-  document.getElementById('fields').replaceChildren(...FIELDS.map(field), el('div', { className: 'more' },
+  document.getElementById('fields').replaceChildren(
+    ...Object.entries(GROUPS).flatMap(([name, fields]) => [el('p', { className: 'group', textContent: name }), ...fields.map(field)]), el('div', { className: 'more' },
     el('button', { type: 'button', id: 'clear', textContent: 'Clear choices' })));
   document.getElementById('clear').addEventListener('click', () => {
     setForm({});
@@ -109,11 +119,12 @@ function reroll(part) {
   rerolls[part] = ((rerolls[part] ?? 0) + 1) % 1000;
 }
 
-const wide = (element) => {
-  element.classList.add('wide');
-  return element;
-};
-const lead = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: `${label}: ` }), text);
+/** Two boxes side by side, always the same height. */
+const pair = (...boxes) => el('div', { className: 'pair' }, ...boxes);
+const stack = (...children) => el('div', { className: 'stack' }, ...children);
+const lead = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: label.endsWith('?') ? `${label} ` : `${label}: ` }), rich(text));
+const said = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: `${label}: ` }), el('q', { textContent: text }));
+const reminders = (text) => conditionsIn(text).map(([name, reminder]) => lead(capital(name), reminder));
 const readAloud = (text) => el('div', { className: 'read' }, ...text.split(/\n{2,}/).map((part) => el('p', { textContent: part })));
 
 function levelField() {
@@ -170,45 +181,60 @@ function header() {
     el('dl', { className: 'locks' },
       lock('Goal', 'goal', setup.goal.name, setup.goal.id),
       lock('Setting', 'setting', setup.setting.name, setup.setting.id),
-      lock('Enemies', 'faction', setup.faction.name, setup.faction.id)));
+      lock('Enemies', 'faction', setup.faction.name, setup.faction.id),
+      lock('Tone', 'tone', setup.tone.name, setup.tone.id),
+      lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id)),
+    numbers());
 }
 
-// How dangerous it all is, for checking at the table.
-function threatBox() {
+// The numbers behind every room. The first three can be changed on the spot.
+function numbers() {
   const { settings, difficulty, rooms } = shot;
   const minutes = rooms.reduce((total, room) => total + room.minutes, 20); // with time for the scripts
-  return section('Threat',
-    el('dl', { className: 'boxes' }, box('Players', settings.partySize), box('Usual DC', difficulty.dc),
-      box('Hours', Math.ceil(minutes / 30) / 2)),
-    facts([[`${optionName('danger', settings.danger)} danger, ${settings.threat.name.toLowerCase()}`, settings.threat.summary]]));
+  const change = (label, name, value) => {
+    const { type, min, max, options: list } = options[name];
+    const select = el('select', { name: `quick-${name}`, 'aria-label': label }, ...(type === 'integer'
+      ? Array.from({ length: max - min + 1 }, (_, i) => new Option(min + i, min + i))
+      : list.map((entry) => new Option(entry.name, entry.id))));
+    select.value = value;
+    select.addEventListener('change', () => {
+      form.elements[name].value = select.value;
+      show(readForm(shot.seed), { message: `${label}: ${select.selectedOptions[0].text}.`, focus: `[name="quick-${name}"]` });
+    });
+    return el('div', { className: 'box' }, el('dt', { textContent: label }), el('dd', {}, select));
+  };
+  return el('dl', { className: 'boxes' }, change('Players', 'partySize', settings.partySize), change('Danger', 'danger', settings.danger),
+    change('Threat', 'threat', settings.threat.id), box('Usual DC', difficulty.dc), box('Hours', Math.ceil(minutes / 30) / 2));
 }
 
 // A lock for something that belongs to one room.
 const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
-function premiseBox({ time }) {
-  const { goal, faction, setting, villain } = shot.setup;
-  return section('The premise', roomLock('Time', 'time', time.name, time.id), facts([
-    ['What is going on', `${faction.name} have taken over the ${setting.name.toLowerCase()}.`],
-    ['What they want', `${goal.name}. ${goal.stakes}`],
-    ['Who is behind it', `${villain.name}, ${villain.occupation}. They are in room 4.`],
-  ]));
+function premiseBox({ time, hook }) {
+  const { goal, faction, setting, villain, tone } = shot.setup;
+  return section('The premise', stack(
+    el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id)),
+    lead('What is going on', `${faction.name} have taken over the ${setting.name.toLowerCase()}.`),
+    lead('What they want', `${goal.name}. ${goal.stakes}`),
+    lead('Who is behind it', `${villain.name}, ${villain.occupation}. They are in room 4.`),
+    lead('How to play it', tone.advice)));
 }
 
-function enemyTable(encounter) {
-  return el('table', { className: 'table' },
-    el('thead', {}, el('tr', {}, ...['Enemy', 'No.', 'CR', 'Stat block'].map((heading) => el('th', { scope: 'col', textContent: heading })))),
-    el('tbody', {}, ...encounter.enemies.map((enemy) => el('tr', {},
-      el('th', { scope: 'row', textContent: `${enemy.name}${enemy.leader ? ' (leads)' : ''}` }),
-      el('td', { textContent: enemy.count }), el('td', { textContent: enemy.cr }),
-      el('td', { textContent: `${enemy.statblock}${enemy.inSrd ? '' : ' (not in SRD)'}` })))));
-}
-
-function enemyBox({ encounter, villainRole }) {
-  return wide(section('Enemies', el('div', { className: 'stack' },
-    enemyTable(encounter),
-    villainRole ? el('p', { textContent: villainRole }) : null,
-    encounter.notes.length ? el('p', { textContent: encounter.notes.join(' ') }) : null)));
+// How the enemies fight, beside the tracker, then their stat blocks.
+function fight({ key, encounter, villainRole }) {
+  const { faction, adjust, notes, enemies } = encounter;
+  const blocks = enemies.map((enemy) => enemy.statblock);
+  const terms = reminders(JSON.stringify(blocks.map(({ traits, actions, reactions, legendary }) => [traits, actions, reactions, legendary])));
+  return [
+    section('Running the fight', el('div', { className: 'columns' },
+        lead('How they fight', faction.style),
+        villainRole ? lead('The villain', villainRole) : null,
+        lead('If it’s too easy', adjust.harder), lead('If it’s too hard', adjust.easier),
+        notes.length ? el('p', { textContent: notes.join(' ') }) : null,
+        ...terms)),
+    section('Tracker', tracker({ id: `${shot.seed}:${key}`, enemies, players: shot.settings.partySize })),
+    ...enemies.map((enemy) => statBlock(enemy.statblock, `${enemy.name} × ${enemy.count}`)),
+  ];
 }
 
 // The dropdown swaps in one particular entry. The button rolls another.
@@ -231,39 +257,56 @@ function swap(room) {
     }
   });
   another.dataset.new = room.key;
-  return el('div', { className: 'swap' }, select, another);
+  return el('div', { className: 'swap' }, select, another,
+    el('p', {}, el('b', { textContent: 'Time: ' }), `about ${room.minutes} minutes`), el('p', {}, el('b', { textContent: 'Light: ' }), room.light.toLowerCase()));
 }
 
-// What happens in the room. Who is there goes in boxes of their own underneath.
-function eventBox(room) {
-  const { encounter, challenge, setback, reward, hazard } = room;
-  const parts = [];
-  if (hazard) parts.push(roomLock('Hazard', 'hazard', hazard.category, hazard.id));
-  if (room.readAloud) parts.push(readAloud(room.readAloud));
-  if (encounter) {
-    parts.push(el('p', { textContent: encounter.tactic.text }));
-    if (encounter.specialRule) parts.push(el('p', { className: 'rule' }, el('b', { textContent: `${encounter.threat.name}: ` }), encounter.specialRule));
-  }
-  if (room.clue) parts.push(lead('Clue', room.clue));
-  if (challenge) {
-    parts.push(el('p', { textContent: challenge.text }), ...(challenge.type === 'puzzle'
-      ? [lead('Solution', challenge.solution), lead('Hints', challenge.hints.join(' ')), lead('If they get stuck', challenge.skip)]
-      : [lead('Win them over', challenge.approach), lead('If it goes badly', challenge.fail)]));
-  }
-  if (setback) parts.push(el('p', { textContent: setback.text }), lead('Way out', setback.out), lead('Cost', setback.cost));
-  // Most setbacks already say what the hazard does.
-  if (hazard && !JSON.stringify(setback).includes(hazard.effect)) parts.push(lead(capital(hazard.name), capital(hazard.effect)));
-  if (reward) parts.push(el('p', { textContent: reward.text }), lead('Treasure', reward.treasure), lead('Next adventure', reward.hook));
-  return section(room.name, el('div', { className: 'stack' }, swap(room), ...parts));
+// What to say and what happens.
+function eventBox(title, room, ...rest) {
+  return section(title, stack(readAloud(room.readAloud), ...rest));
 }
 
-const people = (entries) => {
-  const list = facts(entries);
-  list.classList.add('person');
-  return list;
-};
+function entranceBoxes(room) {
+  return pair(eventBox('At the entrance', room, lead(room.encounter.tactic.name, room.encounter.tactic.text)),
+    section('Checks and clues', stack(...room.checks.map((check) => lead(check.name, check.text)))));
+}
 
-function personBox(role, part, person, name) {
+function challengeBoxes(room) {
+  const { challenge } = room;
+  const what = eventBox(room.name, room, lead(challenge.name, challenge.text));
+  return pair(what, challenge.type === 'puzzle'
+    ? section('Solving it', stack(lead('Solution', challenge.solution), ...challenge.hints.map((hint, i) => lead(`Hint ${i + 1}`, hint)),
+      lead('If they get stuck', challenge.skip), lead('What they gain', challenge.gain)))
+    : section('Talking it through', stack(lead('Win them over', challenge.approach), lead('If it goes badly', challenge.fail), lead('What they gain', challenge.gain))));
+}
+
+function setbackBoxes(room) {
+  const { setback, hazard } = room;
+  return pair(eventBox(room.name, room, lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost)),
+    section('Hazard', stack(roomLock('Hazard', 'hazard', hazard.category, hazard.id),
+      lead(capital(hazard.name), capital(hazard.effect)), ...reminders(hazard.effect))));
+}
+
+function climaxBoxes(room) {
+  const { tactic, specialRule, threat } = room.encounter;
+  return pair(eventBox(room.name, room, lead(tactic.name, tactic.text),
+    specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null),
+  section('Use the room', stack(...room.features.map((feature) => lead(feature.name, feature.text)), lead('What they learned', room.leverage))));
+}
+
+function endingBoxes(room) {
+  const { reward, treasure } = room;
+  const another = bracketButton('New treasure', () => {
+    reroll('treasure');
+    show(readForm(shot.seed), { message: 'New treasure.', focus: '[data-new="treasure"]' });
+  });
+  another.dataset.new = 'treasure';
+  return pair(eventBox(room.name, room, lead(reward.name, reward.text), lead('Next adventure', reward.hook)),
+    section('Treasure', stack(lead('Payment', treasure.payment),
+      ...treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text)), el('div', {}, another))));
+}
+
+function personBox(role, part, person, name, ...rest) {
   const another = bracketButton(name, () => {
     reroll(part);
     show(readForm(shot.seed), {
@@ -271,17 +314,19 @@ function personBox(role, part, person, name) {
     });
   });
   another.dataset.new = part;
-  return section(role, el('div', { className: 'stack' },
-    el('p', { textContent: `${person.name}, ${person.ancestry} ${person.occupation}` }), el('div', {}, another),
-    people([
-      ['Looks', `${capital(person.look)}.`],
-      ['Mood', `${person.mood.name}. ${person.mood.text}.`],
-      ['Play them', `${capital(person.mannerism)}.`],
-      [{ villain: 'Why here', patron: 'Their stake' }[part] ?? 'Why they are here', `${capital(person.connection)}.`],
-      ['Wants', `${capital(person.want)}.`],
-      ['Fears', `${capital(person.fear)}.`],
-      ['Secret', `${capital(person.secret)}.`],
-    ])));
+  const details = facts([
+    ['Looks', `${capital(person.look)}.`],
+    ['Mood', `${person.mood.name}. ${person.mood.text}.`],
+    ['Play them', `${capital(person.mannerism)}.`],
+    [{ villain: 'Why here', patron: 'Their stake' }[part] ?? 'Why they are here', `${capital(person.connection)}.`],
+    ['Wants', `${capital(person.want)}.`],
+    ['Fears', `${capital(person.fear)}.`],
+    ['Sounds like', el('q', { textContent: person.mood.say })],
+    ['Secret', `${capital(person.secret)}.`],
+  ]);
+  details.classList.add('person');
+  return section(role, stack(
+    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details, ...rest));
 }
 
 // Kept from one drawing of the sheet to the next, so that it stays open.
@@ -301,8 +346,22 @@ function wordingEditor(label, field, name, help) {
 const introWording = wordingEditor('Edit the intro', introBox, 'intro', '');
 const outroWording = wordingEditor('Edit the outro', outroBox, 'outro', 'Use {{outcomeText}} where the ending depends on whether they won. ');
 
+// Only wording that has been changed is kept, so the standard scripts can improve.
 function keepWording() {
-  store(WORDING_KEY, JSON.stringify({ intro: introBox.value, outro: outroBox.value }));
+  const changed = Object.entries({ intro: introBox.value, outro: outroBox.value }).filter(([name, value]) => value.trim() && value !== standard[name]);
+  store(WORDING_KEY, changed.length ? JSON.stringify(Object.fromEntries(changed)) : null);
+}
+
+// Notes belong to the seed, so each one-shot keeps its own.
+function notesBox() {
+  const { seed } = shot;
+  const field = el('textarea', { value: recall(NOTES_KEY)?.[seed] ?? '', maxLength: 10000, 'aria-label': 'Notes', placeholder: 'Kept in this browser' });
+  field.addEventListener('change', () => {
+    const { [seed]: _old, ...others } = recall(NOTES_KEY) ?? {};
+    const kept = store(NOTES_KEY, JSON.stringify(field.value.trim() ? { ...others, [seed]: field.value } : others));
+    say(kept ? 'Notes kept.' : 'This browser won’t let the page save anything.');
+  });
+  return section('Notes', field);
 }
 
 for (const field of [introBox, outroBox]) {
@@ -314,24 +373,25 @@ for (const field of [introBox, outroBox]) {
 
 // Each room in the order it is played: what to say, what happens, then who is there.
 function render() {
-  const { setup, scripts, rooms } = shot;
+  const { setup, scripts, rooms, attribution } = shot;
   const [entrance, challenge, setback, climax, ending] = rooms;
   const talker = challenge.challenge.npc;
-  const notes = wide(section('Notes'));
-  notes.classList.add('jotter');
   document.title = `${shot.title} - Rapid One-Shot Maker`;
+  document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
-    tabs.panel('guardian',
-      wide(section('Intro script', readAloud(scripts.intro), introWording)),
-      premiseBox(entrance), eventBox(entrance),
-      enemyBox(entrance), wide(personBox('Quest giver', 'patron', setup.patron, 'New quest giver'))),
-    tabs.panel('challenge', wide(eventBox(challenge)),
-      ...(talker ? [wide(personBox('Who they meet', 'person', talker, 'New character'))] : [])),
-    tabs.panel('setback', wide(eventBox(setback))),
-    tabs.panel('climax', wide(eventBox(climax)), enemyBox(climax), wide(personBox('Villain', 'villain', setup.villain, 'New villain'))),
-    tabs.panel('reward', wide(eventBox(ending)),
-      section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure)),
-      wide(el('div', {}, outroWording)), wide(threatBox()), notes));
+    tabs.panel('guardian', swap(entrance),
+      pair(section('Intro script', readAloud(scripts.intro), introWording), premiseBox(entrance)),
+      entranceBoxes(entrance), ...fight(entrance),
+      personBox('Quest giver', 'patron', setup.patron, 'New quest giver', ...setup.patron.answers.map((answer) => lead(answer.name, answer.text)))),
+    tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
+      ...(talker ? [personBox('Who they meet', 'person', talker, 'New character'), statBlock(talker.statblock, `If it comes to a fight: ${talker.name}`)] : [])),
+    tabs.panel('setback', swap(setback), setbackBoxes(setback)),
+    tabs.panel('climax', swap(climax), climaxBoxes(climax), ...fight(climax),
+      personBox('Villain', 'villain', setup.villain, 'New villain',
+        said('At half health', climax.speech.bloodied), said('When they fall', climax.speech.end), lead('If the party loses', climax.defeat))),
+    tabs.panel('reward', swap(ending), endingBoxes(ending),
+      pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
+      outroWording, notesBox()));
 }
 
 // ---------- Events ----------

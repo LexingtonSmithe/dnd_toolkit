@@ -1,4 +1,4 @@
-import { byId, CR_XP, dangers, factions, hazards, levels, rooms, settings, threats } from './tables.js';
+import { byId, CR_XP, dangers, factions, hazards, levels, rooms, settings, statblock, suits, threats } from './tables.js';
 import { newSeed, pick, pickGrouped, stream } from './random.js';
 import { render } from './template.js';
 
@@ -27,6 +27,33 @@ export function difficulty(level, danger, threat) {
 }
 
 export const hazardText = (hazard, diff) => render(hazard.effect, { dc: diff.hazardDc, damage: diff.damage });
+
+// Things a villain gives orders to, rather than is.
+const BEASTS = /beast|dragon|monstrosity|elemental|construct|plant|ooze|aberration/;
+const toMember = (entry) => {
+  const block = statblock(entry.block ?? entry.name);
+  return { ...entry, block, cr: block.cr, beast: entry.beast ?? BEASTS.test(block.type) };
+};
+
+/** Quick ways to change a fight that is going too well or too badly. */
+function adjustments(groups, partySize) {
+  const leader = groups.find((g) => g.leader);
+  const others = groups.filter((g) => !g.leader);
+  const half = Math.floor(leader.member.block.hp / 2);
+  const extra = Math.max(1, Math.floor(partySize / 2));
+  if (!others.length && leader.count > 1) {
+    return {
+      harder: `More arrive at the start of round 3: ${leader.member.name} × ${extra}.`,
+      easier: `Each ${leader.member.name} drops at ${half} damage instead of ${leader.member.block.hp}.`,
+    };
+  }
+  return {
+    harder: others.length
+      ? `More arrive at the start of round 3: ${others.at(-1).member.name} × ${extra}.`
+      : `Once, when it would fall, the ${leader.member.name} gets back up with ${half} hit points.`,
+    easier: `The ${leader.member.name} drops at ${half} damage instead of ${leader.member.block.hp}, ${others.length ? 'and the first other enemy to be hurt runs for it' : 'and never uses its strongest attack twice'}.`,
+  };
+}
 
 function buildGroups({ members, budget, partySize, role, next }) {
   const cost = (m) => CR_XP[m.cr];
@@ -73,7 +100,7 @@ export function generateEncounter(params) {
   const order = dangers.map((d) => d.id);
   const fightDanger = role === 'guardian' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
   const budget = Math.floor(partyBudget(level, partySize, fightDanger) * lever.enemyShare);
-  const members = faction.members.filter((m) => m.tier <= Number(level));
+  const members = faction.members.filter((m) => m.tier <= Number(level)).map(toMember);
   const { groups, spent } = buildGroups({ members, budget, partySize, role, next: stream(seed, `encounter:${role}:${turn}`) });
 
   const values = {
@@ -81,11 +108,10 @@ export function generateEncounter(params) {
     hazard: hazard.name, hazardEffect: hazardText(hazard, diff), goal: 'finish their plan', villain: 'the leader', ...params.values,
   };
   const tactics = role === 'guardian' ? rooms.guardianTactics : rooms.climaxTactics;
-  const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, tactics, turn);
+  const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
   const notes = [];
   if (spent > budget) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
   if (spent < budget * 0.6) notes.push('Light fight: if it feels easy, bring the same group back as a second wave.');
-  if (groups.some((g) => g.member.srd === false)) notes.push('Some stat blocks are not in the free SRD. You need the published book, or swap in another creature of the same CR.');
 
   return {
     seed,
@@ -95,14 +121,15 @@ export function generateEncounter(params) {
     danger: fightDanger,
     threat: { id: lever.id, name: lever.name, summary: lever.summary },
     setting: { id: settingId, name: byId(settings, settingId).name, arena: byId(settings, settingId).arena },
-    faction: { id: faction.id, name: faction.name },
+    faction: { id: faction.id, name: faction.name, style: faction.style },
     enemies: groups.map(({ member, count, leader }) => ({
       name: member.name, count, cr: member.cr,
-      statblock: member.statblock ?? member.name, inSrd: member.srd !== false, beast: Boolean(member.beast), leader,
+      beast: member.beast, leader, statblock: member.block,
     })),
     tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },
     hazard: { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,
+    adjust: adjustments(groups, partySize),
   };
 }

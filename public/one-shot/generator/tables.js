@@ -1,15 +1,28 @@
+import conditions from './library/conditions.js';
 import factions from './library/factions.js';
 import goals from './library/goals.js';
 import hazards from './library/hazards.js';
+import hooks from './library/hooks.js';
 import levels from './library/levels.js';
 import npcs from './library/npcs.js';
 import roomLists from './library/rooms.js';
 import scripts from './library/scripts.js';
 import settings from './library/settings.js';
+import statblocks from './library/statblocks.js';
 import threats from './library/threats.js';
 import times from './library/times.js';
+import tones from './library/tones.js';
+import treasure from './library/treasure.js';
 
-export { factions, goals, hazards, levels, npcs, scripts, settings, threats, times };
+export { conditions, factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, tones, treasure };
+
+const blocks = new Map(statblocks.map((block) => [block.name, block]));
+export const statblock = (name) => blocks.get(name);
+
+/** Reminders for every condition named in the text, as [name, reminder]. */
+export const conditionsIn = (text) => Object.entries(conditions).filter(([name]) => new RegExp(`\\b${name}\\b`, 'i').test(text));
+
+export const ATTRIBUTION = 'This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Stat blocks may have been renamed, and magic items and conditions are shortened.';
 
 export const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const rooms = Object.fromEntries(Object.entries(roomLists)
@@ -18,6 +31,9 @@ export const challenges = [
   ...rooms.puzzles.map((entry) => ({ ...entry, type: 'puzzle' })),
   ...rooms.roleplay.map((entry) => ({ ...entry, type: 'roleplay' })),
 ];
+
+/** Leaves out what needs enemies who can think, if these can't. Anything in `keep` stays. */
+export const suits = (list, faction, keep) => list.filter((entry) => !(entry.wits && faction.mindless) || entry.id === keep);
 
 export const dangers = [
   { id: 'low', name: 'Easy' },

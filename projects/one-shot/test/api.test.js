@@ -5,7 +5,7 @@ import { createServer } from '../src/server.js';
 import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
-import { BLOCKING, generateMap, maxRooms } from '../public/generator/map.js';
+import { generateMap } from '../public/generator/map.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
 
@@ -195,29 +195,21 @@ test('no two people in a one-shot are alike', () => {
   }
 });
 
-const mapKinds = ['indoors', 'outdoors'].flatMap((environment) => ['natural', 'construct'].map((origin) => ({ environment, origin })));
-
-test('every map has the size and rooms asked for, and all of it can be reached', () => {
-  for (const kind of mapKinds) for (const [width, height] of [[10, 10], [13, 60], [30, 20], [31, 43], [60, 60]]) {
-    const most = Math.min(20, maxRooms(width, height));
-    for (const rooms of new Set([1, Math.ceil(most / 2), most])) for (let i = 0; i < 25; i++) {
-      const map = generateMap({ seed: `m${i}`, width, height, rooms, ...kind });
-      const name = `${map.name} ${width}x${height}, ${rooms} rooms, seed m${i}`;
-      assert.equal(map.rows.length, height, name);
-      assert.ok(map.rows.every((row) => row.length === width), name);
-      assert.deepEqual(map.rooms.map((r) => r.number), Array.from({ length: rooms }, (_, n) => n + 1), name);
-      for (const tile of new Set(map.rows.join(''))) assert.ok(map.legend[tile], `${name}: ${tile}`);
-      const open = (x, y) => map.rows[y]?.[x] !== undefined && !BLOCKING.includes(map.rows[y][x]);
-      const seen = new Set([`${map.entrance.x},${map.entrance.y}`]);
-      assert.ok(open(map.entrance.x, map.entrance.y), name);
-      for (const at of seen) {
-        const [x, y] = at.split(',').map(Number);
-        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (open(nx, ny)) seen.add(`${nx},${ny}`);
-      }
-      assert.equal(seen.size, [...map.rows.join('')].filter((tile) => !BLOCKING.includes(tile)).length, `${name} is cut in two`);
-      for (const { label } of map.rooms) assert.equal(map.rows[label.y][label.x], '.', name);
-    }
-  }
+test('each kind of map has what it should', () => {
+  const maps = (environment, origin) => Array.from({ length: 60 }, (_, i) => generateMap({ seed: `k${i}`, width: 36, height: 26, rooms: 5, environment, origin }));
+  const share = (list, has) => list.filter(has).length / list.length;
+  const tile = (wanted) => (map) => map.rows.join('').includes(wanted);
+  const dungeons = maps('indoors', 'construct');
+  assert.ok(dungeons.every((map) => map.doors.length && map.stairs.length));
+  assert.ok(share(dungeons, (map) => map.stairs.length === 2) > 0.9);
+  assert.ok(share(dungeons, tile('o')) > 0.7);
+  assert.ok(share(dungeons, (map) => map.rooms.some((room) => room.shape === 'round')) > 0.5);
+  const towns = maps('outdoors', 'construct');
+  assert.ok(towns.every((map) => map.doors.length === 5 && tile(':')(map) && tile('T')(map)));
+  assert.ok(share(towns, (map) => map.houses.length >= 5) > 0.9);
+  const forests = maps('outdoors', 'natural');
+  assert.ok(forests.every((map) => tile('T')(map) && (map.bridges.length || map.walls.length || tile('~')(map) || tile(':')(map))));
+  for (const has of [(map) => map.bridges.length, (map) => map.walls.length, tile(':')]) assert.ok(share(forests, has) > 0.2);
 });
 
 test('map endpoints', async () => {

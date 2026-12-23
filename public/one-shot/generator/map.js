@@ -1,25 +1,28 @@
 // Battle maps on a square grid. The map is cut into one cell for each room, so the number asked for always fits.
+// Walls are lines between squares, not squares of their own.
 import { newSeed, pick, stream } from './random.js';
+import { buildCave, buildDungeon, buildForest, buildTown } from './map-kinds.js';
 
 export const environments = [{ id: 'indoors', name: 'Indoors' }, { id: 'outdoors', name: 'Outdoors' }];
 export const origins = [{ id: 'natural', name: 'Natural' }, { id: 'construct', name: 'Construct' }];
 
 const FEET = 5; // to a square
-const CELL = 6; // the least a room needs: three squares, its walls and a gap
+const CELL = 6; // the least a room needs: up to five squares and a gap
 
-/** What each kind of map is called, and what its squares are. `solid` fills the space between the rooms. */
+/** What each kind of map is called, how it is made, and what its squares are. */
 const KINDS = {
-  'indoors-natural': { name: 'Cave', solid: '#', tiles: { '#': 'Rock', '.': 'Floor', '~': 'Water', ',': 'Rubble', o: 'Boulder' } },
-  'indoors-construct': { name: 'Dungeon', solid: '#', tiles: { '#': 'Wall', '.': 'Floor', '+': 'Door', ',': 'Rubble', o: 'Pillar' } },
-  'outdoors-natural': { name: 'Woodland', solid: 'T', tiles: { T: 'Trees', '.': 'Open ground', '~': 'Water', ',': 'Undergrowth', o: 'Boulder' } },
-  'outdoors-construct': { name: 'Settlement', solid: '.', tiles: { '#': 'Wall', '.': 'Open ground', '+': 'Door', ':': 'Path', ',': 'Undergrowth', T: 'Tree' } },
+  'indoors-construct': { name: 'Dungeon', build: buildDungeon, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Stairs', o: 'Pillar', '%': 'Rubble' } },
+  'indoors-natural': { name: 'Cave', build: buildCave, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Steps', '~': 'Water', o: 'Boulder', '%': 'Rubble' } },
+  'outdoors-construct': { name: 'Town', build: buildTown, fill: '.', tiles: { ':': 'Street', '.': 'Open ground', _: 'Inside', H: 'House', O: 'Well', T: 'Tree' } },
+  'outdoors-natural': { name: 'Forest', build: buildForest, fill: '.', tiles: { '.': 'Open ground', T: 'Tree', '~': 'Water', '=': 'Bridge', ':': 'Road', o: 'Boulder', '%': 'Rubble', ',': 'Undergrowth' } },
 };
-export const BLOCKING = '#To';
+/** Squares nobody can walk across. */
+export const BLOCKING = '#ToOH~';
 
 /** The most rooms that fit, whatever kind of map it is. */
 export const maxRooms = (width, height) => Math.floor((width - 1) / CELL) * Math.floor((height - 1) / CELL);
 
-const between = (next, min, max) => min + Math.floor(next() * (max - min + 1));
+export const between = (next, min, max) => min + Math.floor(next() * (max - min + 1));
 
 /** Cuts an area into `count` cells, only ever where both sides can still hold their share. */
 function divide(area, count, next) {
@@ -64,24 +67,63 @@ function joinCells(cells, next) {
   });
 }
 
-/** The squares of one room, as a rectangle or a rough blob. Its middle is always open. */
-function shapeRoom(cell, { natural, building }, next) {
-  const space = { width: cell.width - (building ? 3 : 1), height: cell.height - (building ? 3 : 1) };
-  const size = (most) => between(next, Math.max(3, Math.ceil(most * (natural ? 0.8 : 0.6))), most);
-  const [width, height] = [size(space.width), size(space.height)];
-  const x = cell.x + (building ? 1 : 0) + between(next, 0, space.width - width);
-  const y = cell.y + (building ? 1 : 0) + between(next, 0, space.height - height);
-  const label = { x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) };
-  const waves = [2, 3, 5].map((times) => ({ times, turn: next() * Math.PI * 2 }));
-  const inside = (sx, sy) => {
-    if (!natural || Math.abs(sx - label.x) + Math.abs(sy - label.y) <= 1) return true;
-    const [dx, dy] = [(sx + 0.5 - x) / (width / 2) - 1, (sy + 0.5 - y) / (height / 2) - 1];
-    const angle = Math.atan2(dy, dx);
-    return Math.hypot(dx, dy) <= 1 + waves.reduce((sum, wave) => sum + Math.sin(angle * wave.times + wave.turn), -1) * 0.09;
+/** The line between two squares that touch, named after the lower or right-hand one. */
+export const edgeBetween = ([ax, ay], [bx, by]) => (ay === by ? `${Math.max(ax, bx)},${ay},west` : `${ax},${Math.max(ay, by)},north`);
+const readEdge = (edge) => {
+  const [x, y, side] = edge.split(',');
+  return { x: Number(x), y: Number(y), side };
+};
+
+/** The grid while it is being filled in, with what every kind of map needs to do to it. */
+function createBoard(width, height, fill) {
+  const grid = Array.from({ length: height }, () => Array(width).fill(fill));
+  const owner = Array.from({ length: height }, () => Array(width).fill(null)); // the room each square is in
+  const board = {
+    width, height, grid, owner, walls: new Set(), doors: new Set(), stairs: [], bridges: [], houses: [],
+    at: (x, y) => grid[y]?.[x],
+    put: (x, y, tile) => { grid[y][x] = tile; },
+    inner: (x, y) => x > 0 && y > 0 && x < width - 1 && y < height - 1,
+    sides: (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([sx, sy]) => sx >= 0 && sy >= 0 && sx < width && sy < height),
+    around: (x, y) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [x + dx, y + dy])).filter(([ax, ay]) => (ax !== x || ay !== y) && grid[ay]?.[ax] !== undefined),
+    each: (visit) => { for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) visit(x, y, grid[y][x]); },
+    isOpen: (x, y) => grid[y]?.[x] !== undefined && !BLOCKING.includes(grid[y][x]),
+    isLabel: (x, y) => owner[y][x]?.label.x === x && owner[y][x].label.y === y,
+
+    /** The cheapest way from some squares to one that `arrived` accepts. A cost of null can't be crossed. */
+    route(from, arrived, cost) {
+      const cameFrom = new Map();
+      const queue = [from.map((square) => [square, null])]; // by distance, as the costs are small whole numbers
+      for (let distance = 0; distance < queue.length; distance++) {
+        for (const [[x, y], previous] of queue[distance] ?? []) {
+          const key = y * width + x;
+          if (cameFrom.has(key)) continue;
+          cameFrom.set(key, previous);
+          if (arrived(x, y)) {
+            const path = [];
+            for (let step = [x, y]; step; step = cameFrom.get(step[1] * width + step[0])) path.unshift(step);
+            return path;
+          }
+          for (const [nx, ny] of board.sides(x, y)) {
+            const price = cameFrom.has(ny * width + nx) ? null : cost(nx, ny);
+            if (price !== null) (queue[distance + price] ??= []).push([[nx, ny], [x, y]]);
+          }
+        }
+      }
+      throw new Error('No way through the map.');
+    },
+
+    /** Every square that can be walked to from one, as "x,y". */
+    reach([x, y]) {
+      const seen = new Set([`${x},${y}`]);
+      for (const at of seen) {
+        const from = at.split(',').map(Number);
+        for (const to of board.sides(...from)) if (board.isOpen(...to) && !board.walls.has(edgeBetween(from, to))) seen.add(to.join());
+      }
+      return seen;
+    },
+    openCount: () => grid.flat().filter((tile) => !BLOCKING.includes(tile)).length,
   };
-  const squares = [];
-  for (let sy = y; sy < y + height; sy++) for (let sx = x; sx < x + width; sx++) if (inside(sx, sy)) squares.push([sx, sy]);
-  return { cell, x, y, width, height, label, squares };
+  return board;
 }
 
 export function generateMap(params) {
@@ -90,42 +132,8 @@ export function generateMap(params) {
   const environment = params.environment ?? pick(seed, 'map:environment', environments).id;
   const origin = params.origin ?? pick(seed, 'map:origin', origins).id;
   const kind = KINDS[`${environment}-${origin}`];
-  const natural = origin === 'natural';
-  const building = environment === 'outdoors' && !natural;
+  const board = createBoard(width, height, kind.fill);
 
-  const grid = Array.from({ length: height }, () => Array(width).fill(kind.solid));
-  const owner = Array.from({ length: height }, () => Array(width).fill(null)); // the room each square is in
-  const at = (x, y) => grid[y]?.[x];
-  const sides = (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
-  const around = (x, y) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [x + dx, y + dy])).filter(([ax, ay]) => ax !== x || ay !== y);
-
-  /** The cheapest way from some squares to one that `arrived` accepts. A cost of null can't be crossed. */
-  const route = (from, arrived, cost) => {
-    const cameFrom = new Map();
-    const settled = new Set();
-    const queue = [from.map((square) => [square, null])]; // by distance, as the costs are small whole numbers
-    for (let distance = 0; distance < queue.length; distance++) {
-      for (const [[x, y], previous] of queue[distance] ?? []) {
-        const key = y * width + x;
-        if (settled.has(key)) continue;
-        settled.add(key);
-        cameFrom.set(key, previous);
-        if (arrived(x, y)) {
-          const path = [];
-          for (let step = [x, y]; step; step = cameFrom.get(step[1] * width + step[0])) path.unshift(step);
-          return path;
-        }
-        for (const [nx, ny] of sides(x, y)) {
-          if (at(nx, ny) === undefined || settled.has(ny * width + nx)) continue;
-          const price = cost(nx, ny);
-          if (price !== null) (queue[distance + price] ??= []).push([[nx, ny], [x, y]]);
-        }
-      }
-    }
-    throw new Error('No way through the map.');
-  };
-
-  // Rooms, joined up, then numbered outwards from the way in.
   const layout = stream(seed, 'map:layout');
   const cells = divide({ x: 1, y: 1, width: width - 1, height: height - 1 }, count, layout);
   const joins = joinCells(cells, layout);
@@ -137,114 +145,20 @@ export function generateMap(params) {
   ];
   const edge = edges[between(layout, 0, 3)];
   const outer = cells.map((_, i) => i).filter((i) => edge.touches(cells[i]));
-  const order = [outer[between(layout, 0, outer.length - 1)]];
-  const beside = (i) => joins.filter(({ a, b }) => a === i || b === i).map(({ a, b }) => (a === i ? b : a));
-  for (const i of order) for (const other of beside(i)) if (!order.includes(other)) order.push(other);
+  const first = outer[between(layout, 0, outer.length - 1)];
 
-  const shapes = stream(seed, 'map:shapes');
+  // Numbered outwards from the way in.
+  const beside = (i) => joins.filter(({ a, b }) => a === i || b === i).map(({ a, b }) => (a === i ? b : a));
+  const order = [first];
+  for (const i of order) for (const other of beside(i)) if (!order.includes(other)) order.push(other);
   const rooms = order.map((i, position) => ({
-    number: position + 1,
-    ...shapeRoom(cells[i], { natural, building }, shapes),
-    connects: beside(i).map((other) => order.indexOf(other) + 1).sort((a, b) => a - b),
+    number: position + 1, cell: cells[i], connects: beside(i).map((other) => order.indexOf(other) + 1).sort((a, b) => a - b),
   }));
-  for (const room of rooms) {
-    if (building) {
-      for (let y = room.y - 1; y <= room.y + room.height; y++) for (let x = room.x - 1; x <= room.x + room.width; x++) grid[y][x] = '#';
-    }
-    for (const [x, y] of room.squares) {
-      grid[y][x] = '.';
-      owner[y][x] = room;
-    }
-  }
   const pairs = rooms.flatMap((room) => room.connects.filter((n) => n > room.number).map((n) => [room, rooms[n - 1]]));
 
-  const paths = stream(seed, 'map:paths');
-  let entrance;
-  if (building) {
-    // One door to each building, with paths between them.
-    for (const room of rooms) {
-      const [across, down] = [between(paths, 0, room.width - 1), between(paths, 0, room.height - 1)];
-      const [door, step] = [
-        [[room.x + across, room.y - 1], [room.x + across, room.y - 2]],
-        [[room.x + across, room.y + room.height], [room.x + across, room.y + room.height + 1]],
-        [[room.x - 1, room.y + down], [room.x - 2, room.y + down]],
-        [[room.x + room.width, room.y + down], [room.x + room.width + 1, room.y + down]],
-      ][between(paths, 0, 3)];
-      grid[door[1]][door[0]] = '+';
-      room.step = step;
-    }
-    const onGround = (x, y) => ({ '.': owner[y][x] ? null : 3, ':': 1 }[at(x, y)] ?? null);
-    const lay = (path) => path.forEach(([x, y]) => { grid[y][x] = ':'; });
-    const start = edge.start(rooms[0].label);
-    entrance = { x: start[0], y: start[1] };
-    lay(route([start], (x, y) => x === rooms[0].step[0] && y === rooms[0].step[1], onGround));
-    for (const [a, b] of pairs) lay(route([a.step], (x, y) => x === b.step[0] && y === b.step[1], onGround));
-  } else {
-    const rough = grid.map((row) => row.map(() => (natural ? between(paths, 0, 4) : 0))); // makes natural ways wander
-    const open = (x, y) => { grid[y][x] = '.'; };
-    const inner = (x, y) => x > 0 && y > 0 && x < width - 1 && y < height - 1;
-    const nextToOthers = (x, y, a, b) => sides(x, y).some(([nx, ny]) => owner[ny]?.[nx] && ![a, b].includes(owner[ny][nx]));
-    for (const [a, b] of pairs) {
-      const path = route(a.squares, (x, y) => owner[y][x] === b, (x, y) => {
-        if (owner[y][x]) return [a, b].includes(owner[y][x]) ? 1 : null;
-        if (!inner(x, y)) return null;
-        // Keeps clear of other rooms, and doesn't run along the walls of these two.
-        const close = sides(x, y).some(([nx, ny]) => owner[ny][nx]);
-        return (at(x, y) === '.' ? 1 : 2) + rough[y][x] + (nextToOthers(x, y, a, b) ? 40 : close ? 4 : 0);
-      });
-      for (const [x, y] of path) {
-        open(x, y);
-        if (!natural) continue;
-        for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) {
-          if (inner(nx, ny) && !nextToOthers(nx, ny, a, b) && paths() < 0.45) open(nx, ny);
-        }
-      }
-    }
-    // The way in is a straight line, which never leaves the first room's own cell.
-    let [x, y] = edge.start(rooms[0].label);
-    entrance = { x, y };
-    for (; !owner[y][x]; x += edge.step[0], y += edge.step[1]) open(x, y);
-    if (!natural) {
-      const isWall = (wx, wy) => (at(wx, wy) ?? '#') === '#';
-      for (let dy = 1; dy < height - 1; dy++) for (let dx = 1; dx < width - 1; dx++) {
-        if (at(dx, dy) !== '.' || owner[dy][dx] || paths() < 0.2) continue;
-        if (sides(dx, dy).some(([wx, wy]) => wx === entrance.x && wy === entrance.y)) continue; // has a door already
-        const [west, east, north, south] = sides(dx, dy);
-        const fits = (wallA, wallB, wayA, wayB) => isWall(...wallA) && isWall(...wallB)
-          && [wayA, wayB].some(([wx, wy]) => owner[wy][wx]) && [wayA, wayB].every(([wx, wy]) => at(wx, wy) === '.');
-        if (fits(west, east, north, south) || fits(north, south, west, east)) grid[dy][dx] = '+';
-      }
-      grid[entrance.y][entrance.x] = '+';
-    }
-  }
+  const entrance = kind.build({ board, rooms, pairs, edge, next: stream(seed, 'map:build') });
 
-  // Scenery. Anything that blocks the way has open squares all round it, so it can't cut the map in two.
-  const scenery = stream(seed, 'map:scenery');
-  const isLabel = (x, y) => owner[y][x]?.label.x === x && owner[y][x].label.y === y;
-  const isClear = (x, y) => at(x, y) === '.' && !isLabel(x, y) && around(x, y).every(([ax, ay]) => at(ax, ay) !== undefined && !`${BLOCKING}+:`.includes(at(ax, ay)));
-  for (const room of rooms) {
-    const { squares, label } = room;
-    if (natural && squares.length >= 20 && scenery() < 0.4) {
-      const [px, py] = squares[between(scenery, 0, squares.length - 1)];
-      const reach = 1.2 + scenery() * Math.min(2.5, Math.sqrt(squares.length) / 5);
-      for (const [x, y] of squares) if (Math.hypot(x - px, y - py) <= reach && !isLabel(x, y)) grid[y][x] = '~';
-    }
-    if (!natural && !building && room.width >= 7 && room.height >= 7 && scenery() < 0.6) {
-      const places = (size) => [1, ...(size >= 11 && size % 2 ? [(size - 1) / 2] : []), size - 2];
-      for (const down of places(room.height)) for (const across of places(room.width)) {
-        const [x, y] = [room.x + across, room.y + down];
-        if (x !== label.x || y !== label.y) grid[y][x] = 'o';
-      }
-    }
-  }
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const roll = scenery();
-    if (at(x, y) !== '.' || isLabel(x, y) || (building && owner[y][x])) continue;
-    if (roll < 0.05 && (natural || building) && isClear(x, y)) grid[y][x] = building ? 'T' : 'o';
-    else if (roll > (natural || building ? 0.94 : 0.975)) grid[y][x] = ',';
-  }
-
-  const rows = grid.map((row) => row.join(''));
+  const rows = board.grid.map((row) => row.join(''));
   return {
     seed,
     name: kind.name,
@@ -252,8 +166,13 @@ export function generateMap(params) {
     feetPerSquare: FEET,
     legend: Object.fromEntries(Object.entries(kind.tiles).filter(([tile]) => rows.some((row) => row.includes(tile)))),
     rows,
-    entrance: { ...entrance, side: edge.side },
-    rooms: rooms.map(({ number, x, y, width: w, height: h, label, squares, connects }) => (
-      { number, x, y, width: w, height: h, squares: squares.length, label, connects })),
+    entrance: { x: entrance[0], y: entrance[1], side: edge.side },
+    walls: [...board.walls].map(readEdge),
+    doors: [...board.doors].map(readEdge),
+    stairs: board.stairs,
+    bridges: board.bridges,
+    houses: board.houses,
+    rooms: rooms.map(({ number, shape, x, y, width: w, height: h, label, squares, connects }) => (
+      { number, shape, x, y, width: w, height: h, squares: squares.filter(([sx, sy]) => board.isOpen(sx, sy)).length, label, connects })),
   };
 }

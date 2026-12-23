@@ -65,7 +65,14 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 | `origin` | `natural`, `construct` | Random |
 | `rooms` | 1 to 20 | 5, or as many as fit |
 
-The two choices make a cave, a dungeon, a woodland (rooms are clearings) or a settlement (rooms are buildings). Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit returns a 400 error. Room 1 is always nearest the way in.
+| | Natural | Construct |
+| --- | --- | --- |
+| **Indoors** | Cave: chambers of odd shapes and sizes, pools and boulders | Dungeon: square and round rooms, corridors, doors, stairs and pillars |
+| **Outdoors** | Forest: clearings among trees, with some of a river and bridge, a lake, a road and ruins | Town: streets, houses and a well. The rooms are the buildings to go inside |
+
+`rows` has one character for each square, explained by `legend`. Walls are lines between squares: each of `walls` and `doors` is on the `west` or `north` side of the square it names. The edge of solid rock isn't listed as a wall. `stairs`, `bridges` and `houses` give the squares each one covers.
+
+Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit returns a 400 error. Room 1 is always nearest the way in.
 
 ## How threat scales
 

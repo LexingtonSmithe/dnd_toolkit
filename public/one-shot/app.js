@@ -5,7 +5,7 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateMap, maxRooms } from './generator/map.js';
-import { tileSvg, toSvg } from './generator/map-svg.js';
+import { mapKey, toSvg } from './generator/map-svg.js';
 import { newSeed } from './generator/random.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { scripts as templates } from './generator/tables.js';
@@ -375,8 +375,8 @@ function mapChoices() {
 }
 
 function mapBox() {
-  const key = Object.entries(map.legend).map(([tile, name]) => {
-    const sample = drawing(tileSvg(map, tile, INK));
+  const key = mapKey(map, INK).map(({ name, svg }) => {
+    const sample = drawing(svg);
     sample.setAttribute('aria-hidden', 'true');
     return el('li', {}, sample, name);
   });

@@ -4,6 +4,9 @@ import {
   setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
+import { generateMap, maxRooms } from './generator/map.js';
+import { tileSvg, toSvg } from './generator/map-svg.js';
+import { newSeed } from './generator/random.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { scripts as templates } from './generator/tables.js';
 import { toMarkdown } from './markdown.js';
@@ -15,15 +18,19 @@ const NEW_LABEL = { guardian: 'New guards', challenge: 'New challenge', setback:
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
 // Each tab has everything needed to run that room.
-const tabs = createTabs({ guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Rooms');
+const tabs = createTabs({ guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending', map: 'Map' }, 'Rooms and map');
 
-const options = describeOptions().oneshots;
+const { oneshots: options, maps: mapOptions } = describeOptions();
+// The map's own choices, by their names in the address.
+const MAP_FIELDS = { mapWidth: 'width', mapHeight: 'height', mapEnvironment: 'environment', mapOrigin: 'origin', mapRooms: 'rooms', mapSeed: 'seed' };
 // The scripts as they come. One outro covers both endings here, with only the outcome changing.
 const standard = { intro: templates.intro, outro: templates.outro.success.replace('{{goalSuccess}}', '{{outcomeText}}') };
 let shot; // the one-shot on screen
 let title = ''; // the DM's own title, if they have typed one
 let picks = {}; // rooms swapped for a particular entry
 let rerolls = {}; // how many times each part has been rolled again
+let map; // the map on screen
+let mapQuery = {}; // its choices, as they are in the address
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const optionName = (field, id) => options[field].options.find((option) => option.id === id).name;
@@ -44,7 +51,7 @@ function buildFields() {
   document.getElementById('fields').replaceChildren(...FIELDS.map(field), el('div', { className: 'more' },
     el('button', { type: 'button', id: 'clear', textContent: 'Clear choices' })));
   document.getElementById('clear').addEventListener('click', () => {
-    setForm({});
+    setForm(mapQuery); // the map has choices of its own
     show(readForm(shot.seed), { message: 'Choices cleared.' });
   });
 }
@@ -60,11 +67,12 @@ function readForm(seed) {
   Object.assign(query, picks);
   const again = Object.entries(rerolls).map(([part, count]) => `${part}:${count}`).join(',');
   if (again) query.rerolls = again;
-  return query;
+  return { ...query, ...mapQuery };
 }
 
 function setForm(query) {
   title = query.title ?? '';
+  mapQuery = Object.fromEntries(Object.entries(query).filter(([name]) => Object.hasOwn(MAP_FIELDS, name)));
   picks = Object.fromEntries(Object.entries(query).filter(([name]) => name.endsWith('Pick')));
   rerolls = Object.fromEntries((query.rerolls ?? '').split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
   for (const name of FIELDS) form.elements[name].value = query[name] ?? options[name].default ?? '';
@@ -75,14 +83,22 @@ function setForm(query) {
 /** The address always describes what is on screen, so it can be shared. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   const wording = {};
+  const [forShot, forMap] = [{}, {}];
+  for (const [name, value] of Object.entries(query)) {
+    if (Object.hasOwn(MAP_FIELDS, name)) forMap[MAP_FIELDS[name]] = value;
+    else forShot[name] = value;
+  }
   if (introBox.value.trim() && introBox.value !== standard.intro) wording.introTemplate = introBox.value;
   if (outroBox.value.trim() && outroBox.value !== standard.outro) wording.outroTemplate = outroBox.value;
   try {
-    shot = generateOneShot(parse('oneshots', { ...query, ...wording }));
+    const nextShot = generateOneShot(parse('oneshots', { ...forShot, ...wording }));
+    // Until it is rolled again by itself, the map comes from the same seed as the one-shot.
+    map = generateMap(parse('maps', { seed: nextShot.seed, ...forMap }));
+    shot = nextShot;
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     // Every allowed value is too much for the status line, so this only names what was wrong.
-    say(`Not valid: ${Object.keys(error.fields).map((name) => (options[name]?.label ?? name).toLowerCase()).join(', ')}.`);
+    say(`Not valid: ${Object.keys(error.fields).map((name) => ((options[name] ?? mapOptions[name])?.label ?? name).toLowerCase()).join(', ')}.`);
     return false;
   }
   const url = `?${new URLSearchParams({ ...query, seed: shot.seed })}`;
@@ -312,6 +328,62 @@ for (const field of [introBox, outroBox]) {
   });
 }
 
+// ---------- The map ----------
+
+const INK = { fore: 'var(--fore)', back: 'var(--back)' }; // so that it follows dark mode and print
+const drawing = (svg) => document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true);
+const mapSummary = () => `${map.name}, ${map.settings.width} by ${map.settings.height}, ${map.rooms.length} ${map.rooms.length === 1 ? 'room' : 'rooms'}`;
+
+function changeMap(name, value) {
+  const field = MAP_FIELDS[name];
+  const next = { ...mapQuery };
+  if (value === '' || value === String(mapOptions[field].default)) delete next[name];
+  else next[name] = value;
+  // A smaller map can have too little space for the rooms.
+  const size = (key) => Number(next[key] ?? mapOptions[MAP_FIELDS[key]].default);
+  const most = Math.min(mapOptions.rooms.max, maxRooms(size('mapWidth'), size('mapHeight')));
+  const cut = size('mapRooms') > most;
+  if (cut) next.mapRooms = String(most);
+  mapQuery = next;
+  show(readForm(shot.seed), {
+    message: () => `${mapSummary()}.${cut ? ' That is all the rooms that fit.' : ''}`,
+    focus: `#panel-map [name="${name}"]`,
+  });
+}
+
+function mapChoices() {
+  const { width, height } = map.settings;
+  const fields = Object.entries(MAP_FIELDS).filter(([, field]) => field !== 'seed').map(([name, field]) => {
+    const { label, type, min, max, options: list } = mapOptions[field];
+    const most = field === 'rooms' ? Math.min(max, maxRooms(width, height)) : max;
+    const entries = type === 'integer'
+      ? Array.from({ length: most - min + 1 }, (_, i) => new Option(min + i, min + i))
+      : [new Option('Random', ''), ...list.map((entry) => new Option(entry.name, entry.id))];
+    const select = el('select', { name }, ...entries);
+    select.value = type === 'integer' ? String(map.settings[field]) : mapQuery[name] ?? '';
+    select.addEventListener('change', () => changeMap(name, select.value));
+    return el('label', {}, `${label} `, select);
+  });
+  const another = bracketButton('New map', () => {
+    mapQuery = { ...mapQuery, mapSeed: newSeed() };
+    show(readForm(shot.seed), { message: () => `New map. ${mapSummary()}.`, focus: '#new-map' });
+  }, { id: 'new-map' });
+  const download = bracketButton('Download map', () => saveFile(toSvg(map), 'image/svg+xml', `${shot.title} map`, 'svg'));
+  const box = wide(section('Map choices', el('div', { className: 'fields' }, ...fields), el('div', { className: 'map-actions' }, another, download)));
+  box.classList.add('screen-only');
+  return box;
+}
+
+function mapBox() {
+  const key = Object.entries(map.legend).map(([tile, name]) => {
+    const sample = drawing(tileSvg(map, tile, INK));
+    sample.setAttribute('aria-hidden', 'true');
+    return el('li', {}, sample, name);
+  });
+  return wide(section(map.name, el('div', { className: 'map' }, drawing(toSvg(map, INK))),
+    el('ul', { className: 'key' }, ...key, el('li', { textContent: `1 square = ${map.feetPerSquare} ft` }))));
+}
+
 // Each room in the order it is played: what to say, what happens, then who is there.
 function render() {
   const { setup, scripts, rooms } = shot;
@@ -331,7 +403,8 @@ function render() {
     tabs.panel('climax', wide(eventBox(climax)), enemyBox(climax), wide(personBox('Villain', 'villain', setup.villain, 'New villain'))),
     tabs.panel('reward', wide(eventBox(ending)),
       section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure)),
-      wide(el('div', {}, outroWording)), wide(threatBox()), notes));
+      wide(el('div', {}, outroWording)), wide(threatBox()), notes),
+    tabs.panel('map', mapChoices(), mapBox()));
 }
 
 // ---------- Events ----------
@@ -341,6 +414,7 @@ form.addEventListener('submit', (event) => {
   title = '';
   picks = {};
   rerolls = {};
+  delete mapQuery.mapSeed;
   show(readForm(), { message: begins });
 });
 

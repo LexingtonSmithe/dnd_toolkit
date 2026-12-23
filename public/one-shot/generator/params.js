@@ -1,3 +1,4 @@
+import { environments, maxRooms, origins } from './map.js';
 import { challenges, dangers, factions, goals, hazards, levels, npcs, rooms, settings, threats, times } from './tables.js';
 
 const choice = (label, entries, fallback) => ({
@@ -47,6 +48,14 @@ export const SCHEMAS = {
     setting,
     mood: choice('Mood', npcs.moods),
     level, faction, seed,
+  },
+  maps: {
+    width: { type: 'integer', label: 'Width (squares)', min: 10, max: 60, fallback: 30 },
+    height: { type: 'integer', label: 'Height (squares)', min: 10, max: 60, fallback: 20 },
+    environment: choice('Indoors or outdoors', environments),
+    origin: choice('Natural or construct', origins),
+    rooms: { type: 'integer', label: 'Rooms', min: 1, max: 20, fallback: 5 },
+    seed,
   },
 };
 
@@ -104,6 +113,12 @@ export function parse(kind, input) {
   for (const [type, pick, list] of [['challenge', 'challengePick', challenges], ['reward', 'rewardPick', rooms.rewards]]) {
     const entry = list.find((e) => e.id === out[pick]);
     if (entry && out[type] && entry.type !== out[type]) fields[pick] = `Not a ${out[type]}. Leave ${type} out, or pick one that matches.`;
+  }
+  if (kind === 'maps' && !fields.width && !fields.height && !fields.rooms) {
+    const most = maxRooms(out.width, out.height);
+    // The usual number shrinks to fit a small map. A number that was asked for doesn't, without saying so.
+    if (out.rooms > most && [undefined, null, '', 'random'].includes(input.rooms)) out.rooms = most;
+    else if (out.rooms > most) fields.rooms = `A ${out.width} by ${out.height} map has space for ${most} at most.`;
   }
   if (Object.keys(fields).length) throw new ParamError(fields);
   return out;

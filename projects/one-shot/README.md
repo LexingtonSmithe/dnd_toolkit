@@ -19,6 +19,7 @@ npm test
 - **Lock** keeps the goal, setting or enemies when you generate again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). The story stays the same.
 - **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
+- **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. **New map** rolls another with the same choices, and **Download map** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
@@ -41,6 +42,8 @@ Security headers are set in `public/_headers`. The JSON API is not part of the h
 | `GET` or `POST /api/v1/oneshots` | A full one-shot |
 | `GET` or `POST /api/v1/encounters` | One fight, from party level, size, danger and setting |
 | `GET` or `POST /api/v1/npcs` | One person, by role, ancestry, setting, mood and faction |
+| `GET` or `POST /api/v1/maps` | One battle map, as rows of squares with a legend, its rooms and the way in |
+| `GET` or `POST /api/v1/maps/svg` | The same map as an SVG picture |
 | `GET /api/v1/options` | Every option and its allowed values |
 | `GET /api/v1/scripts` | The intro and outro templates |
 | `GET /api/v1/openapi.json` | OpenAPI 3 description |
@@ -50,6 +53,19 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 - `rerolls=guardian:1,reward:2` rolls single parts again and leaves the rest alone.
 - `guardianPick`, `challengePick`, `setbackPick`, `climaxPick` and `rewardPick` swap in one entry. Each room lists its own under `choice`.
 - `introTemplate` and `outroTemplate` replace the scripts.
+
+### Maps
+
+`/api/v1/maps?width=40&height=25&environment=indoors&origin=construct&rooms=6`
+
+| Option | Values | Left out |
+| --- | --- | --- |
+| `width`, `height` | 10 to 60 squares | 30 and 20 |
+| `environment` | `indoors`, `outdoors` | Random |
+| `origin` | `natural`, `construct` | Random |
+| `rooms` | 1 to 20 | 5, or as many as fit |
+
+The two choices make a cave, a dungeon, a woodland (rooms are clearings) or a settlement (rooms are buildings). Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit returns a 400 error. Room 1 is always nearest the way in.
 
 ## How threat scales
 

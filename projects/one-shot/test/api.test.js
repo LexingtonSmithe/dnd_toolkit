@@ -5,6 +5,7 @@ import { createServer } from '../src/server.js';
 import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
+import { BLOCKING, generateMap, maxRooms } from '../public/generator/map.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
 
@@ -192,6 +193,51 @@ test('no two people in a one-shot are alike', () => {
     const cast = [setup.patron, setup.villain, rooms[1].challenge.npc];
     for (const key of ['name', 'look', 'mannerism', 'fear', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
   }
+});
+
+const mapKinds = ['indoors', 'outdoors'].flatMap((environment) => ['natural', 'construct'].map((origin) => ({ environment, origin })));
+
+test('every map has the size and rooms asked for, and all of it can be reached', () => {
+  for (const kind of mapKinds) for (const [width, height] of [[10, 10], [13, 60], [30, 20], [31, 43], [60, 60]]) {
+    const most = Math.min(20, maxRooms(width, height));
+    for (const rooms of new Set([1, Math.ceil(most / 2), most])) for (let i = 0; i < 25; i++) {
+      const map = generateMap({ seed: `m${i}`, width, height, rooms, ...kind });
+      const name = `${map.name} ${width}x${height}, ${rooms} rooms, seed m${i}`;
+      assert.equal(map.rows.length, height, name);
+      assert.ok(map.rows.every((row) => row.length === width), name);
+      assert.deepEqual(map.rooms.map((r) => r.number), Array.from({ length: rooms }, (_, n) => n + 1), name);
+      for (const tile of new Set(map.rows.join(''))) assert.ok(map.legend[tile], `${name}: ${tile}`);
+      const open = (x, y) => map.rows[y]?.[x] !== undefined && !BLOCKING.includes(map.rows[y][x]);
+      const seen = new Set([`${map.entrance.x},${map.entrance.y}`]);
+      assert.ok(open(map.entrance.x, map.entrance.y), name);
+      for (const at of seen) {
+        const [x, y] = at.split(',').map(Number);
+        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (open(nx, ny)) seen.add(`${nx},${ny}`);
+      }
+      assert.equal(seen.size, [...map.rows.join('')].filter((tile) => !BLOCKING.includes(tile)).length, `${name} is cut in two`);
+      for (const { label } of map.rooms) assert.equal(map.rows[label.y][label.x], '.', name);
+    }
+  }
+});
+
+test('map endpoints', async () => {
+  const path = '/api/v1/maps?seed=abc&width=40&height=25&environment=indoors&origin=construct&rooms=6';
+  const { status, body } = await get(path);
+  assert.equal(status, 200);
+  assert.deepEqual(body.settings, { width: 40, height: 25, environment: 'indoors', origin: 'construct', rooms: 6 });
+  assert.deepEqual((await get(path)).body, body);
+  assert.deepEqual((await post('/api/v1/maps', { seed: 'abc', ...body.settings })).body, body);
+  const picture = await fetch(`${base}${path.replace('maps?', 'maps/svg?')}`);
+  assert.equal(picture.headers.get('content-type'), 'image/svg+xml');
+  assert.match(await picture.text(), /^<svg [^>]+>.*<\/svg>$/s);
+  // Choosing what would have been rolled gives the same map.
+  const rolled = (await get('/api/v1/maps?seed=abc')).body;
+  const { environment, origin } = rolled.settings;
+  assert.deepEqual((await get(`/api/v1/maps?seed=abc&environment=${environment}&origin=${origin}`)).body, rolled);
+  assert.equal((await get('/api/v1/maps?width=10&height=10')).body.rooms.length, 1);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps?width=10&height=10&rooms=5')).body.error.fields), ['rooms']);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps/svg?width=9&origin=x&nope=1')).body.error.fields).sort(), ['nope', 'origin', 'width']);
+  assert.equal((await get('/api/v1/options')).body.maps.width.max, 60);
 });
 
 test('bad input gives a clear 4xx', async () => {

@@ -24,6 +24,12 @@
 .wording textarea { display: block; width: 100%; min-height: 14rem; margin: 0.5rem 0; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
 .wording textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
+.map-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; }
+.map svg { display: block; width: 100%; height: auto; max-height: 85vh; }
+.key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; margin-top: 0.8rem; list-style: none; }
+.key li { display: flex; align-items: center; gap: 0.5rem; }
+.key svg { flex: none; width: 1.5rem; height: 1.5rem; }
+
 @media screen and (max-width: 850px) {
   .person { grid-template-columns: minmax(0, 1fr); }
 }
@@ -31,6 +37,7 @@
   .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media print {
+  .map svg { max-height: 220mm; }
   /* The tabs aren't printed, so each room starts with its name. */
   .panel::before { content: attr(data-title); grid-column: 1 / -1; font-size: 2rem; line-height: 1; border-bottom: 3px dotted var(--fore); break-after: avoid; }
   .panel { margin-top: 1rem; }

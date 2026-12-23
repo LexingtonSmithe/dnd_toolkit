@@ -39,7 +39,7 @@ export default [
       },
       {
         "name": "Tools Required",
-        "description": "You cast your artificer spells through your tools, so you must be holding thieves' tools or a type of artisan's tools you are proficient with.\nAfter each long rest you can prepare a new set of 1st-level artificer spells. The number is your Intelligence modifier + half your artificer level, rounded down (minimum of 1).\nYou can cast a prepared spell as a ritual if it has the ritual tag."
+        "description": "You cast your artificer spells through your tools, so you must be holding thieves' tools or a type of artisan's tools you are proficient with.\nAfter each long rest you can prepare a new set of 1st-level artificer spells. The number is your Intelligence modifier (minimum of 1).\nYou can cast a prepared spell as a ritual if it has the ritual tag."
       }
     ],
     "spellcasting":{
@@ -79,7 +79,7 @@ export default [
     "traits": [
       {
         "name": "Rage",
-        "description": "On your turn, you can enter a rage as a bonus action.\nWhile raging, you gain these benefits if you aren't wearing heavy armour:\n* You have advantage on Strength checks and Strength saving throws\n* You gain a +2 bonus to damage rolls for melee weapon attacks using Strength, which increases as you gain levels\n* You have resistance to bludgeoning, piercing, and slashing damage\nYou can't cast spells or concentrate on them while raging.\nYour rage lasts for 1 minute. It ends early if:\n* You are knocked unconscious\n* Your turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then\n* You end it as a bonus action\nAt 1st level you can rage twice before you must finish a long rest."
+        "description": "On your turn, you can enter a rage as a bonus action.\nWhile raging, you gain these benefits if you aren't wearing heavy armour:\n* You have advantage on Strength checks and Strength saving throws\n* You gain a +2 bonus to damage rolls for melee weapon attacks using Strength\n* You have resistance to bludgeoning, piercing, and slashing damage\nYou can't cast spells or concentrate on them while raging.\nYour rage lasts for 1 minute. It ends early if:\n* You are knocked unconscious\n* Your turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then\n* You end it as a bonus action\nYou can rage twice before you must finish a long rest."
       },
       {
         "name": "Unarmoured Defence",
@@ -140,7 +140,7 @@ export default [
     "traits": [
       {
         "name": "Bardic Inspiration",
-        "description": "You can use a bonus action on your turn to choose one creature other than yourself within 60 feet of you who can hear you. That creature gains one Bardic Inspiration die, a d6.\nOnce within the next 10 minutes, the creature can roll the die and add the number rolled to one ability check, attack roll, or saving throw it makes. It can wait until after it rolls the d20 before deciding to use the die, but must decide before the DM says whether the roll succeeds or fails.\nA creature can have only one Bardic Inspiration die at a time.\nYou can use this feature a number of times equal to your Charisma modifier (a minimum of once), and regain any expended uses when you finish a long rest.\nThe die becomes a d8 at 5th level, a d10 at 10th level, and a d12 at 15th level."
+        "description": "You can use a bonus action on your turn to choose one creature other than yourself within 60 feet of you who can hear you. That creature gains one Bardic Inspiration die, a d6.\nOnce within the next 10 minutes, the creature can roll the die and add the number rolled to one ability check, attack roll, or saving throw it makes. It can wait until after it rolls the d20 before deciding to use the die, but must decide before the DM says whether the roll succeeds or fails.\nA creature can have only one Bardic Inspiration die at a time.\nYou can use this feature a number of times equal to your Charisma modifier (a minimum of once), and regain any expended uses when you finish a long rest."
       }
     ],
     "spellcasting":{
@@ -277,7 +277,7 @@ export default [
     "traits": [
       {
         "name": "Second Wind",
-        "description": "You have a limited well of stamina that you can draw on to protect yourself from harm.\nOn your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level.\nOnce you use this feature, you must finish a short or long rest before you can use it again."
+        "description": "You have a limited well of stamina that you can draw on to protect yourself from harm.\nOn your turn, you can use a bonus action to regain hit points equal to 1d10 + 1.\nOnce you use this feature, you must finish a short or long rest before you can use it again."
       },
     ],
     "choice": "fighting_style",
@@ -346,7 +346,7 @@ export default [
       },
       {
         "name": "Martial Arts",
-        "description": "Monk weapons are shortswords and any simple melee weapons that don't have the two-handed or heavy property.\nYou gain these benefits while you are unarmed or wielding only monk weapons, and you aren't wearing armour or wielding a shield:\n* You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes and monk weapons\n* You can roll a d4 in place of their normal damage, and this die changes as you gain monk levels\n* When you use the Attack action with an unarmed strike or a monk weapon on your turn, you can make one unarmed strike as a bonus action"
+        "description": "Monk weapons are shortswords and any simple melee weapons that don't have the two-handed or heavy property.\nYou gain these benefits while you are unarmed or wielding only monk weapons, and you aren't wearing armour or wielding a shield:\n* You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes and monk weapons\n* You can roll a d4 in place of their normal damage\n* When you use the Attack action with an unarmed strike or a monk weapon on your turn, you can make one unarmed strike as a bonus action"
       },
     ],
     "spellcasting":{},
@@ -389,7 +389,7 @@ export default [
       },
       {
         "name": "Lay On Hands",
-        "description": "You have a pool of healing power that replenishes when you take a long rest. With that pool, you can restore a total number of hit points equal to your paladin level x 5.\nAs an action, you can touch a creature and do one of these:\n* Restore a number of hit points to it, up to the amount remaining in your pool\n* Expend 5 hit points from your pool to cure it of one disease or neutralise one poison affecting it\nThis feature has no effect on undead and constructs."
+        "description": "You have a pool of healing power that replenishes when you take a long rest. With that pool, you can restore a total of 5 hit points.\nAs an action, you can touch a creature and do one of these:\n* Restore a number of hit points to it, up to the amount remaining in your pool\n* Expend 5 hit points from your pool to cure it of one disease or neutralise one poison affecting it\nThis feature has no effect on undead and constructs."
       }
     ],
     "spellcasting":{},
@@ -606,11 +606,11 @@ export default [
     "traits": [
       {
         "name": "Spellbook",
-        "description": "You have a spellbook containing six 1st-level wizard spells of your choice.\nWhen you find a wizard spell of 1st level or higher, you can add it to your spellbook if it is of a spell level you can prepare and if you can spare the time to decipher and copy it. For each level of the spell, the process takes 2 hours and costs 50 gp.\nYou can copy a spell from your own spellbook into another book for only 1 hour and 10 gp for each level of the copied spell.\nIf you lose your spellbook, you can use the same procedure to transcribe the spells that you have prepared into a new one."
+        "description": "You have a spellbook containing six 1st-level wizard spells of your choice.\nWhen you find another 1st-level wizard spell, you can add it to your spellbook if you can spare the time to decipher and copy it. The process takes 2 hours and costs 50 gp.\nYou can copy a spell from your own spellbook into another book for only 1 hour and 10 gp.\nIf you lose your spellbook, you can use the same procedure to transcribe the spells that you have prepared into a new one."
       },
       {
         "name": "Arcane Recovery",
-        "description": "Once per day when you finish a short rest, you can choose expended spell slots to recover.\nThe spell slots can have a combined level that is equal to or less than half your wizard level (rounded up), and none of the slots can be 6th level or higher."
+        "description": "Once per day when you finish a short rest, you can recover one expended 1st-level spell slot."
       }
     ],
     "spellcasting":{

@@ -9,11 +9,11 @@ export default [
     "traits": [
       {
         "name": "Dragon Ancestor",
-        "description": "One type of dragon is your ancestor. The damage type associated with it is used by features you gain later.\nYou can speak, read, and write Draconic.\nWhenever you make a Charisma check when interacting with dragons, your proficiency bonus is doubled if it applies to the check."
+        "description": "One type of dragon is your ancestor.\nYou can speak, read, and write Draconic.\nWhenever you make a Charisma check when interacting with dragons, your proficiency bonus is doubled if it applies to the check."
       },
       {
         "name": "Draconic Resilience",
-        "description": "Your hit point maximum increases by 1, and increases by 1 again whenever you gain a level in this class.\nParts of your skin are covered by a thin sheen of dragon-like scales. When you aren't wearing armour, your AC equals 13 + your Dexterity modifier."
+        "description": "Your hit point maximum increases by 1. The hit points on this sheet already include it.\nParts of your skin are covered by a thin sheen of dragon-like scales. When you aren't wearing armour, your AC equals 13 + your Dexterity modifier."
       }
     ]
   },
@@ -43,7 +43,7 @@ export default [
     "traits": [
       {
         "name": "Disciple Of Life",
-        "description": "Your healing spells are more effective. Whenever you use a spell of 1st level or higher to restore hit points to a creature, the creature regains additional hit points equal to 2 + the spell's level."
+        "description": "Your healing spells are more effective. Whenever you use a 1st-level spell to restore hit points to a creature, the creature regains 3 additional hit points."
       },
       {
         "name": "Domain Spell: Bless",
@@ -215,7 +215,7 @@ export default [
     "traits": [
       {
         "name": "Dark One's Blessing",
-        "description": "When you reduce a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier + your warlock level (minimum of 1)."
+        "description": "When you reduce a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier + 1 (minimum of 1)."
       },
       {
         "name": "Patron Spell: Burning Hands",

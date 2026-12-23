@@ -1,6 +1,7 @@
 import { createRng, createSeed } from './utils.js';
 import { OptionError } from './choices.js';
 import { spellLimits } from './spellcasting.js';
+import { spellText } from './spelltext.js';
 import classes from './library/classes.js';
 import { druidCantrips } from './library/choices.js';
 import progression, { HIGH_ELF_CANTRIP, racialCantrips, subclassSpells } from './library/spellcasting.js';
@@ -43,9 +44,10 @@ function racialSpells(traits) {
 }
 
 // The spell list of a character whose class doesn't cast spells: just the free ones.
-function freeSpellList(free) {
+function freeSpellList(free, level) {
   return spells.filter((spell) => free.some((entry) => entry.spell === spell.name)).map((spell) => ({
     ...spell,
+    description: spellText(spell, level, 0),
     prepared: true,
     ritual_casting: false,
     once_a_day: false,
@@ -119,6 +121,7 @@ function createSpellList({ class: className, subclass, level, modifier, natureCa
       .filter((spell) => prepared.has(spell) || available.includes(spell))
       .map((spell) => ({
         ...spell,
+        description: spellText(spell, level, highestSlot(limits)),
         prepared: prepared.has(spell),
         ritual_casting: spell.ritual && (rituals === 'spellbook' || (rituals === 'prepared' && prepared.has(spell))),
         once_a_day: onceADay.includes(spell),

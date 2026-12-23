@@ -13,7 +13,7 @@ export default [
     "traits": [
       {
         "name": "Dwarven Toughness",
-        "description": "Your hit point maximum increases by 1, and it increases by 1 every time you gain a level."
+        "description": "Your hit point maximum increases by 1.\nThe hit points on this sheet already include it."
       }
     ]
   },
@@ -143,7 +143,7 @@ export default [
       },
       {
         "name": "Drow Magic",
-        "description": "You gain these spells as you level up:\n* 1st level: the dancing lights cantrip\n* 3rd level: faerie fire, once between long rests\n* 5th level: darkness, once between long rests\nThese spells use Charisma."
+        "description": "You know the dancing lights cantrip.\nCharisma is your spellcasting ability for it."
       }
     ]
   },
@@ -253,7 +253,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Acid",
-        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 acid damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 acid damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Acid",
@@ -273,7 +273,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Lightning",
-        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 lightning damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 lightning damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Lightning",
@@ -293,7 +293,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Fire",
-        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Fire",
@@ -313,7 +313,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Lightning",
-        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 lightning damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 lightning damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Lightning",
@@ -333,7 +333,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Acid",
-        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 acid damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 5-foot by 30-foot line.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 acid damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Acid",
@@ -353,7 +353,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Fire",
-        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Fire",
@@ -373,7 +373,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Poison",
-        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 poison damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 poison damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Poison",
@@ -393,7 +393,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Fire",
-        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Dexterity saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 fire damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Fire",
@@ -413,7 +413,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Cold",
-        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 cold damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 cold damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Cold",
@@ -433,7 +433,7 @@ export default [
     "traits": [
       {
         "name": "Breath Weapon: Cold",
-        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 cold damage on a failed save, and half as much damage on a successful one.\nThe damage increases to 3d6 at 6th level, 4d6 at 11th level, and 5d6 at 16th level.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
+        "description": "You can use your action to exhale destructive energy in a 15-foot cone.\nEach creature in the area must make a Constitution saving throw. The DC equals 8 + your Constitution modifier + your proficiency bonus.\nA creature takes 2d6 cold damage on a failed save, and half as much damage on a successful one.\nAfter you use your breath weapon, you can't use it again until you complete a short or long rest."
       },
       {
         "name": "Damage Resistance: Cold",

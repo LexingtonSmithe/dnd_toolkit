@@ -378,7 +378,7 @@ export default [
       },
       {
         "name": "Infernal Legacy",
-        "description": "You gain these spells as you level up:\n* 1st level: the thaumaturgy cantrip\n* 3rd level: hellish rebuke, cast as a 2nd-level spell\n* 5th level: darkness\nYou can cast hellish rebuke and darkness once each with this trait, and regain the ability to do so when you finish a long rest.\nCharisma is your spellcasting ability for these spells."
+        "description": "You know the thaumaturgy cantrip.\nCharisma is your spellcasting ability for it."
       }
     ],
     "subraces": []

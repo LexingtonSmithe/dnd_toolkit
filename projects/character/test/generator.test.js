@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import app from '../server.js';
 import { createCharacter, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
 import { SKILLS, modifier } from '../public/generator/character.js';
+import races from '../public/generator/library/races.js';
+import classes from '../public/generator/library/classes.js';
 import subraces from '../public/generator/library/subraces.js';
 import subclasses from '../public/generator/library/subclasses.js';
 import backgrounds from '../public/generator/library/backgrounds.js';
@@ -219,6 +221,15 @@ test('descriptions are laid out in tidy paragraphs and lists', () => {
         assert.ok(inList(lines[i + 1]), `Introduction without a list: ${text}`);
       }
     });
+  }
+});
+
+test('features only say what applies at level 1', () => {
+  for (const part of [...races, ...subraces, ...classes, ...subclasses]) {
+    for (const { name, description } of [...(part.traits ?? []), ...(part.choose_one ?? [])]) {
+      const label = `${part.name}, ${name}: ${description}`;
+      assert.doesNotMatch(description, /\b([2-9]|1\d)(nd|rd|th)[- ]level|gain (a|\w+ )?levels?\b|level up|your \w+ level\b/i, label);
+    }
   }
 });
 

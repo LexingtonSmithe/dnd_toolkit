@@ -80,6 +80,8 @@ The result has the spell `slots` and a list of `spells`: the ones a Bard, Ranger
 - `from_subclass`: added by the subclass. A Cleric's domain spells are always prepared and don't count towards the usual number. A Warlock's patron spells are extra ones to learn from, so only those learned are listed.
 - `granted_by`: where a spell that comes free of the usual number is from, such as `Cleric (Light)`. Otherwise null.
 
+Descriptions suit the character's level: cantrips have the right number of dice, and what a higher slot does is only mentioned if they have one.
+
 The `Spell List` in `/api/generateCharacter` has the same spells and flags, plus any cantrip from the character's race.
 
 ## Shortcuts and font
@@ -93,5 +95,7 @@ The typeface is Handjet, used under the SIL Open Font License (`public/fonts/han
 This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 The SRD text has been shortened and put into British spelling. The SRD covers most race and class features, the spells, and the Acolyte background. Other descriptions are original. Do not paste in text from the Player's Handbook or other books: most of it is not in the SRD. The credit above also appears at the foot of the site and has to stay there.
+
+Race and class features are written for level 1, so leave out what changes at later levels.
 
 In a description, `\n` starts a new paragraph, and a line starting with `* ` is an item in a list. Introduce a list with a line ending in a colon.

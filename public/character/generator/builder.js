@@ -172,7 +172,7 @@ function spellCasting(mods, { name, spellcasting }) {
 
 function spellList(seed, mods, { name, spellcasting }, subclass, racialAbilities, classAbilities) {
   const free = racialSpells(racialAbilities);
-  if (!spellcasting.modifier) return freeSpellList(free);
+  if (!spellcasting.modifier) return freeSpellList(free, LEVEL);
   const natureCantrip = classAbilities.flatMap((trait) => trait.choices || []).find((choice) => choice.name === 'nature_cantrip');
   return createSpellList({
     class: name,

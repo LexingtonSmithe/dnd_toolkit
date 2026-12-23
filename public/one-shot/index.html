@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid One-Shot Maker</title>
+  <meta name="description" content="Roll a five-room D&amp;D one-shot, keep the parts you like and reroll the rest.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="menu">
+    <div class="commands">
+      <button type="submit" form="options" id="roll" aria-keyshortcuts="r"><u>R</u>oll</button>
+      <button type="button" id="level-up" aria-keyshortcuts="l"><u>L</u>evel up</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+      <div class="dropdown">
+        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+        </div>
+      </div>
+      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <form id="options">
+      <details id="choices" class="window">
+        <summary>Choices</summary>
+        <div class="fields" id="fields"></div>
+      </details>
+    </form>
+    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">Saved</h2>
+      <ul id="saved-list"></ul>
+    </section>
+    <main>
+      <article id="sheet"></article>
+      <noscript>This page needs JavaScript to roll one-shots.</noscript>
+    </main>
+    <footer>
+      <p>This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at <a href="https://dnd.wizards.com/resources/systems-reference-document">https://dnd.wizards.com/resources/systems-reference-document</a>. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
+      <p>Rooms, characters and scripts are original to this site.</p>
+    </footer>
+  </div>
+</body>
+</html>

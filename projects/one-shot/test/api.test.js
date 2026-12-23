@@ -1,0 +1,208 @@
+import test, { after, before } from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createServer } from '../src/server.js';
+import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
+import { generateEncounter } from '../public/generator/encounter.js';
+import { generateOneShot } from '../public/generator/oneshot.js';
+import { toMarkdown } from '../public/markdown.js';
+import { REROLLABLE } from '../public/generator/params.js';
+
+const server = createServer();
+let base;
+before(() => new Promise((done) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; done(); })));
+after(() => server.close());
+
+const get = async (path) => { const r = await fetch(base + path); return { status: r.status, body: await r.json() }; };
+const post = async (path, body, type = 'application/json') => {
+  const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+const oneShot = (extra = {}) => generateOneShot({ seed: 's', level: '3', partySize: 4, danger: 'moderate', threat: 'balanced', rerolls: {}, ...extra });
+
+test('data tables are consistent', () => {
+  const variants = new Set(hazards.flatMap((h) => h.variants.map((v) => v.id)));
+  for (const s of settings) for (const h of s.hazards) assert.ok(variants.has(h), `${s.id}: ${h}`);
+  for (const f of factions) {
+    assert.deepEqual(f.members.map((m) => String(m.tier)), Object.keys(levels), f.id);
+    for (const m of f.members) assert.ok(CR_XP[m.cr], `${m.name} CR ${m.cr}`);
+  }
+});
+
+test('every encounter stays in budget, or says why not', () => {
+  let over = 0, total = 0;
+  for (const level of Object.keys(levels)) for (const { id: danger } of dangers) for (const { id: threat } of threats)
+    for (const { id: faction } of factions) for (const partySize of [1, 4, 8]) for (const role of ['guardian', 'climax']) {
+      const e = generateEncounter({ seed: 'x', level, danger, threat, faction, partySize, role });
+      const count = e.enemies.reduce((n, g) => n + g.count, 0);
+      assert.equal(e.xp.spent, e.enemies.reduce((n, g) => n + g.count * g.xpEach, 0));
+      assert.ok(count >= 1 && count <= partySize * 2);
+      assert.equal(e.enemies.filter((g) => g.leader).length, 1);
+      total++;
+      if (e.xp.spent > e.xp.enemyBudget) { over++; assert.ok(e.notes[0].startsWith('Over budget')); assert.equal(count, 1); }
+    }
+  assert.ok(over / total < 0.05, `${over} of ${total} over budget`);
+});
+
+test('no placeholder is ever left unfilled', () => {
+  for (let i = 0; i < 400; i++) {
+    const text = JSON.stringify(oneShot({ seed: `s${i}`, goal: goals[i % goals.length].id, threat: threats[i % threats.length].id }));
+    assert.doesNotMatch(text, /\{\{|undefined|NaN|\[[a-z]\w+\]/);
+  }
+});
+
+test('same link, same one-shot', async () => {
+  const path = '/api/v1/oneshots?seed=abc&level=5&rerolls=reward:2';
+  assert.deepEqual((await get(path)).body, (await get(path)).body);
+});
+
+test('blank and random both mean the generator chooses', async () => {
+  const a = await get('/api/v1/oneshots?seed=abc&setting=&faction=random');
+  assert.deepEqual(a.body, (await get('/api/v1/oneshots?seed=abc')).body);
+});
+
+test('choices are honoured', async () => {
+  const { body } = await post('/api/v1/oneshots', { level: 10, partySize: 6, setting: 'lava-caves', faction: 'drow', goal: 'revenge', time: 'dusk', hazard: 'traps', challenge: 'roleplay', reward: 'twist' });
+  assert.equal(body.settings.level, 10);
+  assert.equal(body.setup.setting.id, 'lava-caves');
+  assert.equal(body.setup.faction.id, 'drow');
+  assert.equal(body.setup.goal.id, 'revenge');
+  assert.equal(body.setup.hazard.id, 'traps');
+  assert.equal(body.rooms[1].challenge.type, 'roleplay');
+  assert.equal(body.rooms[4].reward.type, 'twist');
+  assert.equal(body.rooms.length, 5);
+});
+
+test('rerolling a room changes that room and no other', () => {
+  let original = oneShot();
+  for (const key of ['guardian', 'challenge', 'setback', 'climax', 'reward']) {
+    const changed = oneShot({ rerolls: { [key]: 1 } });
+    for (const [i, room] of original.rooms.entries()) {
+      if (room.key === key) assert.notDeepEqual(changed.rooms[i], room, key);
+      else assert.deepEqual(changed.rooms[i], room, `${key} changed ${room.key}`);
+    }
+  }
+  const talk = { challenge: 'roleplay' }; // so that there is somebody in room 2 to change
+  original = oneShot(talk);
+  for (const key of REROLLABLE) assert.notDeepEqual({ ...oneShot({ ...talk, rerolls: { [key]: 1 } }), settings: 0 }, { ...original, settings: 0 }, key);
+});
+
+test('locking what was rolled changes nothing', () => {
+  const same = ({ rooms, settings: _settings, ...rest }) => ({ ...rest, rooms: rooms.map(({ choice: _choice, ...room }) => room) });
+  for (let i = 0; i < 300; i++) {
+    const extra = { seed: `lock${i}`, rerolls: { hazard: i % 7, challenge: i % 13, reward: i % 11 } };
+    const rolled = oneShot(extra);
+    const pins = {
+      ...Object.fromEntries(['setting', 'faction', 'goal', 'time', 'hazard'].map((k) => [k, rolled.setup[k].id])),
+      challenge: rolled.rooms[1].type, reward: rolled.rooms[4].type,
+    };
+    assert.deepEqual(same(oneShot({ ...extra, ...pins })), same(rolled));
+    for (const room of rolled.rooms) assert.deepEqual(same(oneShot({ ...extra, [room.choice.name]: room.choice.value })), same(rolled));
+  }
+});
+
+test('rerolls work through every ending and challenge', () => {
+  const seen = (key, n) => new Set(Array.from({ length: n }, (_, i) => oneShot({ rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
+  assert.equal(seen('reward', 9), 9);
+  assert.equal(seen('challenge', 12), 12);
+});
+
+test('rooms can be swapped and the title typed', async () => {
+  const { body } = await get('/api/v1/oneshots?seed=a&setbackPick=the-hostage&challengePick=the-trial&title=My+Game');
+  assert.equal(body.title, 'My Game');
+  assert.match(body.scripts.intro, /My Game/);
+  assert.equal(body.rooms[2].setback.name, 'The hostage');
+  assert.equal(body.rooms[1].type, 'roleplay');
+  assert.equal((await get('/api/v1/oneshots?challenge=puzzle&challengePick=the-trial')).status, 400);
+});
+
+test('threat scales with level and danger', () => {
+  const spent = (level, danger) => generateEncounter({ seed: 'x', level, danger, threat: 'enemies', faction: 'goblins', partySize: 4 }).xp.spent;
+  const byLevel = Object.keys(levels).map((l) => spent(l, 'moderate'));
+  assert.deepEqual(byLevel, [...byLevel].sort((a, b) => a - b));
+  assert.ok(spent('5', 'low') < spent('5', 'deadly'));
+});
+
+test('custom scripts are filled in and unknown placeholders stay visible', async () => {
+  const { body } = await post('/api/v1/oneshots', { seed: 'a', introTemplate: 'Beware {{villain}} {{nope}}', outroTemplate: '{{outcomeText}}' });
+  assert.equal(body.scripts.intro, `Beware ${body.setup.villain.name} [nope]`);
+  assert.notEqual(body.scripts.outro.success, body.scripts.outro.failure);
+});
+
+test('standalone encounter and NPC endpoints', async () => {
+  const e = await get('/api/v1/encounters?level=5&partySize=5&danger=high&setting=catacombs');
+  assert.equal(e.status, 200);
+  assert.equal(e.body.setting.id, 'catacombs');
+  const n = await get('/api/v1/npcs?role=villain&ancestry=elf');
+  assert.equal(n.body.role.id, 'villain');
+  assert.equal(n.body.ancestry, 'Elf');
+});
+
+test('NPC setting and mood shape the character', async () => {
+  const at = (extra) => get(`/api/v1/npcs?seed=a&role=ally&${extra}`);
+  for (const s of settings) {
+    const { body } = await at(`setting=${s.id}&mood=hostile`);
+    assert.equal(body.setting.id, s.id);
+    assert.equal(body.mood.id, 'hostile');
+    assert.ok(s.people.occupations.includes(body.occupation));
+    assert.ok(s.people.reasons.includes(body.connection));
+  }
+  for (const role of npcs.roles) {
+    const { body } = await get(`/api/v1/npcs?seed=a&role=${role.id}`);
+    assert.ok(role.moods.includes(body.mood.id));
+    assert.ok(body.connection);
+  }
+  assert.deepEqual(Object.keys((await at('mood=purple&setting=moon')).body.error.fields).sort(), ['mood', 'setting']);
+  const shot = oneShot({ challenge: 'roleplay' });
+  for (const n of [shot.setup.patron, shot.setup.villain, shot.rooms[1].challenge.npc]) assert.equal(n.setting.id, shot.setup.setting.id);
+});
+
+test('no two people in a one-shot are alike', () => {
+  for (let i = 0; i < 200; i++) {
+    const { setup, rooms } = oneShot({ seed: `cast${i}`, challenge: 'roleplay' });
+    const cast = [setup.patron, setup.villain, rooms[1].challenge.npc];
+    for (const key of ['name', 'look', 'mannerism', 'fear', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
+  }
+});
+
+test('bad input gives a clear 4xx', async () => {
+  const bad = await get('/api/v1/oneshots?level=4&partySize=99&nope=1&rerolls=x&seed=%3Cb%3E');
+  assert.equal(bad.status, 400);
+  assert.deepEqual(Object.keys(bad.body.error.fields).sort(), ['level', 'nope', 'partySize', 'rerolls', 'seed']);
+  assert.equal((await post('/api/v1/npcs', '{oops')).status, 400);
+  assert.equal((await post('/api/v1/npcs', '[]')).status, 400);
+  assert.equal((await post('/api/v1/npcs', { role: { a: 1 } })).status, 400);
+  assert.equal((await post('/api/v1/npcs', '{}', 'text/plain')).status, 415);
+  assert.equal((await post('/api/v1/npcs', { seed: 'a'.repeat(40000) })).status, 413);
+  assert.equal((await post('/api/v1/options', {})).status, 405);
+  assert.equal((await get('/api/v1/__proto__')).status, 404);
+  assert.equal((await get('/..%2fpackage.json')).status, 404);
+});
+
+test('read endpoints work', async () => {
+  for (const p of ['', '/options', '/scripts', '/openapi.json']) assert.equal((await get(`/api/v1${p}`)).status, 200, p);
+});
+
+test('nothing the site loads needs Node', () => {
+  const folder = new URL('../public/', import.meta.url);
+  for (const file of readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.js'))) {
+    assert.doesNotMatch(readFileSync(new URL(file.replaceAll('\\', '/'), folder), 'utf8'), /node:|\bprocess\.|fetch\(/, file);
+  }
+});
+
+test('the page and its files are served, and nothing else', async () => {
+  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
+    const r = await fetch(base + path);
+    assert.equal(r.status, 200, path);
+    assert.ok(r.headers.get('content-type').startsWith(type), path);
+  }
+  for (const path of ['/kit/', '/kit/..%2f..%2fpackage.json', '/src/server.js']) assert.equal((await fetch(base + path)).status, 404, path);
+});
+
+test('the Markdown download has every room and no gaps', () => {
+  for (const challenge of ['puzzle', 'roleplay']) {
+    const text = toMarkdown(oneShot({ challenge }));
+    for (const n of [1, 2, 3, 4, 5]) assert.match(text, new RegExp(`^## ${n}\\. `, 'm'));
+    assert.doesNotMatch(text, /undefined|\[object/);
+  }
+});

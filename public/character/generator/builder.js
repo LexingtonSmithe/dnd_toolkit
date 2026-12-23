@@ -23,10 +23,12 @@ const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const STAT_METHODS = ['standard_array', 'roll_for_class', 'roll_in_order'];
 const OPTION_NAMES = [
   'seed', 'name', 'level', 'race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'no_evil', 'exotic', 'scores',
-  'spells',
+  'spells', 'money',
   ...CHOICE_NAMES,
 ];
 const MAX_OPTION_LENGTH = 64;
+const COINS = ['Platinum', 'Gold', 'Silver', 'Copper'];
+const MAX_COINS = 999999; // of each kind
 // Lists of spell names the player has chosen, separated by commas, or 'none' for an empty list.
 const SPELL_PICKS = ['known', 'prepared'];
 const MAX_SPELL_PICKS_LENGTH = 1500;
@@ -319,6 +321,10 @@ function readOptions(query) {
     if (!/^\d{1,2}(,\d{1,2}){5}$/.test(options.scores)) throw new OptionError('scores must be six numbers separated by commas');
     options.scores = options.scores.split(',').map(Number);
   }
+  if (options.money !== undefined) {
+    if (!/^\d{1,6}(,\d{1,6}){3}$/.test(options.money)) throw new OptionError(`money must be four whole numbers from 0 to ${MAX_COINS}, separated by commas`);
+    options.money = options.money.split(',').map(Number);
+  }
   return options;
 }
 
@@ -344,6 +350,10 @@ function createCharacter(options = {}) {
     if (options.scores.length !== 6 || !options.scores.every((score) => Number.isInteger(score) && score >= 3 && score <= 18)) {
       throw new OptionError('scores must be six whole numbers from 3 to 18');
     }
+  }
+  if (options.money && (options.money.length !== COINS.length
+    || !options.money.every((count) => Number.isInteger(count) && count >= 0 && count <= MAX_COINS))) {
+    throw new OptionError(`money must be four whole numbers from 0 to ${MAX_COINS}`);
   }
   if (options.subrace && !options.race) throw new OptionError('Choose a race before a subrace');
   if (options.subclass && !options.class) throw new OptionError('Choose a class before a subclass');
@@ -463,6 +473,7 @@ function createCharacter(options = {}) {
     + (has('Dread Ambusher') ? mods.Wisdom : 0) + (has('Tactical Wit') ? mods.Intelligence : 0);
   const observant = known.feats.includes('Observant') ? 5 : 0;
   const money = stream('money');
+  const coins = options.money ?? [0, money.int(60, 120), money.int(0, 9), money.int(0, 9)];
 
   const swordsStyle = classAbilities.flatMap((trait) => trait.choices ?? []).find((choice) => choice.name === 'swords_style');
   const wearer = {
@@ -531,12 +542,7 @@ function createCharacter(options = {}) {
     'Starting Equipment': unique(itemNames(equipment), background.starting_equipment),
     'Equipped': equipped,
     'Backpack': unique(backpack, background.starting_equipment),
-    'Money': {
-      'Platinum': 0,
-      'Gold': money.int(60, 120),
-      'Silver': money.int(0, 9),
-      'Copper': money.int(0, 9),
-    },
+    'Money': Object.fromEntries(COINS.map((coin, i) => [coin, coins[i]])),
   };
 }
 
@@ -557,4 +563,4 @@ function listOptions() {
   };
 }
 
-export { readOptions, createCharacter, rollName, listOptions, suggestAbility, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, OptionError };
+export { readOptions, createCharacter, rollName, listOptions, suggestAbility, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, COINS, MAX_COINS, OptionError };

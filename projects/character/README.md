@@ -16,6 +16,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **Rolled ability scores** are left blank until you roll them in the dice tray: 4d6, dropping the lowest. Take them in order, or choose where each one goes, with a suggestion to suit the class.
 - **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
 - **Name**: click it to type your own. **New name** picks another to suit the race and leaves everything else alone. Clear the name to go back to the one that came with the character. Rolling a new character picks a new name.
+- **Money**, on the Equipment tab, can be typed over as it is earned and spent. It is kept in the link, so save the character again after changing it. Rolling a new character starts with new money.
 - **Print** first says if anything is unfinished, such as spells still to choose or prepare, then opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. Making Weapons or Spells taller adds blank rows to write in. **Download**, **PDF** goes the same way. The layout is remembered until the browser tab is closed.
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
@@ -66,6 +67,7 @@ Both character endpoints accept these optional parameters. Unknown values return
 | `no_evil` | `true` (default) or `false` |
 | `exotic` | `true` or `false` (default). Whether a random race can be an exotic one. Naming one as `race` or `subrace` works either way |
 | `scores` | Six numbers from 3 to 18, Strength first, such as `15,12,9,14,10,13`. Needs a rolled `stat_generation`. Left out, the API rolls them |
+| `money` | Four whole numbers from 0 to 999999: platinum, gold, silver and copper, such as `0,85,3,4`. Left out, a starting amount is picked |
 | `seed` | Up to 64 characters. The same seed and choices give the same character |
 | `fighting_style`, `favoured_enemy`, `expertise_1`, `improvement_4` and so on | An option for a feature that asks for a choice. Each such feature in the result has a `choices` list with the parameter's `name` and its `options` |
 

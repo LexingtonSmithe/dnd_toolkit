@@ -205,6 +205,11 @@ summary::before { content: "+ "; }
 .vitals .box:not(.tally) { grid-template-rows: auto 1fr; align-items: center; }
 .money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem 1.5rem; }
 .money div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; min-height: 2rem; }
+.money label { cursor: text; }
+.money input { max-width: 100%; padding: 0; border: 0; font: inherit; line-height: inherit; color: inherit; background: none; appearance: textfield; }
+.money input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+@media screen { .money label:hover input, .money input:focus { outline: none; background: var(--fore); color: var(--back); } }
+.money input::selection { background: var(--back); color: var(--fore); }
 
 .bonuses li { display: flex; gap: 0.5rem; padding: 0.05rem 0; }
 .bonuses b { width: 1.6rem; text-align: right; }

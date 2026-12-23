@@ -1,4 +1,4 @@
-import { createCharacter, rollName, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, OptionError } from './generator/builder.js';
+import { createCharacter, rollName, listOptions, readOptions, CHOICE_NAMES, SPELL_PICKS, MAX_OPTION_LENGTH, COINS, MAX_COINS, OptionError } from './generator/builder.js';
 import { createSeed } from './generator/utils.js';
 import { openDice, resetDice } from './dice.js';
 import { ABILITIES, SKILLS, MAX_LEVEL } from './generator/character.js';
@@ -27,6 +27,7 @@ const statusLine = document.getElementById('status');
 let character;
 let level = 1;
 let ownName = ''; // the player's own name for the character, if they have typed one
+let ownMoney = ''; // 'platinum,gold,silver,copper' once the player has changed any of them
 let rolledScores = null; // 'STR,DEX,...' once the player has rolled them
 let picks = {}; // options chosen on the sheet, from dropdowns on features or by marking spells
 let pressed = false; // whether the mouse is down on the sheet
@@ -101,6 +102,7 @@ function setForm(query) {
   clearScores();
   level = Number(query.level) || 1;
   ownName = query.name || '';
+  ownMoney = query.money || '';
   rolledScores = query.scores || null;
   picks = Object.fromEntries([...CHOICE_NAMES, ...SPELL_PICKS].filter((name) => query[name]).map((name) => [name, query[name]]));
   form.elements.exotic.checked = query.exotic === 'true' || isExotic(query.race) || isExoticSubrace(query.subrace);
@@ -118,6 +120,7 @@ function setForm(query) {
 function readForm(seed) {
   const query = { seed };
   if (ownName) query.name = ownName;
+  if (ownMoney) query.money = ownMoney;
   if (level > 1) query.level = String(level);
   for (const name of FIELDS) {
     const { value } = form.elements[name];
@@ -257,6 +260,32 @@ function newNameButton() {
     rename(name);
   });
   return button;
+}
+
+// How many of a coin the character has, written on a dotted line. Clicking anywhere along it starts typing.
+function coinField(coin) {
+  const input = el('input', { type: 'number', min: 0, max: MAX_COINS, 'aria-label': coin, title: 'Type an amount' });
+  const fit = () => { input.style.width = `${Math.max(input.value.length, 1) + 1}ch`; };
+  const reset = () => {
+    input.value = character.Money[coin];
+    fit();
+  };
+  reset();
+  input.addEventListener('click', () => input.select());
+  input.addEventListener('input', fit);
+  input.addEventListener('change', () => {
+    const count = Number(input.value); // nothing typed is none
+    if (input.validity.badInput || !Number.isInteger(count) || count < 0 || count > MAX_COINS) {
+      say(`${coin} can be a whole number from 0 to ${MAX_COINS}.`);
+    } else if (count !== character.Money[coin]) {
+      ownMoney = COINS.map((name) => (name === coin ? count : character.Money[name])).join(',');
+      // Nothing else on the sheet depends on money, and redrawing would lose a click elsewhere on it.
+      show(readForm(character.Seed), { redraw: false });
+      say(`${coin}: ${count}.`);
+    }
+    reset();
+  });
+  return el('label', { className: 'on-line' }, dots(200), input);
 }
 
 const nameTab = () => { document.title = `${character.Name}, ${raceTitle(character.Race)} ${character.Class.Class}`; };
@@ -816,8 +845,8 @@ function render() {
         notes)),
     panel('Equipment',
       section('Equipped', equippedList(c.Equipped)),
-      section('Money', el('dl', { className: 'money' }, ...['Platinum', 'Gold', 'Silver', 'Copper'].map((coin) => (
-        el('div', {}, el('dt', { textContent: `${coin}:` }), el('dd', {}, onLine(c.Money[coin]))))))),
+      section('Money', el('dl', { className: 'money' }, ...COINS.map((coin) => (
+        el('div', {}, el('dt', { textContent: `${coin}:` }), el('dd', {}, coinField(coin))))))),
       section('Backpack', el('ul', { className: 'items' },
         ...c.Backpack.map((item) => el('li', { textContent: item }))))),
     panel('Features',
@@ -890,6 +919,7 @@ form.addEventListener('submit', (event) => {
   clearScores();
   picks = {};
   ownName = '';
+  ownMoney = '';
   level = 1;
   updateDependents();
   show(readForm(createSeed()));
@@ -912,7 +942,7 @@ form.addEventListener('change', (event) => {
 });
 
 document.getElementById('clear').addEventListener('click', () => {
-  setForm({ level, name: ownName });
+  setForm({ level, name: ownName, money: ownMoney });
   show(readForm(character.Seed));
 });
 

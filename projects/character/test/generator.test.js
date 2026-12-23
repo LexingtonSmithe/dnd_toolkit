@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../server.js';
-import { createCharacter, rollName, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
+import { createCharacter, readOptions, rollName, listOptions, suggestAbility, CHOICE_NAMES, OptionError } from '../public/generator/builder.js';
 import { SKILLS, modifier } from '../public/generator/character.js';
 import races from '../public/generator/library/races.js';
 import classes from '../public/generator/library/classes.js';
@@ -274,6 +274,19 @@ test('attacks use the right ability', () => {
   assert.equal(find(barbarian, 'Javelin').Quantity, 4);
   const monk = createCharacter({ ...base, seed: 'm', class: 'Monk', scores: [8, 16, 10, 10, 10, 10], race: 'Gnome' });
   assert.deepEqual([find(monk, 'Unarmed Strike')['To Hit'], find(monk, 'Unarmed Strike').Damage], [5, '1d4+3']);
+});
+
+test('money can be set, and changes nothing else', () => {
+  const before = createCharacter({ seed: 'm' });
+  const after = createCharacter(readOptions({ seed: 'm', money: '1,0,250,999999' }));
+  assert.deepEqual(after.Money, { Platinum: 1, Gold: 0, Silver: 250, Copper: 999999 });
+  assert.deepEqual({ ...after, Money: before.Money }, before);
+  for (const money of ['1,2,3', '1,2,3,-4', '1,2,3,4.5', '1,2,3,1000000', '1,2,3,', 'lots']) {
+    assert.throws(() => readOptions({ money }), OptionError, money);
+  }
+  for (const money of [[1, 2, 3], [1, 2, 3, -4], [1, 2, 3, 4.5], [1, 2, 3, 1000000]]) {
+    assert.throws(() => createCharacter({ money }), OptionError);
+  }
 });
 
 test('rolled scores are used in order, before race bonuses', () => {

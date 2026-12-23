@@ -123,6 +123,17 @@ const pair = (...boxes) => el('div', { className: 'pair' }, ...boxes);
 const stack = (...children) => el('div', { className: 'stack' }, ...children);
 const lead = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: label.endsWith('?') ? `${label} ` : `${label}: ` }), rich(text));
 const readAloud = (text) => el('div', { className: 'read' }, ...text.split(/\n{2,}/).map((part) => el('p', { textContent: part })));
+// The same, with the filled-in details underlined.
+function introScript(parts) {
+  const paragraphs = [el('p')];
+  for (const { text, fact } of parts) {
+    text.split(/\n{2,}/).forEach((piece, i) => {
+      if (i) paragraphs.push(el('p'));
+      if (piece) paragraphs.at(-1).append(fact ? el('u', { textContent: piece }) : piece);
+    });
+  }
+  return el('div', { className: 'read' }, ...paragraphs);
+}
 
 function levelField() {
   const select = el('select', { 'aria-label': 'Party level' }, ...options.level.options.map(({ id }) => new Option(id, id)));
@@ -207,11 +218,10 @@ function numbers() {
 // A lock for something that belongs to one room.
 const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
-function premiseBox({ time, hook }) {
+function premiseBox() {
   const { premise, tone } = shot.setup;
   return section('The premise', stack(
-    lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`),
-    el('dl', { className: 'locks' }, lock('Hook', 'hook', hook.name, hook.id), lock('Time', 'time', time.name, time.id))));
+    lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward), lead('Tone', `${tone.name}. ${tone.advice}`)));
 }
 
 const fightNotes = ({ encounter, villainRole }) => [
@@ -357,7 +367,7 @@ function render() {
   document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
     tabs.panel('script',
-      pair(section('Intro script', readAloud(scripts.intro), introWording), premiseBox(entrance)),
+      pair(section('Intro script', introScript(scripts.introParts), introWording), premiseBox()),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
       outroWording,
       personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),

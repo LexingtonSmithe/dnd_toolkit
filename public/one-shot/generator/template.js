@@ -7,6 +7,20 @@ export function render(template, values, depth = 0) {
   });
 }
 
+/** Renders a template as [{ text, fact }], where `fact` marks the values of `keys`, so a page can make them stand out. */
+export function renderParts(template, values, keys) {
+  const marked = { ...values };
+  for (const key of keys) if (Object.hasOwn(values, key)) marked[key] = `\uE000${values[key]}\uE001`;
+  const parts = [];
+  let depth = 0; // one value can hold another
+  for (const piece of render(template, marked).split(/([\uE000\uE001])/)) {
+    if (piece === '\uE000') depth++;
+    else if (piece === '\uE001') depth--;
+    else if (piece) parts.push({ text: piece, fact: depth > 0 });
+  }
+  return parts;
+}
+
 export function renderAll(entry, values) {
   if (typeof entry === 'string') return render(entry, values);
   if (Array.isArray(entry)) return entry.map((item) => renderAll(item, values));

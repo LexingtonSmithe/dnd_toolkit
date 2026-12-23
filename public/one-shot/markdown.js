@@ -46,7 +46,7 @@ export function toMarkdown(o) {
     `# ${o.title}`,
     `Level ${settings.level}, ${settings.partySize} players. ${setup.setting.name}. ${setup.faction.name}. ${setup.tone.name}. Usual DC ${difficulty.dc}.`,
     '## Script', '### Intro script', read(scripts.intro),
-      '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward), lead('Tone', `${setup.tone.name}. ${setup.tone.advice}`), lead('Hook', entrance.hook.name), lead('Time', entrance.time.name),
+      '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward), lead('Tone', `${setup.tone.name}. ${setup.tone.advice}`),
       '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
       ...person('Quest giver', setup.patron),
     ...room(entrance, read(entrance.readAloud), lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text), leads(entrance.checks),

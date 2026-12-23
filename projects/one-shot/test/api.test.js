@@ -325,6 +325,16 @@ test('the Markdown download has every room and no gaps', () => {
   }
 });
 
+test('the intro marks what was filled in', () => {
+  for (const { id } of hooks) for (const goal of ['revenge', 'dark-ritual']) {
+    const { title, setup: { patron, villain }, scripts: { intro, introParts } } = oneShot({ hook: id, goal });
+    assert.equal(introParts.map((p) => p.text).join(''), intro);
+    const facts = introParts.filter((p) => p.fact).map((p) => p.text);
+    for (const fact of [title, patron.name, villain.name]) assert.ok(facts.some((f) => f.includes(fact)), `${id}: ${fact}`);
+    assert.ok(facts.every((f) => !/[\uE000\uE001\n]/.test(f)));
+  }
+});
+
 test('every enemy has a one-line description', () => {
   for (const { members } of factions) for (const { name } of members) {
     assert.ok(describe(name)?.length <= 100, name);

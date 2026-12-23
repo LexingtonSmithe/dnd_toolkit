@@ -2,12 +2,15 @@ import {
   ATTRIBUTION, byId, challenges, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, suits, threats, times, tones, treasure,
 } from './tables.js';
 import { newSeed, pick, pickGrouped } from './random.js';
-import { render, renderAll } from './template.js';
+import { render, renderAll, renderParts } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hazardText } from './encounter.js';
 import { generateNpc } from './npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 const firstName = (name) => name.split(' ').slice(0, /^(Lord|Lady|Old|Sister|Mother|Mister) /.test(name) ? 2 : 1).join(' ');
+
+// What changes from one intro to the next, underlined on the page. Whole sentences are left out.
+const INTRO_FACTS = ['title', 'patron', 'patronOccupation', 'patronOccupationA', 'patronLook', 'faction', 'factionLower', 'setting', 'settingName', 'villain', 'villainShort', 'villainOccupation', 'goal', 'gold', 'level', 'partySize', 'timeName'];
 
 // Every kind of challenge comes out the same: what is in the way, some ways through, and what it costs.
 const toWays = (ways) => ways.map(([name, text]) => ({ name, text }));
@@ -177,6 +180,7 @@ export function generateOneShot(params) {
     ].map((room) => (room.number === stake.room ? { ...room, scene } : room)),
     scripts: {
       intro: render(introTemplate, values),
+      introParts: renderParts(introTemplate, values, INTRO_FACTS),
       outro: { success: outroFor('success'), failure: outroFor('failure') },
     },
     attribution: ATTRIBUTION,

@@ -1,5 +1,4 @@
 import entranceLists from './library/entrances.js';
-import factions from './library/factions.js';
 import goals from './library/goals.js';
 import hazards from './library/hazards.js';
 import traps from './library/traps.js';
@@ -9,18 +8,13 @@ import roomLists from './library/rooms.js';
 import scripts from './library/scripts.js';
 import settings from './library/settings.js';
 import stakeList from './library/stakes.js';
-import statblocks from './library/statblocks.js';
-import descriptions from './library/descriptions.js';
 import threats from './library/threats.js';
 import times from './library/times.js';
 import treasure from './library/treasure.js';
 import villains from './library/villains.js';
+import { dangers, factions } from '../encounters/encounter.js';
 
-export { factions, goals, hazards, hooks, levels, scripts, settings, threats, times, traps, treasure, villains };
-
-const blocks = new Map(statblocks.map((block) => [block.name, block]));
-export const statblock = (name) => blocks.get(name);
-export const describe = (name) => descriptions[name];
+export { dangers, factions, goals, hazards, hooks, levels, scripts, settings, threats, times, traps, treasure, villains };
 
 export const ATTRIBUTION = 'This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Stat blocks may have been renamed, and magic items are shortened.';
 
@@ -52,16 +46,4 @@ export function inPlace({ outside, places = [], ...entry }, setting, room) {
 
 export const livesIn = (faction, setting) => !faction.only || faction.only.includes(setting);
 
-export const dangers = [
-  { id: 'low', name: 'Easy' },
-  { id: 'moderate', name: 'Medium' },
-  { id: 'high', name: 'Hard' },
-  { id: 'deadly', name: 'Deadly' },
-];
-
 export const byId = (list, id) => list.find((entry) => entry.id === id);
-
-export const CR_XP = {
-  '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900,
-  8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000,
-};

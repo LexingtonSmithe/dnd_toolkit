@@ -2,8 +2,9 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, statblock, threats, traps, treasure, villains } from '../public/generator/tables.js';
-import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
+import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, threats, traps, treasure, villains } from '../public/generator/tables.js';
+import { generateEncounter } from '../public/generator/encounter.js';
+import { creatures, spokenGroup } from '../public/encounters/encounter.js';
 import { ancestries, people } from '../public/npcs/npc.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
@@ -22,19 +23,9 @@ const post = async (path, body, type = 'application/json') => {
 };
 const oneShot = (extra = {}) => generateOneShot({ seed: 's', level: '3', partySize: 4, danger: 'moderate', threat: 'balanced', rerolls: {}, ...extra });
 
-const spentOn = (e) => e.enemies.reduce((n, g) => n + g.count * CR_XP[g.cr], 0);
-
 test('data tables are consistent', () => {
   const variants = new Set(hazards.flatMap((h) => h.variants.map((v) => v.id)));
   for (const s of settings) for (const h of s.hazards) assert.ok(variants.has(h), `${s.id}: ${h}`);
-  for (const f of factions) {
-    for (const level of Object.keys(levels)) assert.ok(f.members.some((m) => String(m.tier) === level), `${f.id} ${level}`);
-    for (const m of f.members) {
-      const block = statblock(m.block ?? m.name);
-      assert.ok(block, m.name);
-      assert.ok(CR_XP[block.cr], `${m.name} CR ${block.cr}`);
-    }
-  }
   for (const list of [factions, goals, hooks, settings, challenges, villains.types, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
   // Villains get their names here, so nobody from the NPC maker can share one.
   for (const mood of villains.moods) assert.ok(people.moods.some(({ id }) => id === mood), mood);
@@ -46,8 +37,7 @@ test('data tables are consistent', () => {
 });
 
 test('every stat block is complete', () => {
-  for (const f of factions) for (const m of f.members) {
-    const b = statblock(m.block ?? m.name);
+  for (const { statblock: b } of creatures.values()) {
     assert.ok(b.ac > 0 && b.hp > 0 && b.actions.length, b.name);
     assert.ok(b.scores.length === 6 && b.scores.every((n) => n > 0), b.name);
     for (const key of ['kind', 'armour', 'dice', 'speed', 'senses', 'languages']) assert.ok(b[key], `${b.name} ${key}`);
@@ -73,20 +63,6 @@ test('enemies that cannot talk are never given anything to say', () => {
       assert.ok(!room.choice.options.some((o) => wits.has(o.id)));
     }
   }
-});
-
-test('every encounter stays in budget, or says why not', () => {
-  let over = 0, total = 0;
-  for (const level of Object.keys(levels)) for (const { id: danger } of dangers) for (const { id: threat, enemyShare } of threats)
-    for (const { id: faction } of factions) for (const partySize of [1, 4, 8]) for (const role of ['guardian', 'climax']) {
-      const e = generateEncounter({ seed: 'x', level, danger, threat, faction, partySize, role });
-      const count = e.enemies.reduce((n, g) => n + g.count, 0);
-      assert.ok(count >= 1 && count <= partySize * 2);
-      assert.equal(e.enemies.filter((g) => g.leader).length, 1);
-      total++;
-      if (spentOn(e) > Math.floor(partyBudget(level, partySize, e.danger) * enemyShare)) { over++; assert.ok(e.notes[0].startsWith('Tough fight')); assert.equal(count, 1); }
-    }
-  assert.ok(over / total < 0.05, `${over} of ${total} over budget`);
 });
 
 test('no placeholder is ever left unfilled', () => {
@@ -233,13 +209,6 @@ test('XP is never shown', () => {
     const shot = oneShot({ level, danger, threat });
     assert.doesNotMatch(JSON.stringify(shot) + toMarkdown(shot), /xp\b|"xp|budget/i);
   }
-});
-
-test('threat scales with level and danger', () => {
-  const spent = (level, danger) => spentOn(generateEncounter({ seed: 'x', level, danger, threat: 'enemies', faction: 'goblins', partySize: 4 }));
-  const byLevel = Object.keys(levels).map((l) => spent(l, 'moderate'));
-  assert.deepEqual(byLevel, [...byLevel].sort((a, b) => a - b));
-  assert.ok(spent('5', 'low') < spent('5', 'deadly'));
 });
 
 test('custom scripts are filled in and unknown placeholders stay visible', async () => {
@@ -524,23 +493,23 @@ test('every setting describes the entrance', () => {
 });
 
 test('every enemy has a one-line description', () => {
-  for (const { members } of factions) for (const { name } of members) {
-    assert.ok(describe(name)?.length <= 100, name);
-    assert.match(describe(name), /^[A-Z].*\.$/);
+  for (const { name, description } of creatures.values()) {
+    assert.ok(description?.length <= 100, name);
+    assert.match(description, /^[A-Z].*\.$/);
   }
 });
 
 test('stat blocks say everything once', () => {
+  const statblock = (name) => creatures.get(name.toLowerCase()).statblock;
   const said = (name) => Object.fromEntries([...vitals(statblock(name)), ...details(statblock(name))]);
   assert.deepEqual([said('Imp')['Immune to'], said('Imp').AC, said('Imp').HP], ['fire, poison', '13', '10 (3d4 + 3)']);
   assert.equal(said('Lemure')['Immune to'], 'fire, poison, charmed, frightened');
   assert.equal(said('Mage').AC, '12, 15 (with mage armour)');
-  for (const { members } of factions) for (const m of members) {
-    const block = statblock(m.block ?? m.name);
+  for (const { name, statblock: block } of creatures.values()) {
     const facts = Object.fromEntries(details(block));
-    assert.ok(!('Skills' in facts) && !/poisoned/.test(facts['Immune to']), m.name);
+    assert.ok(!('Skills' in facts) && !/poisoned/.test(facts['Immune to']), name);
     const list = block.unaffected?.split(', ') ?? [];
-    assert.equal(new Set(list).size, list.length, m.name);
+    assert.equal(new Set(list).size, list.length, name);
   }
 });
 

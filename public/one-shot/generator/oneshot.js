@@ -3,7 +3,8 @@ import {
 } from './tables.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
-import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, spokenGroup, talks } from './encounter.js';
+import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, talks } from './encounter.js';
+import { spokenGroup } from '../encounters/encounter.js';
 import { generateNpc } from '../npcs/npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;

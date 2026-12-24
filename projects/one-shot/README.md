@@ -80,11 +80,11 @@ For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=constru
 | `environment` | 70% | Stronger hazards, and the climax room hurts two characters every round |
 | `risk` | 70% | Five-round countdown |
 
-Fights are sized with the 2024 encounter budgets, which are never shown. Deadly (1.3 times the high budget), hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/generator/library/`, and in `public/generator/encounter.js`.
+Who is in a fight and how hard it is come from Rapid Encounter Maker, as below. XP is never shown. A fight before the climax is one danger step easier, and the climax has a leader with followers wherever the numbers allow it. Hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/generator/library/`.
 
 ## Changing the content
 
-Everything is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js` and give every faction a member for that tier.
+Everything but the enemies and people is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js`.
 
 - Each room has several kinds:
 
@@ -107,7 +107,13 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 - `outside` on a scene has the wording for when that room is in the open air, and `places` has wording for particular settings. `{{alone}}` goes after a door in room 2, and explains why nobody can walk round it outdoors.
 - The time of day can be anything, so a scene can't count on daylight or darkness.
 - `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it, and nor do groups with nobody who can talk at that level. `only` on a faction lists the settings it lives in, and an enemy that `swims` needs deep water.
-- For a new enemy, add a line about it to `descriptions.js`, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
+- New enemies go in Rapid Encounter Maker, as below.
+
+## The enemies
+
+`public/encounters/` is a copy of the generator from Rapid Encounter Maker, which is a project of its own. **Change it there, then run `npm run update-encounters`.** It looks for `rapid_encounter_maker` beside this project, or give it the path: `npm run update-encounters -- path/to/rapid_encounter_maker`.
+
+Enemies, stat blocks and balancing come from there. Rooms, tactics, hazards and villains are from here: `public/generator/encounter.js` fits a fight to its room.
 
 ## The people
 

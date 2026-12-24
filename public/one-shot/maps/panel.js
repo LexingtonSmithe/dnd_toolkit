@@ -31,7 +31,8 @@ const FILES_KEY = 'opened-maps';
 const FILES_KEPT = 20;
 const FILE_MOST = 1_000_000; // characters, far more than the biggest map needs
 let openedFiles = recall(FILES_KEY);
-if (!Array.isArray(openedFiles)) openedFiles = []; // as [id, text], newest first
+// As [id, text], newest first, without anything damaged.
+openedFiles = Array.isArray(openedFiles) ? openedFiles.filter((one) => Array.isArray(one) && one.length === 2 && one.every((part) => typeof part === 'string')) : [];
 
 function findFile(id) {
   try {

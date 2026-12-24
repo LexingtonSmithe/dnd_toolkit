@@ -1,6 +1,6 @@
 // The page draws what the generator makes. The rules are all in generator/, which the API runs too.
 import {
-  bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, say, section,
+  bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, savePicture, say, section,
   setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
@@ -12,7 +12,7 @@ import { writeLink } from './toolbox/map-file.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
-import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
 import { printLayout } from './layout.js';
 import { findFile, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 
@@ -484,9 +484,8 @@ function render() {
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
 
-function showPrint() {
-  openPrint({ ...printLayout(sheet, shot.attribution), key: `print-layout:${shot.seed}` });
-}
+const toPrint = () => ({ ...printLayout(sheet, shot.attribution), key: `print-layout:${shot.seed}` });
+const showPrint = () => openPrint(toPrint());
 
 function startPrint() {
   history.pushState(null, '', `${location.search}${PRINT_HASH}`);
@@ -531,6 +530,7 @@ setupMode(document.getElementById('mode'), document.getElementById('other-mode')
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify(shot, null, 2), 'application/json', shot.title, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
+  png: () => savePicture(() => printPicture(toPrint()), shot.title),
   markdown: () => saveFile(toMarkdown(shot), 'text/markdown', shot.title, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));

@@ -340,7 +340,10 @@ test('read endpoints work', async () => {
 test('nothing the site loads needs Node', () => {
   const folder = new URL('../public/', import.meta.url);
   for (const file of readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.js'))) {
-    assert.doesNotMatch(readFileSync(new URL(file.replaceAll('\\', '/'), folder), 'utf8'), /node:|\bprocess\.|fetch\(/, file);
+    const code = readFileSync(new URL(file.replaceAll('\\', '/'), folder), 'utf8');
+    assert.doesNotMatch(code, /node:|\bprocess\./, file);
+    // A PNG has the site's own styles and font inside it, so that one file loads them.
+    if (file.replaceAll('\\', '/') !== 'kit/picture.js') assert.doesNotMatch(code, /fetch\(/, file);
   }
 });
 

@@ -26,8 +26,8 @@ npm test
 - **Map**: a battle map for the setting, on a grid of 5 ft squares, with rooms 1 to 5 to match the tabs. **Another map** swaps it for the setting’s other one. **Change it in Rapid Map Maker** opens a copy there, to redraw, save or download. Older links that made a map with the map generator still show it.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
-- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. The layout is kept for each one-shot until the browser tab is closed.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
+- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side. The layout is kept for each one-shot until the browser tab is closed.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
 Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
 

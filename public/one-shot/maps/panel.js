@@ -302,6 +302,8 @@ export function createMapPanel({ getTitle, changed, actions = ['new', 'open', 's
 
   return {
     element, open, newMap, saveMap, savePicture, choices, summary,
+    /** The map as a drawing in black on white. */
+    svg: () => toSvg(map),
     /** The choices that make the map on screen, for the address. */
     query: () => ({ ...query }),
     seed: () => map.seed,

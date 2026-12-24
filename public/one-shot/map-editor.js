@@ -49,7 +49,7 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
     };
     path.setAttribute('class', `map-mark ${target.type}`);
     path.setAttribute('d', 'x' in target ? `M${(target.x + MARGIN) * UNIT + 2} ${(target.y + MARGIN) * UNIT + 2}h16v16h-16z`
-      : (target.type === 'wall' ? target.wall.lines : [target.line]).map(draw).join(''));
+      : (target.type === 'wall' ? target.wall.lines.filter(getEditor().isDrawn) : [target.line]).map(draw).join(''));
     holder.querySelector('svg').append(path);
   }
 

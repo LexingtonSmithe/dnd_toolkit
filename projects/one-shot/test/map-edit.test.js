@@ -152,6 +152,45 @@ test('closing a space off makes a new room, indoors or outdoors', () => {
   }
 });
 
+test('no wall is left where a room has grown over a passage', () => {
+  // What used to go wrong, then any others
+  const cases = [['z139', 'm11.10.n.2_m3.15.w.-1_m7.12.n.-3_m12.14.w.4_m4.4.n.1_m5.6.n.-2_m16.9.n.4_m6.7.w.-2'], ['z216', 'm10.7.w.2_m11.1.n.4_m14.14.w.2_m12.8.w.-3'], ['z108', 'm12.3.w.4_m14.6.w.-3_m12.14.w.3_m19.5.w.-3_m10.6.n.2']];
+  for (let i = 0; i < 30; i++) {
+    const next = stream(`grow${i}`, 'edits');
+    const steps = [];
+    for (let n = 0; n < 6; n++) {
+      const { editor } = open(steps.join('_') || undefined, { seed: `z${i}` });
+      const lines = [];
+      for (let y = 0; y < 20; y++) for (let x = 0; x < 30; x++) for (const side of ['west', 'north']) if (editor.wallAt({ x, y, side })) lines.push(`m${x}.${y}.${side[0]}`);
+      steps.push(`${lines[Math.floor(next() * lines.length)]}.${Math.floor(next() * 9) - 4}`);
+    }
+    cases.push([`z${i}`, steps.join('_')]);
+  }
+  for (const [seed, edits] of cases) {
+    const { map, editor } = open(edits, { seed });
+    const lines = new Set([...map.walls, ...map.doors].map(nameOf));
+    const { spaceAt } = editor;
+    for (let y = 1; y < 19; y++) for (let x = 1; x < 29; x++) {
+      if (spaceAt(x, y) !== 0) continue;
+      const rooms = [[x - 1, y, `${x},${y},west`], [x + 1, y, `${x + 1},${y},west`], [x, y - 1, `${x},${y},north`], [x, y + 1, `${x},${y + 1},north`]]
+        .filter(([, , line]) => !lines.has(line)).map(([sx, sy]) => spaceAt(sx, sy)).filter((space) => typeof space === 'object' && space.shape !== 'round');
+      assert.equal(new Set(rooms).size, rooms.length, `${seed} ${edits}: ${x},${y}`);
+    }
+    // Every room is still in one piece.
+    for (const room of map.rooms) {
+      const space = spaceAt(room.label.x, room.label.y);
+      const seen = new Set([`${room.label.x},${room.label.y}`]);
+      for (const key of seen) {
+        const [x, y] = key.split(',').map(Number);
+        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (spaceAt(nx, ny) === space) seen.add(`${nx},${ny}`);
+      }
+      assert.equal(seen.size, map.rows.flatMap((row, y) => [...row].filter((_, x) => spaceAt(x, y) === space)).length, `${seed} ${edits}: room ${room.number}`);
+    }
+    // A wall never has the same room on both sides unless it was drawn there.
+    for (const { x, y, side } of map.walls) assert.notEqual(spaceAt(x, y), side === 'west' ? spaceAt(x - 1, y) : spaceAt(x, y - 1), `${seed} ${edits}`);
+  }
+});
+
 test('it knows when a wall cuts off some of the rooms', () => {
   for (let i = 0; i < 20; i++) {
     const { map } = open(undefined, { seed: `w${i}` });

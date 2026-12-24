@@ -237,6 +237,59 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return true;
   }
 
+  /** Makes what is left of a passage part of the room that has grown round it, so that no wall is thought to be between them. */
+  function absorb() {
+    const curved = (room) => room.shape === 'round' && footprint(room).every((square) => ownerOf(square) === room);
+    const ways = (square) => sides(...square).filter((to) => at(to) !== '#' && !walls.has(keyOf(lineBetween(square, to))));
+    const isDoor = (a, b) => doors.has(keyOf(lineBetween(a, b)));
+    const isPassage = (square) => at(square) !== '#' && space(square) === 0;
+    const join = (squares, room) => {
+      for (const [x, y] of squares) owner[y][x] = room;
+      for (const square of squares) for (const to of sides(...square)) {
+        if (ownerOf(to) !== room) continue;
+        walls.delete(keyOf(lineBetween(square, to)));
+        doors.delete(keyOf(lineBetween(square, to)));
+      }
+    };
+    // Squares that open into the same room on two sides
+    for (let again = true; again;) {
+      again = false;
+      for (const square of allSquares) {
+        if (!isPassage(square) || !inner(...square)) continue;
+        const beside = ways(square).filter((to) => !isDoor(square, to)).map(space).filter(Boolean);
+        const room = beside.find((one, i) => beside.indexOf(one) !== i);
+        if (!room || curved(room)) continue;
+        join([square], room);
+        again = true;
+      }
+    }
+    // Stretches that lead nowhere but the one room
+    const seen = new Set();
+    for (const start of allSquares) {
+      if (!isPassage(start) || seen.has(String(start))) continue;
+      const stretch = [start];
+      const leads = new Set();
+      let door = false;
+      seen.add(String(start));
+      for (const square of stretch) for (const to of ways(square)) {
+        if (isDoor(square, to)) door = true;
+        else if (!isPassage(to)) leads.add(space(to));
+        else if (!seen.has(String(to))) {
+          seen.add(String(to));
+          stretch.push(to);
+        }
+      }
+      const [room] = leads;
+      if (leads.size !== 1 || door || !stretch.every((square) => inner(...square))) continue;
+      if (!curved(room)) join(stretch, room);
+      else {
+        // It would spoil the curve, so it is filled in.
+        for (const [x, y] of stretch) grid[y][x] = '#';
+        seal(stretch);
+      }
+    }
+  }
+
   /** Clears away what no longer fits, and works out the shape of each room and where its number goes. */
   function tidy() {
     for (const [name, tile] of [['stairs', '>'], ['slopes', '/']]) {
@@ -328,6 +381,24 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return far * way;
   }
 
+  /** Whether taking these squares away would leave a room in more pieces than it is in now. */
+  function splits(squares) {
+    const taken = new Set(squares.map(String));
+    const pieces = (room, gone) => {
+      const left = new Set(owned(room).map(String).filter((key) => !gone.has(key)));
+      let count = 0;
+      for (const start of left) {
+        count++;
+        const queue = [start];
+        left.delete(start);
+        for (const key of queue) for (const to of sides(...key.split(',').map(Number))) if (left.delete(String(to))) queue.push(String(to));
+      }
+      return count;
+    };
+    const losing = new Set(squares.map(space).filter((there) => rooms.includes(there)));
+    return [...losing].some((room) => pieces(room, taken) > pieces(room, new Set()));
+  }
+
   /** Moves a wall by up to so many squares, stopping one short of the edge and of anything else in the way. Returns how far it went. */
   function move(line, by) {
     const wall = wallAt(line);
@@ -373,28 +444,39 @@ export function createEditor({ board, rooms, kind, entrance }) {
         return { from, behind, ahead: (d) => shift(behind, side, d * way) };
       });
       const reaches = columns.map(() => 0);
-      if (grows) {
-        for (let d = 1; d <= far; d++) {
-          const clear = columns.every(({ ahead }) => {
-            if (!exists(ahead(d)) || !inner(...ahead(d))) return false;
-            const there = space(ahead(d));
-            // It can push back a room it already touches, but not run into another, or into a house.
-            return there === anchor || there === 0 || there === '#' || (!board.houses.includes(there) && there === space(ahead(1)) && space(ahead(d + 1)) === there);
+      const plan = () => {
+        reaches.fill(0);
+        if (grows) {
+          for (let d = 1; d <= far; d++) {
+            const clear = columns.every(({ ahead }) => {
+              if (!exists(ahead(d)) || !inner(...ahead(d))) return false;
+              const there = space(ahead(d));
+              // It can push back a room it already touches, but not run into another, or into a house.
+              return there === anchor || there === 0 || there === '#' || (!board.houses.includes(there) && there === space(ahead(1)) && space(ahead(d + 1)) === there);
+            });
+            if (!clear) far = d - 1;
+          }
+          reaches.fill(far);
+        } else {
+          // Each part of the wall stops one square before the far side of its room.
+          columns.forEach(({ ahead }, i) => {
+            while (reaches[i] < far && space(ahead(reaches[i] + 1)) === anchor && space(ahead(reaches[i] + 2)) === anchor) reaches[i]++;
           });
-          if (!clear) far = d - 1;
+          far = Math.max(...reaches);
         }
-        reaches.fill(far);
-      } else {
-        // Each part of the wall stops one square before the far side of its room.
-        columns.forEach(({ ahead }, i) => {
-          while (reaches[i] < far && space(ahead(reaches[i] + 1)) === anchor && space(ahead(reaches[i] + 2)) === anchor) reaches[i]++;
+        changes.length = 0;
+        columns.forEach(({ behind, ahead }, i) => {
+          for (let d = 1; d <= reaches[i]; d++) if (space(ahead(d)) !== space(behind)) changes.push([ahead(d), behind]);
         });
-        far = Math.max(...reaches);
+      };
+      plan();
+      while (far && splits(changes.map(([square]) => square))) {
+        far--;
+        plan();
       }
       if (!far) return 0;
-      columns.forEach(({ from, behind, ahead }, i) => {
+      columns.forEach(({ from }, i) => {
         if (!reaches[i]) return;
-        for (let d = 1; d <= reaches[i]; d++) if (space(ahead(d)) !== space(behind)) changes.push([ahead(d), behind]);
         const state = doors.has(keyOf(from)) ? 'door' : walls.has(keyOf(from)) ? 'wall' : pairAt(from).some(isSolid) ? null : 'open';
         carried.push({ from, to: shiftLine(from, reaches[i] * way), state });
       });
@@ -418,6 +500,7 @@ export function createEditor({ board, rooms, kind, entrance }) {
       const removed = new Set(changed.filter((square) => at(square) === '#').map(String));
       if (dungeon && anchor) follow(anchor, before, removed);
       reconnect(before, removed);
+      if (dungeon) absorb();
     }
     tidy();
     return far * way;
@@ -508,6 +591,9 @@ export function createEditor({ board, rooms, kind, entrance }) {
       return;
     }
   }
+
+  /** Whether there is a wall or door to see on a line, rather than a gap in a longer wall. */
+  const isDrawn = (line) => isLine(line) || pairAt(line).some(isSolid);
 
   function canDraw(line) {
     const pair = pairAt(line);
@@ -602,5 +688,5 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return result;
   }
 
-  return { apply, finish, wallAt, canDraw, canPlace, numberAt, nearestIn, isDoor: (line) => doors.has(keyOf(line)), isWall: (line) => walls.has(keyOf(line)) };
+  return { apply, finish, wallAt, spaceAt: (x, y) => space([x, y]), isDrawn, canDraw, canPlace, numberAt, nearestIn, isDoor: (line) => doors.has(keyOf(line)), isWall: (line) => walls.has(keyOf(line)) };
 }

@@ -48,7 +48,7 @@ test('every text is filled in, whoever it is about', () => {
     const source = readFileSync(new URL(`../public/npcs/library/${file}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const [, key] of source.matchAll(/\{\{(\w+)\}\}/g)) assert.ok(words.has(key), `${file}: ${key}`);
   }
-  for (const { id, text } of people.moods) assert.doesNotMatch(text, /[^{]\b(they|their|them)\b[^}]/, id);
+  for (const { id, text } of [...people.moods, ...people.dispositions]) assert.doesNotMatch(text, /[^{]\b(they|their|them)\b[^}]/, id);
   for (const { id: pronouns } of people.pronouns) for (const npc of many(480, { pronouns })) {
     assert.doesNotMatch(JSON.stringify(npc), /\{\{|undefined/);
     for (const key of Object.keys(TEXTS)) assert.ok(npc[key], key);
@@ -148,6 +148,15 @@ test('what somebody is to the party is left to whoever asked for them', () => {
   // Nor is any mood kept for a certain kind of person.
   assert.equal(new Set(everybody.map((npc) => npc.mood.id)).size, people.moods.length);
   for (const npc of many(50, { moods: ['calm'] })) assert.equal(npc.mood.id, 'calm');
+});
+
+test('how helpful they are has nothing to do with their mood', () => {
+  const pairs = new Set(many(3000).map((npc) => `${npc.mood.id} ${npc.disposition.id}`));
+  assert.equal(pairs.size, people.moods.length * people.dispositions.length);
+  const plain = generateNpc({ seed: 'd' });
+  const other = generateNpc({ seed: 'd', rerolls: { disposition: 1 } });
+  assert.notEqual(other.disposition.id, plain.disposition.id);
+  assert.deepEqual({ ...other, disposition: plain.disposition }, plain);
 });
 
 test('anybody can have any profession', () => {

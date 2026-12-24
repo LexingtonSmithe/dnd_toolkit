@@ -48,6 +48,15 @@ export default {
     { id: 'capable', name: 'Capable' },
     { id: 'dangerous', name: 'Dangerous' },
   ],
+  // How willing they are to help, whatever their mood. `text` is what it takes, for the DM.
+  dispositions: [
+    { id: 'eager', name: 'Eager to help', text: 'Offers before anybody asks' },
+    { id: 'helpful', name: 'Helpful', text: 'Will do a small favour if asked nicely' },
+    { id: 'fair', name: 'Wants a favour', text: 'Will help, but expects something in return' },
+    { id: 'indifferent', name: 'Indifferent', text: 'Needs a good reason to get involved' },
+    { id: 'reluctant', name: 'Reluctant', text: 'Says no at first, and takes some persuading' },
+    { id: 'unhelpful', name: 'Unhelpful', text: 'Will not lift a finger without a lot of pressure, or a lot of money' },
+  ],
   // `text` is for the DM, and `greets` is the first thing they say.
   moods: [
     { id: 'friendly', name: 'Friendly', text: 'Glad of the company and quick to share what {{they}} know{{s}}', greets: ['Sit down, sit down. You look like you have walked a long way.', 'There you are! I was hoping somebody interesting would turn up.', 'You are new. Good. I have told everybody else all of my stories.'] },

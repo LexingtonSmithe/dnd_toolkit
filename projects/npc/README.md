@@ -59,7 +59,7 @@ For example, `/api/v1/npcs?mood=smug&ancestry=gnome&origin=harbour-ship`. Anythi
 
 | Option | What it is |
 | --- | --- |
-| `ancestry`, `pronouns`, `age`, `origin`, `trade`, `mood`, `power` | Chosen from a list |
+| `ancestry`, `pronouns`, `age`, `origin`, `trade`, `mood`, `disposition`, `power` | Chosen from a list |
 | `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `weapons`, `armour`, `languages`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
@@ -70,7 +70,7 @@ The result also has `short` (what to call them), `impression` (ready to read out
 
 Everything is in `public/npcs/library/`. Add an entry and reload. Restart the server for the API.
 
-- `people.js`: pronouns, ages, origins and moods. What somebody is to the party is left to the DM.
+- `people.js`: pronouns, ages, origins, moods and dispositions (how willing they are to help). What somebody is to the party is left to the DM.
 - `names.js`: names for each ancestry. No name can be in two lists.
 - `trades.js`: kinds of work. Each decides what somebody is busy with and carries.
 - `drives.js`: a want, a secret and a fear that make one story. They shouldn't assume a side, or a job for the party.

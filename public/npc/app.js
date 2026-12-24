@@ -11,7 +11,7 @@ import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
 
 // The rows beside the name. What they work in follows from their profession.
-const ROWS = ['ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power'];
+const ROWS = ['ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'disposition', 'power'];
 const NOTES_KEY = 'npc-notes';
 const DRIVE = ['want', 'secret', 'fear'];
 
@@ -198,7 +198,7 @@ function render() {
   const windows = WINDOWS.map(([title, keys, wide = false]) => {
     const box = section(title, el('div', { className: 'stack' },
       keys.includes('greeting') ? el('div', { className: 'read' }, ...npc.impression.split('\n\n').map((text) => el('p', { textContent: text }))) : null,
-      keys.includes('voice') ? el('p', { textContent: `${npc.mood.name}. ${npc.mood.text}.` }) : null,
+      keys.includes('voice') ? el('p', { textContent: `${npc.mood.name}. ${npc.mood.text}. ${npc.disposition.name}. ${npc.disposition.text}.` }) : null,
       el('dl', { className: 'stack' }, ...keys.map(line)),
       keys.includes('want') ? motiveButton() : null));
     box.classList.toggle('wide', wide);

@@ -20,7 +20,7 @@ export const TEXTS = {
   reason: 'Why here', carries: 'Carries',
 };
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
-export const REROLLABLE = ['ancestry', 'pronouns', 'age', 'origin', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
+export const REROLLABLE = ['ancestry', 'pronouns', 'age', 'origin', 'mood', 'disposition', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
 const byId = (list, id) => list.find((entry) => entry.id === id);
 const textOf = (entry) => entry.text ?? entry.name ?? entry;
@@ -67,6 +67,7 @@ export function rollNpc(params = {}) {
   const age = chosen('age', people.ages);
   const origin = chosen('origin', people.origins);
   const mood = chosen('mood', people.moods, ({ id }) => !params.moods || params.moods.includes(id));
+  const disposition = chosen('disposition', people.dispositions);
   const suits = (entry) => (!entry.ages || entry.ages.includes(age.id)) && !entry.not?.includes(ancestry.id);
 
   const known = jobs.find(({ name }) => name === params.occupation); // one that was given brings its own trade
@@ -147,6 +148,7 @@ export function rollNpc(params = {}) {
     seed, short: shorten(text.name), ...text,
     ancestry: label(ancestry), pronouns: label(pronouns), age: label(age), origin: label(origin), trade: label(trade), power: label(power),
     mood: { ...label(mood), text: render(mood.text, pronouns.words) },
+    disposition: { ...label(disposition), text: render(disposition.text, pronouns.words) },
     // Ready to read out.
     impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${worn}.${armed} ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
     statblock,

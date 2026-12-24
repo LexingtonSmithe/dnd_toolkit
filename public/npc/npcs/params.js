@@ -10,6 +10,7 @@ export const CHOICES = {
   origin: choice('Grew up', people.origins),
   trade: choice('Works in', trades),
   mood: choice('Mood', people.moods),
+  disposition: choice('Disposition', people.dispositions),
   power: choice('In a fight', people.powers),
 };
 export const SCHEMA = {

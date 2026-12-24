@@ -11,7 +11,7 @@ export function toMarkdown(npc, block, attribution, notes) {
     `# ${npc.name}`,
     `${summary(npc)}. ${npc.pronouns.name}. Grew up ${npc.origin.name.charAt(0).toLowerCase()}${npc.origin.name.slice(1)}.`,
     npc.impression.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'),
-    ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...(keys.includes('voice') ? [lead('Mood', `${npc.mood.name}. ${npc.mood.text}.`)] : []),
+    ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...(keys.includes('voice') ? [lead('Mood', `${npc.mood.name}. ${npc.mood.text}.`), lead('Disposition', `${npc.disposition.name}. ${npc.disposition.text}.`)] : []),
       ...keys.map((key) => lead(TEXTS[key], lineOf(npc, key)))]),
     `## In a fight: ${block.name}`,
     vitals(block).map(([name, value]) => `**${name}** ${value}`).join(' · '),

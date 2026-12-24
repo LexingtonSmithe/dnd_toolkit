@@ -17,7 +17,7 @@ Everything the site needs is in `public/`. It is plain HTML, CSS and JavaScript,
 - **About** describes the character's race, class, background and alignment, with a glossary of rules terms below. The terms are in `public/glossary.js`.
 - **Name**: click it to type your own. **New name** picks another to suit the race and leaves everything else alone. Clear the name to go back to the one that came with the character. Rolling a new character picks a new name.
 - **Money**, on the Equipment tab, can be typed over as it is earned and spent. It is kept in the link, so save the character again after changing it. Rolling a new character starts with new money.
-- **Print** first says if anything is unfinished, such as spells still to choose or prepare, then opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. Making Weapons or Spells taller adds blank rows to write in. **Download**, **PDF** goes the same way. The layout is remembered until the browser tab is closed.
+- **Print** first says if anything is unfinished, such as spells still to choose or prepare, then opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. Making Weapons or Spells taller adds blank rows to write in. **Download**, **PDF** goes the same way. **Image (PNG)** saves every box in the starting layout as one picture, with its pages side by side. The layout is remembered until the browser tab is closed.
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
 
@@ -133,7 +133,7 @@ The `optimal` picks are in `public/generator/library/corespells.js`.
 
 ## Shortcuts and font
 
-On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the link, `D` to download the character (then `J` for JSON, `P` for PDF or `M` for Markdown), `P` to lay out a print and `M` to switch between dark and light mode. On the print page, press `P` to print, `R` to reset the layout or `B` to go back.
+On the site, press `R` to roll, `L` to level up, `S` to save, `C` to copy the link, `D` to download the character (then `J` for JSON, `P` for PDF, `I` for a PNG or `M` for Markdown), `P` to lay out a print and `M` to switch between dark and light mode. On the print page, press `P` to print, `R` to reset the layout or `B` to go back.
 
 The typeface is Handjet, used under the SIL Open Font License (`public/fonts/handjet-LICENSE.txt`).
 

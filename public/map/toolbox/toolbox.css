@@ -1,0 +1,63 @@
+/* Only for the page with the toolbox. The shared look is in kit/kit.css. */
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+#title .name { text-transform: none; }
+#map > svg { touch-action: none; }
+/* The toolbox is beside the map, or above it on a narrow screen. The options for a tool open under it. */
+.layout { grid-template-columns: 12.5rem minmax(0, 1fr); align-items: start; }
+.toolbox { position: sticky; top: 5.75rem; }
+#tools > li > button { width: 100%; text-align: left; }
+#tools [aria-pressed="true"] { background: var(--fore); color: var(--back); }
+/* Only outlined under the mouse, so that a tool that has just been put away doesn't still look selected */
+#tools > li > button[aria-pressed="false"]:is(:hover, :focus-visible) { background-color: var(--back) !important; color: var(--fore) !important; outline: 2px solid var(--fore); outline-offset: -2px; }
+.choices { display: grid; gap: 0.5rem; margin: 0.25rem 0 0.75rem; padding-left: 0.6rem; border-left: 2px dotted var(--fore); }
+.choices > div { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; }
+.choices span { width: 100%; }
+.choices .bracketed { margin-left: 0; min-height: 1.75rem; }
+.choices input:is([type="text"], [type="number"]) { font: inherit; color: inherit; background: none; border: 2px solid var(--fore); min-height: 2.25rem; padding: 0 0.5rem; width: 100%; min-width: 0; }
+@media (max-width: 700px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .toolbox { position: relative; top: 0; }
+  #tools { display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
+  #tools > li { display: contents; }
+  #tools > li > button { width: auto; }
+  .choices { order: 1; width: 100%; margin-bottom: 0; }
+  .choices > div { align-items: center; }
+  .choices span { width: auto; }
+}
+.aim { fill: none; stroke: var(--fore); stroke-width: 1.6; pointer-events: none; }
+.aim.erase { stroke-dasharray: 4 3; }
+.aim.line { stroke-width: 6; stroke-linecap: round; }
+.aim.edge { stroke-width: 3; stroke-dasharray: 5 4; }
+.aim .hold { fill: none; stroke: none; pointer-events: all; }
+.handle { fill: var(--back); }
+.handle:is(.nw, .se) { cursor: nwse-resize; }
+.handle:is(.ne, .sw) { cursor: nesw-resize; }
+.handle:is(.n, .s) { cursor: ns-resize; }
+.handle:is(.e, .w) { cursor: ew-resize; }
+#map[data-tool="select"] :is([data-id], [data-room]) { cursor: move; }
+
+.saved-map { display: grid; text-align: left; }
+#saved-list button.saved-map { padding: 0.25rem 0.5rem; }
+#saved-list button.saved-map::before, #saved-list button.saved-map::after { content: none; }
+
+/* The Print menu, like the one for Download */
+#print::after { content: ""; display: inline-block; width: 14px; height: 8px; margin-left: 0.5rem; vertical-align: 0.1em; background: var(--arrow-inverted); }
+#print:is(:hover, :focus-visible)::after { background: var(--arrow); }
+#print-menu { position: absolute; top: 100%; left: 0; min-width: 100%; background: var(--fore); border: 2px solid var(--back); outline: 2px solid var(--fore); }
+#print-menu button { display: block; width: 100%; text-align: left; }
+#download-menu button, #print-menu button { white-space: nowrap; }
+
+/* Paper: only the sheets, each on a page of its own */
+#paper { display: none; }
+@page tall { size: A4 portrait; margin: 10mm; }
+@page wide { size: A4 landscape; margin: 10mm; }
+@media print {
+  .menu, .layout { display: none !important; }
+  #paper { display: block; }
+  .sheet { page: tall; break-after: page; break-inside: avoid; }
+  .sheet:last-child { break-after: auto; }
+  .sheet.wide { page: wide; }
+  .sheet h2 { font-size: 20px; line-height: 1.2; margin-bottom: 2mm; }
+  .sheet svg { display: block; }
+  .sheet p { font-size: 11px; line-height: 1.2; margin-top: 1mm; }
+}

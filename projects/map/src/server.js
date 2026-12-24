@@ -17,7 +17,7 @@ const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const STATIC = Object.fromEntries(readdirSync(PUBLIC, { recursive: true })
   .map((file) => [file.replaceAll('\\', '/'), TYPES[file.split('.').at(-1)]])
   .filter(([, type]) => type)
-  .map(([file, type]) => [file === 'index.html' ? '/' : `/${file}`, [file, type]]));
+  .map(([file, type]) => [`/${file}`.replace(/\/index\.html$/, '/'), [file, type]]));
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',

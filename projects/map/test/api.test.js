@@ -94,7 +94,7 @@ test('nothing the site loads needs Node', () => {
 });
 
 test('the page and its files are served, and nothing else', async () => {
-  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
+  for (const [path, type] of [['/', 'text/html'], ['/toolbox/toolbox.js', 'text/javascript'], ['/generator/', 'text/html'], ['/generator/app.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.ok(r.headers.get('content-type').startsWith(type), path);

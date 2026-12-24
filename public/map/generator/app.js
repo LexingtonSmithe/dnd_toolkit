@@ -1,6 +1,6 @@
-// The page round the map maker: its address, title and commands. The map maker itself is in maps/, which other projects use too.
-import { copyLink, createSaved, el, say, setupMenu, setupMode, setupShortcuts, titleField } from './kit/kit.js';
-import { createMapPanel, ParamError } from './maps/panel.js';
+// The page round the map generator: its address, title and commands. The generator itself is in maps/, which other projects use too.
+import { copyLink, createSaved, el, say, setupMenu, setupMode, setupShortcuts, titleField } from '../kit/kit.js';
+import { createMapPanel, ParamError } from '../maps/panel.js';
 
 const TITLE_MOST = 64;
 const sheet = document.getElementById('sheet');

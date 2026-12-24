@@ -41,8 +41,16 @@ export const challenges = [
   ...rooms.choices.map((entry) => ({ ...entry, type: 'choice' })),
 ];
 
-/** Leaves out what needs enemies who can think, if these can't, and what can't happen in this setting. Anything in `keep` stays. */
-export const suits = (list, faction, keep, setting) => list.filter((entry) => entry.id === keep || !((entry.wits && faction.mindless) || entry.not?.includes(setting)));
+/** Leaves out what needs enemies who can think, if these can't, and what can't happen in this setting or with these enemies. Anything in `keep` stays. */
+export const suits = (list, faction, keep, setting) => list.filter((entry) => entry.id === keep || !((entry.wits && faction.mindless) || entry.not?.includes(setting) || entry.notFor?.includes(faction.id)));
+
+/** The wording that fits where it happens: `outside` for the open air, then whichever of `places` lists the setting. */
+export function inPlace({ outside, places = [], ...entry }, setting, room) {
+  const { in: _in, ...here } = places.find((place) => place.in.includes(setting.id)) ?? {};
+  return { ...entry, ...(setting.outdoors.includes(room) && outside), ...here };
+}
+
+export const livesIn = (faction, setting) => !faction.only || faction.only.includes(setting);
 
 export const dangers = [
   { id: 'low', name: 'Easy' },

@@ -1,5 +1,5 @@
-import { byId, CR_XP, dangers, describe, factions, hazards, levels, rooms, settings, statblock, suits, threats } from './tables.js';
-import { newSeed, pick, pickGrouped, stream } from './random.js';
+import { byId, CR_XP, dangers, describe, factions, hazards, inPlace, levels, livesIn, rooms, settings, statblock, suits, threats } from './tables.js';
+import { newSeed, pick, pickFit, pickGrouped, stream } from './random.js';
 import { render } from './template.js';
 
 /** XP budget for the whole party, only used to size the fight and never shown. "Deadly" is a house rule: 1.3 times the high budget. */
@@ -8,6 +8,9 @@ export function partyBudget(level, partySize, danger) {
   return Math.round((danger === 'deadly' ? xp.high * 1.3 : xp[danger]) * partySize);
 }
 
+// The least surprising of each kind, for when somebody asks for a kind that nothing on a setting's own list belongs to.
+const ANYWHERE = ['collapsing-floor', 'hail', 'lightning', 'smoke', 'rubble', 'dead-magic'];
+
 export function chooseHazard({ seed, setting, hazard, turn = 0 }) {
   if (hazard === 'none') return null;
   const place = byId(settings, setting);
@@ -15,7 +18,7 @@ export function chooseHazard({ seed, setting, hazard, turn = 0 }) {
   const groups = Object.fromEntries(hazards
     .map((h) => [h.id, h.id === 'traps' ? h.variants : h.variants.filter((v) => place.hazards.includes(v.id))])
     .filter(([, variants]) => variants.length));
-  if (hazard && !groups[hazard]) groups[hazard] = byId(hazards, hazard).variants;
+  if (hazard && !groups[hazard]) groups[hazard] = byId(hazards, hazard).variants.filter((v) => ANYWHERE.includes(v.id));
   const { group, entry } = pickGrouped(seed, 'hazard', groups, { pinned: hazard, turn });
   return { ...entry, category: group };
 }
@@ -36,16 +39,25 @@ const toMember = (entry) => {
   return { ...entry, block, cr: block.cr, beast: entry.beast ?? BEASTS.test(block.type) };
 };
 
-function buildGroups({ members, budget, partySize, role, next }) {
+/** Whether an enemy could hold a conversation, or a grudge. */
+export const talks = ({ beast, block, statblock: shown }) => !beast && (block ?? shown).scores[3] >= 5;
+/** Whether a group has anybody who can talk at this level. Without one, it is treated as mindless. */
+export const hasTalkers = (faction, level) => !faction.mindless && faction.members.some((m) => m.tier <= Number(level) && talks(toMember(m)));
+const DEEP_WATER = ['swamp', 'sewers'];
+
+// With `talker`, whoever leads them has to be able to talk.
+function buildGroups({ members, budget, partySize, role, next, talker }) {
+  const leads = (m) => !talker || !members.some(talks) || talks(m);
   const cost = (m) => CR_XP[m.cr];
   const sorted = [...members].sort((a, b) => cost(b) - cost(a));
   const leaderCap = budget * (role === 'climax' ? 0.75 : 0.5);
   const affordable = sorted.filter((m) => cost(m) <= budget);
-  if (!affordable.length) {
-    const weakest = sorted.at(-1);
+  const leaders = affordable.filter(leads);
+  if (!leaders.length) {
+    const weakest = sorted.filter(leads).at(-1);
     return { groups: [{ member: weakest, count: 1, leader: true }], spent: cost(weakest) };
   }
-  const leader = affordable.find((m) => cost(m) <= leaderCap) ?? affordable.at(-1);
+  const leader = leaders.find((m) => cost(m) <= leaderCap) ?? leaders.at(-1);
   const counts = new Map([[leader, 1]]);
   let spent = cost(leader);
   let slots = partySize * 2 - 1;
@@ -99,7 +111,7 @@ export function generateEncounter(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, role = 'climax', turn = 0 } = params;
   const settingId = params.setting ?? pick(seed, 'setting', settings).id;
-  const faction = byId(factions, params.faction ?? pick(seed, 'faction', factions).id);
+  const faction = byId(factions, params.faction ?? pickFit(seed, 'faction', factions, (f) => livesIn(f, settingId)).id);
   const lever = byId(threats, threat);
   const hazard = params.hazardVariant !== undefined ? params.hazardVariant : chooseHazard({ seed, setting: settingId, hazard: params.hazard });
   const diff = difficulty(level, danger, threat);
@@ -108,15 +120,15 @@ export function generateEncounter(params) {
   const order = dangers.map((d) => d.id);
   const fightDanger = role !== 'climax' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
   const budget = Math.floor(partyBudget(level, partySize, fightDanger) * lever.enemyShare);
-  const members = faction.members.filter((m) => m.tier <= Number(level)).map(toMember);
-  const { groups, spent } = buildGroups({ members, budget, partySize, role, next: stream(seed, `encounter:${role}:${turn}`) });
+  const members = faction.members.filter((m) => m.tier <= Number(level) && (!m.swims || DEEP_WATER.includes(settingId))).map(toMember);
+  const { groups, spent } = buildGroups({ members, budget, partySize, role, next: stream(seed, `encounter:${role}:${turn}`), talker: params.talker });
 
   const values = {
     dc: diff.dc, extraDamage: diff.extraDamage, factionLower: faction.name.toLowerCase(),
     goal: 'finish their plan', villain: 'the leader', ...params.values,
   };
   const tactics = (role === 'climax' ? rooms.climaxTactics : rooms.guardianTactics).filter((t) => !t.type || t.type === 'fight');
-  const tactic = pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
+  const tactic = pick(seed, `tactic:${role}`, suits(tactics, { ...faction, mindless: !groups.some(({ member }) => talks(member)) || faction.mindless }, undefined, settingId), turn);
   const notes = [];
   if (spent > budget) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
 
@@ -134,7 +146,7 @@ export function generateEncounter(params) {
       name: member.name, description: describe(member.name), count, unique: Boolean(member.unique), cr: member.cr,
       beast: member.beast, leader, statblock: member.block,
     })),
-    tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },
+    tactic: { id: tactic.id, name: tactic.name, text: render(inPlace(tactic, byId(settings, settingId), role === 'climax' ? 4 : 1).text, values) },
     hazard: hazard && { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,

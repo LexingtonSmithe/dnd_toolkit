@@ -19,7 +19,7 @@ const hazard = choice('Hazard', hazards);
 export const SCHEMAS = {
   oneshots: {
     level, partySize, danger, threat, setting, faction,
-    goal: choice('Their goal', goals),
+    goal: choice('Quest', goals),
     villain: choice('Villain', npcs.villains),
     hook: choice('Hook', hooks),
     time: choice('Time of day', times),

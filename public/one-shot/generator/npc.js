@@ -1,6 +1,12 @@
 import { byId, factions, levels, npcs, settings, statblock } from './tables.js';
 import { newSeed, pick } from './random.js';
 
+// Rerolls work through each list, so a new villain never shares a name with the last one.
+const VILLAIN_NAMES = {
+  plain: (choose) => choose('name', npcs.villainNames),
+  known: (choose) => `${choose('name', npcs.villainNames)} ${choose('epithet', npcs.villainEpithets)}`,
+  titled: (choose) => `${choose('title', npcs.villainTitles)} ${choose('nickname', npcs.villainNicknames)}`,
+};
 const CAST = ['patron', 'villain', 'challenge-npc'];
 
 /** Somebody to meet. What they want and hide depends on the story, so generateOneShot adds that. */
@@ -24,7 +30,7 @@ export function generateNpc(params) {
   const connection = villain ? setting.people.lair : local ? choose('reason', setting.people.reasons) : setting.people.stake;
   return {
     seed,
-    name: villain ? choose('name', npcs.villainNames) : `${chooseApart('first', npcs.firstNames)} ${choose('last', npcs.lastNames)}`,
+    name: villain ? VILLAIN_NAMES[choose('naming', Object.keys(VILLAIN_NAMES))](choose) : `${chooseApart('first', npcs.firstNames)} ${choose('last', npcs.lastNames)}`,
     role: { id: role.id, name: role.name },
     ancestry,
     occupation: past ? past.name.toLowerCase() : choose('occupation', occupations),

@@ -31,6 +31,12 @@ export function pick(seed, key, list, turn = 0) {
   return deck[turn % deck.length];
 }
 
+/** The same deck, without whatever doesn't fit. What does fit keeps its order, so the first pick only changes when it has to. */
+export function pickFit(seed, key, list, fits, turn = 0) {
+  const deck = list.map((_, i) => pick(seed, key, list, i)).filter(fits);
+  return deck[turn % deck.length];
+}
+
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /**

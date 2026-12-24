@@ -1,13 +1,13 @@
 import {
-  ATTRIBUTION, byId, challenges, entrances, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure,
+  ATTRIBUTION, byId, challenges, entrances, factions, goals, hazards, hooks, inPlace, levels, livesIn, npcs, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure,
 } from './tables.js';
-import { newSeed, pick, pickGrouped } from './random.js';
+import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
-import { chooseHazard, difficulty, generateEncounter, hazardText, spokenGroup } from './encounter.js';
+import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, spokenGroup, talks } from './encounter.js';
 import { generateNpc } from './npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
-const firstName = (name) => name.split(' ').slice(0, /^(Lord|Lady|Old|Sister|Mother|Mister) /.test(name) ? 2 : 1).join(' ');
+const firstName = (name) => name.split(' ').slice(0, npcs.villainTitles.includes(name.split(' ')[0]) ? 2 : 1).join(' ');
 
 // What changes from one intro to the next, underlined on the page. Whole sentences are left out.
 const INTRO_FACTS = ['title', 'patron', 'patronOccupation', 'patronOccupationA', 'patronLook', 'faction', 'factionLower', 'setting', 'settingName', 'villain', 'villainShort', 'villainOccupation', 'goal', 'gold', 'level', 'partySize', 'timeName'];
@@ -68,19 +68,20 @@ export function generateOneShot(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, rerolls } = params;
   const turn = (key) => rerolls[key] ?? 0;
-  const fromTable = (key, list) => byId(list, params[key] ?? pick(seed, key, list, turn(key)).id);
+  const fromTable = (key, list, fits = () => true) => byId(list, params[key] ?? pickFit(seed, key, list, fits, turn(key)).id);
 
-  const setting = fromTable('setting', settings);
-  const faction = fromTable('faction', factions);
+  const setting = fromTable('setting', settings, ({ id }) => !params.faction || livesIn(byId(factions, params.faction), id));
+  const faction = fromTable('faction', factions, (f) => livesIn(f, setting.id));
+  const who = { ...faction, mindless: !hasTalkers(faction, level) };
   const goal = fromTable('goal', goals);
   const shape = rollShape(seed);
-  // One entry for a room: the one that was asked for, or the next of the right kind.
-  const choose = (room, list) => (params[`${room}Pick`]
+  // One entry for a room: the one that was asked for, or the next of the right kind, in the words that suit the place.
+  const choose = (room, list) => inPlace(params[`${room}Pick`]
     ? byId(list, params[`${room}Pick`])
-    : pickGrouped(seed, room, Object.groupBy(suits(list, faction, undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry);
+    : pickGrouped(seed, room, Object.groupBy(suits(list, who, undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry, setting, { guardian: 1, challenge: 2, setback: 3 }[room] ?? 4);
   const chosenSetback = choose('setback', rooms.setbacks);
   const hook = fromTable('hook', hooks.filter((h) => h.id === params.hook || h.not !== setting.id));
-  const time = fromTable('time', times);
+  const time = fromTable('time', times, (t) => !t.notFor?.includes(faction.id));
   const hazard = chooseHazard({ seed, setting: setting.id, hazard: params.hazard, turn: turn('hazard') });
   const diff = difficulty(level, danger, threat);
   const lever = byId(threats, threat);
@@ -90,17 +91,17 @@ export function generateOneShot(params) {
     const { seed: _seed, statblock: _block, connection: _connection, setting: _setting, faction: _faction, ...rest } = generateNpc({ moods, seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
     return rest;
   };
-  const stake = pick(seed, 'stake', suits(stakes, faction), turn('patron'));
+  const stake = pick(seed, 'stake', suits(stakes, who), turn('patron'));
   const patron = npc('patron', 'patron', 'patron', stake.moods);
   const villain = npc('villain', 'villain', 'villain');
-  const villainSecret = pick(seed, 'villain-secret', suits(npcs.villainSecrets, faction), turn('villain')).text;
+  const villainSecret = pick(seed, 'villain-secret', suits(npcs.villainSecrets, who), turn('villain')).text;
   const speech = pick(seed, 'speech', npcs.speeches, turn('villain'));
   const gold = levels[level].gold * partySize;
   const inGold = (n) => n.toLocaleString('en-GB');
 
   const values = {
     settingName: setting.name.split(' / ').at(-1), setting: setting.the, entrance: setting.entrance, senses: setting.senses,
-    inner: setting.inner, passage: setting.passage, arena: setting.arena,
+    inner: setting.inner, passage: setting.passage, arena: setting.arena, gateAt: setting.gateAt ?? 'Just inside',
     faction: faction.name, factionLower: faction.name.toLowerCase(),
     goal: goal.goal, stakes: goal.stakes, clue: goal.clue, goalSuccess: goal.success, goalFailure: goal.failure, goalWin: goal.win, goalLose: goal.lose,
     hook: hook.text, payoff: hook.payoff ? ` ${hook.payoff}` : '',
@@ -154,11 +155,11 @@ export function generateOneShot(params) {
   // The quest giver's own stake turns up in one of the rooms.
   const scene = fill({ name: stake.name, text: stake.scene });
 
-  const fight = (role) => {
+  const fight = (role, talker) => {
     // Every room lists its own hazards, so the fights leave them out.
     const { seed: _seed, hazard: _hazard, tactic: _tactic, ...rest } = generateEncounter({
       seed, level, partySize, danger, threat, role, setting: setting.id, faction: faction.id,
-      hazardVariant: hazard, turn: turn(role), values,
+      hazardVariant: hazard, turn: turn(role), values, talker,
     });
     return rest;
   };
@@ -172,7 +173,7 @@ export function generateOneShot(params) {
 
   // Room 1
   const way = choose('guardian', entrances);
-  const guardian = way.type === 'fight' ? withTactic(fight('guardian'), way) : null;
+  const guardian = way.type === 'fight' ? withTactic(fight('guardian', way.wits), way) : null;
   const { say, sign, hidden = false } = way;
   const arrival = guardian
     ? { ...values, ...seenIn(1), sign, ...group(guardian.enemies), arrival: hidden ? say : `And you are not alone.\n\n${say}` }
@@ -183,7 +184,10 @@ export function generateOneShot(params) {
   // Room 2
   const chosen = choose('challenge', challenges);
   const speaker = chosen.person ? { ...npc('neutral', 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
-  const challengeValues = { ...values, ...seenIn(2), npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
+  const challengeValues = { ...values, ...seenIn(2), npc: speaker?.name, read: chosen.read,
+    // A door in the open air needs a reason not to walk round it.
+    alone: setting.outdoors.includes(2) ? ' There is no wall here, but anybody who tries to walk round ends up back where they started.' : '',
+    npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
   const challenge = { ...inTheWay(chosen, challengeValues), ...(speaker && { npc: speaker }) };
 
   // Room 3
@@ -202,7 +206,8 @@ export function generateOneShot(params) {
     : `${villain.name} ${leader.count > 1 ? `is one of the ${leader.count} using the ${leader.name} stat block. The others are lieutenants.` : `uses the ${leader.name} stat block.`}`;
   // The villain is one of the enemies, unless a beast leads them.
   const others = leader.beast ? lastFight.enemies : lastFight.enemies.map((e) => (e === leader ? { ...e, count: e.count - 1 } : e)).filter((e) => e.count);
-  const twist = choose('climax', rooms.climaxTactics.filter((entry) => !entry.group || others.length || entry.id === params.climaxPick));
+  const endings = rooms.climaxTactics.filter((entry) => entry.id === params.climaxPick || ((!entry.group || others.length) && (!entry.wits || others.some(talks))));
+  const twist = choose('climax', endings);
   const climax = withTactic(lastFight, twist);
   // How to win it, when that isn't by fighting.
   const contest = twist.type === 'fight' ? null : {
@@ -214,8 +219,8 @@ export function generateOneShot(params) {
   const showdown = {
     ...values, ...seenIn(4), ...(twist.speech && { speechStart: twist.speech }), sign: twist.sign, ...group(others),
     arrival: others.length
-      ? `Standing ahead of you {{are}} {{enemies}}. ${twist.say}\n\nBehind them is {{villain}}, ${stands}.`
-      : `Standing ahead of you, alone, is {{villain}}, ${stands}. ${twist.say}`,
+      ? `Ahead of you {{are}} {{enemies}}. ${twist.say}\n\nBehind them is {{villain}}, ${stands}.`
+      : `Ahead of you, alone, is {{villain}}, ${stands}. ${twist.say}`,
   };
 
   // Room 5
@@ -229,7 +234,7 @@ export function generateOneShot(params) {
   // What each room can be swapped for, and the option that does it.
   const swap = (room, value, list) => ({
     name: `${room}Pick`, value,
-    options: suits(list, faction, value, setting.id).filter((entry) => !params[room] || entry.type === params[room]).map(({ id, name, type }) => ({ id, name, type })),
+    options: suits(list, who, value, setting.id).filter((entry) => !params[room] || entry.type === params[room]).map(({ id, name, type }) => ({ id, name, type })),
   });
 
   const introTemplate = params.introTemplate ?? scripts.intro;
@@ -268,7 +273,7 @@ export function generateOneShot(params) {
       {
         number: 4, key: 'climax', type: twist.type, name: ROOM_NAMES.climax[twist.type], ...spoken(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax, contest,
         features: fill(setting.features),
-        choice: swap('climax', twist.id, rooms.climaxTactics),
+        choice: swap('climax', twist.id, endings),
       },
       {
         number: 5, key: 'reward', type: reward.type, name: ROOM_NAMES.reward[reward.type],

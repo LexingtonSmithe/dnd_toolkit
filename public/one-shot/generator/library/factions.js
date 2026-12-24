@@ -1,5 +1,6 @@
 // Who the party is up against. `tier` is the lowest party level an enemy turns up at.
 // `block` names the open-rules stat block, where it differs from the name. `mindless` groups can't be bribed, tricked or questioned. `beast` means a villain would command it, not be it.
+// `only` lists the settings a group is found in, unless it is asked for. Anything that `swims` needs deep water, so it stays out of fights anywhere else.
 export default [
   { id: 'goblins', name: 'Goblins', style: 'Shoot, then hide. They run the moment they are outnumbered, and come back with friends.', members: [
     { tier: 1, name: 'Goblin' }, { tier: 1, name: 'Wolf' }, { tier: 1, name: 'Worg' }, { tier: 3, name: 'Bugbear' }, { tier: 3, name: 'Ogre' },
@@ -31,12 +32,12 @@ export default [
   { id: 'lizardfolk', name: 'Lizardfolk', style: 'Cold and practical. They drag the fallen away rather than finish the fight.', members: [
     { tier: 1, name: 'Lizardfolk' }, { tier: 1, name: 'Crocodile' }, { tier: 3, name: 'Lizardfolk Shaman', block: 'Druid' }, { tier: 5, name: 'Triceratops' },
     { tier: 5, name: 'Wyvern' }, { tier: 10, name: 'Tyrannosaurus Rex' }, { tier: 10, name: 'Young Black Dragon' }, { tier: 15, name: 'Adult Black Dragon' }] },
-  { id: 'merfolk', name: 'Merfolk', style: 'They keep their distance, use the water and try to pull people under.', members: [
-    { tier: 1, name: 'Merfolk' }, { tier: 1, name: 'Reef Shark' }, { tier: 3, name: 'Giant Octopus' }, { tier: 3, name: 'Merrow' }, { tier: 3, name: 'Hunter Shark' },
-    { tier: 5, name: 'Water Elemental' }, { tier: 5, name: 'Giant Shark' }, { tier: 10, name: 'Aboleth' }, { tier: 15, name: 'Storm Giant' }] },
-  { id: 'sahuagin', name: 'Sahuagin', style: 'Blood drives them wild. Once somebody is hurt, all of them turn on that person.', members: [
-    { tier: 1, name: 'Sahuagin' }, { tier: 1, name: 'Reef Shark' }, { tier: 3, name: 'Sahuagin Priestess', block: 'Cult Fanatic' }, { tier: 3, name: 'Hunter Shark' },
-    { tier: 5, name: 'Sahuagin Baron', block: 'Gladiator' }, { tier: 5, name: 'Giant Shark' }, { tier: 10, name: 'Hydra' }, { tier: 15, name: 'Storm Giant' }] },
+  { id: 'merfolk', only: ['harbour-ship', 'swamp', 'sewers', 'frozen-lake'], name: 'Merfolk', style: 'They keep their distance, use the water and try to pull people under.', members: [
+    { tier: 1, name: 'Merfolk' }, { tier: 1, name: 'Reef Shark', swims: true }, { tier: 3, name: 'Giant Octopus', swims: true }, { tier: 3, name: 'Merrow' }, { tier: 3, name: 'Hunter Shark', swims: true },
+    { tier: 5, name: 'Water Elemental' }, { tier: 5, name: 'Giant Shark', swims: true }, { tier: 10, name: 'Aboleth' }, { tier: 15, name: 'Storm Giant' }] },
+  { id: 'sahuagin', only: ['harbour-ship', 'swamp', 'sewers', 'frozen-lake'], name: 'Sahuagin', style: 'Blood drives them wild. Once somebody is hurt, all of them turn on that person.', members: [
+    { tier: 1, name: 'Sahuagin' }, { tier: 1, name: 'Reef Shark', swims: true }, { tier: 3, name: 'Sahuagin Priestess', block: 'Cult Fanatic' }, { tier: 3, name: 'Hunter Shark', swims: true },
+    { tier: 5, name: 'Sahuagin Baron', block: 'Gladiator' }, { tier: 5, name: 'Giant Shark', swims: true }, { tier: 10, name: 'Hydra' }, { tier: 15, name: 'Storm Giant' }] },
   { id: 'cultists', name: 'Cultists', style: 'They will die for the cause and throw themselves in front of their leader to do it.', members: [
     { tier: 1, name: 'Cultist' }, { tier: 3, name: 'Imp' }, { tier: 3, name: 'Cult Fanatic' }, { tier: 5, name: 'Cult Leader', block: 'Mage' },
     { tier: 5, name: 'Barbed Devil' }, { tier: 10, name: 'Glabrezu' }, { tier: 15, name: 'Rakshasa' }] },

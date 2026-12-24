@@ -2,7 +2,7 @@
 export default {
   intro: 'Welcome, everyone. Tonight\'s story is called "{{title}}".\n\n{{timeLight}} {{hook}}\n\n{{aside}} "{{ask}}"',
   outro: {
-    success: 'And with that, it is over. {{goalSuccess}}\n\nYou step out of {{setting}} and breathe clean air again.{{hazardAfter}} Behind you, {{villain}} will trouble nobody else.\n\n{{goalWin}}\n\n{{patron}} is waiting. They count you once, then again to be sure. "You did it," they say, and hand over {{gold}} gold pieces.{{payoff}}\n\nOne thing stays with you. {{rewardHook}}\n\nLet\'s go round the table. What does your character do tonight, now that it is done?\n\nThank you all for playing "{{title}}".',
+    success: 'And with that, it is over. {{goalSuccess}}\n\nYou leave {{setting}} behind you, and nobody tries to stop you.{{hazardAfter}} {{villain}} will not trouble anybody else.\n\n{{goalWin}}\n\n{{patron}} is waiting. They count you once, then again to be sure. "You did it," they say, and hand over {{gold}} gold pieces.{{payoff}}\n\nOne thing stays with you. {{rewardHook}}\n\nLet\'s go round the table. What does your character do tonight, now that it is done?\n\nThank you all for playing "{{title}}".',
     // Losing goes one of three ways, depending on the goal's `fate`.
     failure: {
       die: 'And with that, it is over. {{goalFailure}}\n\n{{goalLose}}\n\n{{patron}} keeps the {{gold}} gold pieces in a drawer, and never spends them. They still look up whenever somebody comes along the road.\n\nLet\'s go round the table. What is the last thing that your character thinks about?\n\nThank you all for playing "{{title}}".',
@@ -12,10 +12,10 @@ export default {
   },
   rooms: {
     guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}{{hazardSeen}}\n\n{{arrival}}',
-    challenge: 'The noise of the entrance fades behind you. {{inner}}{{hazardSeen}}\n\nThen you have to stop. {{read}}',
+    challenge: 'You leave the entrance behind you. {{inner}}{{hazardSeen}}\n\nThen you have to stop. {{read}}',
     setback: 'You carry on. {{passage}}{{hazardSeen}}\n\nYou can hear the {{factionLower}} somewhere ahead, close now.\n\n{{read}}',
     climax: '{{arena}}{{hazardSeen}}\n\n{{arrival}}\n\n"{{speechStart}}"',
-    reward: 'The last echo dies away. For the first time tonight, nobody is in your way.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
+    reward: 'The last echo dies away. For the first time since you got here, nobody is in your way.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
   },
-  titles: ['The {{villainShort}} Bargain', 'Into the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'The Night {{villainShort}} Fell'],
+  titles: ['The {{villainShort}} Bargain', 'Into the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'How {{villainShort}} Fell'],
 };

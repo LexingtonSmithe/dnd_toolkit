@@ -27,7 +27,11 @@ export default {
   ancestries: ['Human', 'Elf', 'Dwarf', 'Halfling', 'Gnome', 'Half-elf', 'Half-orc', 'Tiefling', 'Dragonborn'],
   firstNames: ['Alder', 'Brannic', 'Corrow', 'Dessa', 'Edrin', 'Fenwick', 'Garrick', 'Hespa', 'Ilvane', 'Jorrin', 'Kestrel', 'Lunet', 'Maro', 'Nim', 'Orla', 'Perrin', 'Quill', 'Rook', 'Sable', 'Tamsin', 'Ulric', 'Vesper', 'Wren', 'Yarrow', 'Anselm', 'Bettany', 'Cass', 'Dunstan', 'Elowen', 'Finch', 'Gwill', 'Hollis', 'Isolde', 'Juniper', 'Keziah', 'Linnet', 'Merrit', 'Odo', 'Pim', 'Rosalind'],
   lastNames: ['Ashdown', 'Blackwater', 'Copperkettle', 'Dunmarrow', 'Emberly', 'Fairweather', 'Greyholt', 'Hollowell', 'Ironbrook', 'Larkspur', 'Mossgrave', 'Nettlebed', 'Oakhurst', 'Pennywhistle', 'Ravensworth', 'Thornbury', 'Applewhite', 'Bracegirdle', 'Candlewick', 'Drinkwater', 'Eversley', 'Farthing', 'Gathercole', 'Quickbeck', 'Saltmarsh', 'Tolliver', 'Underhay', 'Winterbourne'],
-  villainNames: ['Azgrith', 'Bol the Patient', 'Crall', 'Duskmaw', 'Ezzerin', 'Fell-Tongue', 'Gharrow', 'Hexis', 'Ixil', 'Kravenna', 'Lord Tatter', 'Morwen Vael', 'Nyxara', 'Old Smile', 'Rhaz the Hollow', 'Skarn', 'Thessaly Grim', 'Ur-Vakk', 'Lady Moth', 'Vorrick', 'Sister Ash', 'Mister Tally', 'Belloc Nine-Fingers', 'Ombra', 'Yssa the Kind', 'Cinder', 'Mother Wick', 'Zarek'],
+  // A villain has a name, a name and something people call them, or a title and a nickname.
+  villainNames: ['Azgrith', 'Bol', 'Crall', 'Duskmaw', 'Ezzerin', 'Fell-Tongue', 'Gharrow', 'Hexis', 'Kravenna', 'Morwen', 'Nyxara', 'Rhaz', 'Skarn', 'Thessaly', 'Ur-Vakk', 'Vorrick', 'Belloc', 'Ombra', 'Yssa', 'Cinder', 'Zarek', 'Aldreth', 'Anjou', 'Balthus', 'Brakka', 'Bramble', 'Calavere', 'Cazimir', 'Corvane', 'Dravik', 'Drusilla', 'Eskarne', 'Evandra', 'Fenris', 'Feverfew', 'Galt', 'Grizel', 'Grimshaw', 'Halcyon', 'Hargrim', 'Hemlock', 'Iskandra', 'Jezmira', 'Jocasta', 'Kaspar', 'Kethry', 'Korvath', 'Lazlo', 'Leocadia', 'Lucasta', 'Malachar', 'Malvolia', 'Mordaunt', 'Narcissa', 'Nettle', 'Noctis', 'Octavane', 'Orsolo', 'Osric', 'Pandrake', 'Peregrine', 'Phaedra', 'Quorra', 'Ragna', 'Ravenna', 'Rusk', 'Scathe', 'Seraphine', 'Sorrel', 'Strake', 'Tarquin', 'Tiberon', 'Tindra', 'Ulthane', 'Umbriel', 'Valerian', 'Vashti', 'Veska', 'Wormwood', 'Xanthe', 'Xerith', 'Yorrick', 'Zephrine', 'Zoltan'],
+  villainEpithets: ['the Patient', 'the Hollow', 'the Kind', 'Nine-Fingers', 'the Unburied', 'the Well-Dressed', 'the Quiet', 'the Twice-Crowned', 'the Forgiven', 'Half-Heart', 'the Pale', 'the Punctual', 'of the Long Table', 'the Last', 'the Unthanked', 'Silver-Tongue', 'the Grateful', 'the Uninvited', 'the Sleepless', 'Bone-Counter', 'the Gentle', 'the Late', 'of the Empty House', 'the Thirsty', 'the Unsmiling', 'Crow-Friend', 'the Generous', 'the Drowned', 'the Second', 'the Unfinished', 'Salt-Hand', 'the Polite', 'the Borrowed', 'of the Locked Door', 'the Merciful', 'Candle-Eater'],
+  villainTitles: ['Lord', 'Lady', 'Old', 'Sister', 'Brother', 'Mother', 'Father', 'Mister', 'Doctor', 'Captain'],
+  villainNicknames: ['Tatter', 'Moth', 'Smile', 'Ash', 'Tally', 'Wick', 'Thimble', 'Marrow', 'Vinegar', 'Sixpence', 'Rag', 'Lantern', 'Needle', 'Gallows', 'Pepper', 'Velvet', 'Bones', 'Lament', 'Teeth', 'Button', 'Fathom', 'Mildew', 'Sorrow', 'Plum', 'Hush', 'Tallow', 'Knuckle', 'Winter', 'Mercy', 'Ribbon', 'Cobweb', 'Nightingale', 'Pocket', 'Spindle', 'Gravel', 'Whisper', 'Thorn', 'Magpie', 'Copper', 'Dregs'],
   occupations: ['innkeeper', 'retired soldier', 'herbalist', 'travelling merchant', 'junior priest', 'gravedigger', 'cartographer', 'blacksmith', 'failed bard', 'tax collector', 'ferry pilot', 'apprentice wizard', 'magistrate', 'midwife', 'clockmaker', 'schoolteacher', 'beekeeper', 'town crier'],
   villains: [
     { id: 'noble', name: 'Disgraced noble', why: 'so that the people who cast them out have to come and beg' },
@@ -45,11 +49,11 @@ export default {
   ],
   // What the villain says as the last fight starts, turns and ends.
   speeches: [
-    { start: 'You have walked through four rooms to die in a fifth. Was the view worth it?' },
+    { start: 'You have come all this way to die. Was the view worth it?' },
     { start: 'I wondered which of you would be the brave one. Step forward, so I can start with you.' },
     { start: 'Did {{patron}} send you? Did they tell you everything? No. They never do.' },
     { start: 'Please. I have waited so long for this. Can you not give me one more hour?' },
-    { start: 'Five rooms and not one of you wiped your feet.' },
+    { start: 'All this way, and not one of you wiped your feet.' },
     { start: 'There is still a place for you here. There is always a place for people who get this far.' },
     { start: 'You are not the first. You are standing on the first.' },
     { start: 'Quietly, please. We are nearly finished.' },

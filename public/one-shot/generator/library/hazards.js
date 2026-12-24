@@ -15,7 +15,7 @@ export default [
       "[[Small stones patter down]] from above, and then stop.",
       "There are [[fresh rocks]] all over the ground, and dust still in the air.",
       "[[Stones start to fall]], and you have to keep close to the wall.",
-      "Overhead, [[a great slab of rock]] is starting to slip."],
+      "High on one side, [[a great slab of rock]] is starting to slip."],
      "effect":"stone crashes down a 10-foot-wide line. DC {{dc}} Dexterity save, {{damage}} bludgeoning damage, half on a success."},
     {"id":"lava","name":"lava","seen":[
       "[[Red light shows through cracks]] in the ground, and your boots are getting hot.",
@@ -100,10 +100,10 @@ export default [
       "[[Deep mud]] covers everything, and a few things are sinking in it."],
      "effect":"the area is difficult terrain. DC {{dc}} Strength save or lose all movement this turn and take {{damage}} damage from the strain."},
     {"id":"water","name":"rising water","seen":[
-      "[[Water is washing over the ground]], a little higher each time.",
-      "But [[water is coming in here too]], and it is rising.",
+      "[[Water is washing over your feet]], a little higher each time.",
+      "[[There is water here too]], and it is rising.",
       "[[The water is up to your knees]], and it is still rising.",
-      "[[The water is pouring in]] now, and it pulls hard to one side."],
+      "[[The water is coming fast]] now, and it pulls hard to one side."],
      "effect":"the water rises and the area is difficult terrain. DC {{dc}} Strength save or be swept 15 feet, taking {{damage}} bludgeoning damage."}]},
   {"id":"dead-magic","name":"Dead magic","variants":[
     {"id":"dead-magic","name":"dead magic surge","seen":[

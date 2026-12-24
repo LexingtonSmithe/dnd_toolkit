@@ -146,10 +146,12 @@ test('locking what was rolled changes nothing', () => {
 
 test('rerolls work through every ending and challenge', () => {
   const seen = (key, n, extra) => new Set(Array.from({ length: n }, (_, i) => oneShot({ ...extra, rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
-  const [faction, setting] = ['goblins', 'catacombs']; // where everything can happen
-  assert.equal(seen('reward', rooms.rewards.length, { faction }), rooms.rewards.length);
+  const [faction, setting] = ['goblins', 'mansion-castle'];
+  const fitting = (list) => list.filter((entry) => !entry.not?.includes(setting) && !entry.notFor?.includes(faction)).length;
+  assert.equal(fitting(rooms.rewards), rooms.rewards.length); // every ending can happen here
+  assert.equal(seen('reward', rooms.rewards.length, { faction, setting }), rooms.rewards.length);
   // The four kinds take turns, so a full round is four times the longest list.
-  assert.equal(seen('challenge', 4 * rooms.roleplay.length, { faction, setting }), challenges.length);
+  assert.equal(seen('challenge', 4 * rooms.roleplay.length, { faction, setting }), fitting(challenges));
 });
 
 test('rooms can be swapped and the title typed', async () => {
@@ -330,6 +332,17 @@ test('no two people in a one-shot are alike', () => {
   }
 });
 
+test('villains have plenty of different names, and a new one each time', () => {
+  const lists = [npcs.villainNames, npcs.villainEpithets, npcs.villainTitles, npcs.villainNicknames];
+  for (const list of lists) assert.equal(new Set(list).size, list.length);
+  assert.ok(!npcs.villainNames.some((name) => npcs.firstNames.includes(name)));
+  const count = {};
+  for (let i = 0; i < 1000; i++) { const { name } = oneShot({ seed: `name${i}` }).setup.villain; count[name] = (count[name] ?? 0) + 1; }
+  assert.ok(Object.keys(count).length > 500 && Math.max(...Object.values(count)) < 20);
+  const rerolled = Array.from({ length: 30 }, (_, i) => oneShot({ rerolls: { villain: i } }).setup.villain.name);
+  assert.equal(new Set(rerolled).size, 30);
+});
+
 test('bad input gives a clear 4xx', async () => {
   const bad = await get('/api/v1/oneshots?level=4&partySize=99&nope=1&rerolls=x&seed=%3Cb%3E');
   assert.equal(bad.status, 400);
@@ -367,7 +380,7 @@ test('the page and its files are served, and nothing else', async () => {
 test('the Markdown download has every room and no gaps', () => {
   for (const challenge of ['obstacle', 'roleplay', 'puzzle']) {
     const text = toMarkdown(oneShot({ challenge }));
-    assert.deepEqual(text.match(/^## (\w+)/gm), ['## Script', '## 1', '## 2', '## 3', '## 4', '## 5']);
+    assert.deepEqual(text.match(/^## (\w+)/gm), ['## Setup', '## 1', '## 2', '## 3', '## 4', '## 5']);
     assert.doesNotMatch(text, /undefined|\[object/);
   }
 });
@@ -384,7 +397,7 @@ test('the intro marks what was filled in', () => {
 
 test('what is read out at the entrance names the enemies and the twist', () => {
   for (const { id, hidden, sign } of rooms.guardianTactics) for (const { id: faction } of factions) for (const partySize of [1, 5]) {
-    const [entrance] = oneShot({ guardianPick: id, faction, partySize, level: 5 }).rooms;
+    const [entrance] = oneShot({ guardianPick: id, faction, partySize, level: 5, setting: 'catacombs' }).rooms;
     const facts = entrance.readAloudParts.filter((p) => p.fact).map((p) => p.text);
     assert.equal(entrance.readAloudParts.map((p) => p.text).join(''), entrance.readAloud);
     assert.deepEqual(facts.toSorted(), (hidden ? [sign] : [sign, spokenGroup(entrance.encounter.enemies)]).toSorted());
@@ -443,6 +456,52 @@ test('challenges and setbacks only turn up where they could happen', () => {
     }
   }
   assert.equal(oneShot({ setting: 'harbour-ship', challengePick: 'the-sheer-drop' }).rooms[1].challenge.id, 'the-sheer-drop');
+});
+
+test('no scene turns up where it makes no sense, or with enemies it makes no sense for', () => {
+  const lists = { guardian: entrances, challenge: challenges, setback: rooms.setbacks, climax: rooms.climaxTactics, reward: rooms.rewards };
+  const [places, groups] = [settings.map((s) => s.id), factions.map((f) => f.id)];
+  for (const list of Object.values(lists)) for (const { id, not = [], notFor = [], places: wording = [] } of list) {
+    assert.ok([...not, ...wording.flatMap((w) => w.in)].every((p) => places.includes(p)) && notFor.every((f) => groups.includes(f)), id);
+    assert.ok(!wording.some((w) => w.in.some((p) => not.includes(p))), id);
+  }
+  for (const setting of places) for (const faction of groups) {
+    const { rooms: list } = oneShot({ seed: `${setting} ${faction}`, setting, faction });
+    for (const { key, choice } of list) for (const { id } of [{ id: choice.value }, ...choice.options]) {
+      const { not = [], notFor = [] } = lists[key].find((entry) => entry.id === id);
+      assert.ok(!not.includes(setting) && !notFor.includes(faction), `${id} in ${setting} with ${faction}`);
+    }
+  }
+});
+
+test('scenes are worded for the place they happen in', () => {
+  const read = (room, params) => oneShot({ hazard: 'none', ...params }).rooms[room - 1].readAloud;
+  assert.match(read(1, { guardianPick: 'ambush', setting: 'swamp' }), /reeds/);
+  assert.match(read(1, { guardianPick: 'ambush', setting: 'catacombs' }), /dust falls/);
+  for (const { id: setting, outdoors } of settings) {
+    assert.equal(/the sky goes out/.test(read(3, { setbackPick: 'lights-out', setting })), outdoors.includes(3), setting);
+    assert.equal(/There is no wall here/.test(read(2, { challengePick: 'the-three-keys', setting })), outdoors.includes(2), setting);
+  }
+  // Rooms in the open air have no ceiling, walls or corners.
+  for (const { id: setting, outdoors } of settings) for (const [n, pick, list] of [[1, 'guardianPick', entrances], [2, 'challengePick', challenges], [3, 'setbackPick', rooms.setbacks], [4, 'climaxPick', rooms.climaxTactics]]) {
+    if (!outdoors.includes(n)) continue;
+    for (const entry of list.filter((e) => !e.not?.includes(setting))) {
+      const scene = read(n, { setting, [pick]: entry.id }).split('\n\n').slice(n === 1 ? 2 : 1).join(' ').replace(/There is no wall here|A wall of black thorns/, '');
+      assert.doesNotMatch(scene, n === 1 ? /ceiling|every light goes out/ : /ceiling|\bwalls?\b|\bcorner\b|every light goes out|indoors/, `${entry.id} in ${setting}`);
+    }
+  }
+});
+
+test('enemies only turn up where and when they could', () => {
+  for (let i = 0; i < 400; i++) {
+    const { setup, rooms: [first, , third, fourth] } = oneShot({ seed: `lives${i}`, level: [1, 3, 5, 10, 15][i % 5] });
+    const { only } = factions.find((f) => f.id === setup.faction.id);
+    assert.ok(!only || only.includes(setup.setting.id), `${setup.faction.id} in ${setup.setting.id}`);
+    if (setup.faction.id === 'vampires') assert.ok(['dusk', 'midnight'].includes(first.time.id));
+    if (!['swamp', 'sewers'].includes(setup.setting.id)) for (const { encounter } of [first, third, fourth]) assert.ok(!encounter?.enemies.some((e) => /Shark|Octopus/.test(e.name)));
+  }
+  for (const { id, only } of factions) if (only) for (let i = 0; i < 20; i++) assert.ok(only.includes(oneShot({ seed: `home${i}`, faction: id }).setup.setting.id));
+  assert.equal(oneShot({ faction: 'merfolk', setting: 'desert-tomb' }).setup.faction.id, 'merfolk');
 });
 
 test('setbacks that are traps come with a trap, whatever the hazard is', () => {

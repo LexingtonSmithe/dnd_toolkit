@@ -1,6 +1,6 @@
 // The page draws what the generator makes. The rules are all in generator/, which the API runs too.
 import {
-  box, bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, say, section,
+  bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, say, section,
   setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
@@ -21,7 +21,7 @@ const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setbac
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
 // Each tab has everything needed to run that room.
-const tabs = createTabs({ script: 'Script', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Script and rooms');
+const tabs = createTabs({ setup: 'Setup', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Setup and rooms');
 
 const options = describeOptions().oneshots;
 let shot; // the one-shot on screen
@@ -47,10 +47,10 @@ function buildFields() {
   };
   document.getElementById('fields').replaceChildren(
     ...Object.entries(GROUPS).flatMap(([name, fields]) => [el('p', { className: 'group', textContent: name }), ...fields.map(field)]), el('div', { className: 'more' },
-    el('button', { type: 'button', id: 'clear', textContent: 'Clear choices' })));
+    el('button', { type: 'button', id: 'clear', textContent: 'Clear options' })));
   document.getElementById('clear').addEventListener('click', () => {
     setForm({});
-    show(readForm(shot.seed), { message: 'Choices cleared.' });
+    show(readForm(shot.seed), { message: 'Options cleared.' });
   });
 }
 
@@ -144,17 +144,18 @@ function quickSelect(label, name, value, message = (text) => `${label}: ${text}.
   return select;
 }
 
-// Who is playing, beside the title.
+// Who is playing and how hard it is, beside the title. All but the DC can be changed on the spot.
 function partyFields() {
-  const { level, partySize } = shot.settings;
+  const { level, partySize, danger, threat } = shot.settings;
   const before = shot.rooms[3].encounter.enemies[0].name;
   const levelMessage = (picked) => {
     const now = shot.rooms[3].encounter.enemies.find((enemy) => enemy.leader).name;
     return `Now for level ${picked}.${now === before ? '' : ` ${now} leads the last fight.`}`;
   };
-  const field = (label, select) => el('div', {}, el('dt', { textContent: label }), el('dd', {}, select));
+  const field = (label, value) => el('div', {}, el('dt', { textContent: label }), el('dd', {}, value));
   return el('dl', { className: 'party' }, field('Level', quickSelect('Level', 'level', level, levelMessage)),
-    field('Players', quickSelect('Players', 'partySize', partySize)));
+    field('Players', quickSelect('Players', 'partySize', partySize)), field('Usual DC', el('span', { className: 'fixed', textContent: shot.difficulty.dc })),
+    field('Danger', quickSelect('Danger', 'danger', danger)), field('Threat', quickSelect('Threat', 'threat', threat.id)));
 }
 
 function lock(label, field, value, id) {
@@ -179,7 +180,7 @@ function header() {
     reroll('title');
     show(readForm(shot.seed), { message: () => `Now called ${shot.title}.`, focus: '#new-name' });
   });
-  return el('header', { className: 'window' },
+  return el('header', { className: 'window' }, el('div', {},
     el('div', { className: 'title' },
       el('div', { className: 'naming' }, el('h2', {}, titleField({
         value: shot.title, label: 'Title', max: options.title.max,
@@ -187,22 +188,14 @@ function header() {
           title = typed;
           show(readForm(shot.seed), { message: () => `Now called ${shot.title}.` });
         },
-      })), newTitle), partyFields()),
+      })), newTitle)),
     el('dl', { className: 'locks' },
-      lock('Goal', 'goal', setup.goal.name, setup.goal.id),
+      lock('Quest', 'goal', setup.goal.name, setup.goal.id),
       lock('Setting', 'setting', setup.setting.name, setup.setting.id),
       lock('Enemies', 'faction', setup.faction.name, setup.faction.id),
       lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id),
-      lock('Hazard', 'hazard', setup.hazard.name, setup.hazard.id)),
-    numbers());
-}
-
-// The numbers behind every room. The first two can be changed on the spot.
-function numbers() {
-  const { settings, difficulty } = shot;
-  const change = (label, name, value) => el('div', { className: 'box' }, el('dt', { textContent: label }), el('dd', {}, quickSelect(label, name, value)));
-  return el('dl', { className: 'boxes' }, change('Danger', 'danger', settings.danger),
-    change('Threat', 'threat', settings.threat.id), box('Usual DC', difficulty.dc));
+      lock('Hazard', 'hazard', setup.hazard.name, setup.hazard.id))),
+    partyFields());
 }
 
 function premiseBox() {
@@ -318,7 +311,7 @@ function notesBox() {
   return section('Notes', field);
 }
 
-// The scripts, then each room in the order it is played: what to say, what happens, then who is there.
+// The setup, then each room in the order it is played: what to say, what happens, then who is there.
 function render() {
   const { setup, scripts, rooms, attribution } = shot;
   const [entrance, challenge, setback, climax, ending] = rooms;
@@ -326,9 +319,8 @@ function render() {
   document.title = `${shot.title} - Rapid One-Shot Maker`;
   document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
-    tabs.panel('script',
+    tabs.panel('setup',
       pair(section('Intro script', readParts(scripts.introParts)), premiseBox()),
-      pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
       personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),
     tabs.panel('guardian', swap(entrance), entranceBoxes(entrance), ...(entrance.encounter ? stats(entrance) : [])),
     tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
@@ -336,7 +328,8 @@ function render() {
     tabs.panel('setback', swap(setback), setbackBoxes(setback), ...(setback.encounter ? stats(setback) : [])),
     tabs.panel('climax', swap(climax), climaxBoxes(climax), ...stats(climax),
       personBox('Villain', 'villain', setup.villain, 'New villain')),
-    tabs.panel('reward', swap(ending), endingBoxes(ending), notesBox()));
+    tabs.panel('reward', swap(ending), endingBoxes(ending),
+      pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))), notesBox()));
 }
 
 // ---------- Events ----------

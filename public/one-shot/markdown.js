@@ -45,9 +45,8 @@ export function toMarkdown(o) {
   return `${[
     `# ${o.title}`,
     `Level ${settings.level}, ${settings.partySize} players. ${setup.setting.name}. ${setup.faction.name}. ${setup.hazard.id === 'none' ? 'No hazard' : setup.hazard.name}. Usual DC ${difficulty.dc}.`,
-    '## Script', '### Intro script', read(scripts.intro),
+    '## Setup', '### Intro script', read(scripts.intro),
       '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward),
-      '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
       ...person('Quest giver', setup.patron),
     ...room(entrance, read(entrance.readAloud), entrance.encounter ? lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text) : inTheWay(entrance.entrance), entrance.area.text, lead('Search the area', entrance.area.search),
       entrance.encounter ? fight(entrance) : []),
@@ -59,6 +58,7 @@ export function toMarkdown(o) {
       fight(climax), person('Villain', setup.villain)),
     ...room(ending, read(ending.readAloud), lead(ending.reward.name, ending.reward.text), lead('Next adventure', ending.reward.hook),
       '### Treasure', lead('Payment', ending.treasure.payment), ending.treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text))),
+    '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
     '---', o.attribution,
   ].join('\n\n')}\n`;
 }

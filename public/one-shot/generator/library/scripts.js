@@ -6,7 +6,7 @@ export default {
     failure: 'And with that, it is over. {{goalFailure}}\n\nThose of you who can still walk get clear of {{setting}}. Behind you, {{villain}} is laughing.\n\n{{patron}} is waiting. They count you once, then again, and do not ask. "You tried," they say. "That\'s more than anyone else did."\n\nOne thing stays with you. {{villain}} is still out there, and now they know your names.\n\nLet\'s go round the table. What does your character carry away from tonight?\n\nThank you all for playing "{{title}}".',
   },
   rooms: {
-    guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}\n\nAnd you are not alone.',
+    guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}\n\n{{arrival}}',
     obstacle: 'The noise of the entrance fades behind you. {{inner}}\n\n{{read}}',
     puzzle: 'The noise of the entrance fades behind you. {{inner}}\n\nThere is only one way on, and it is shut. Nobody is guarding it. Whoever built this did not think they needed to.',
     roleplay: 'The noise of the entrance fades behind you. {{inner}}\n\nSomebody is already here: {{npcOccupationA}} with {{npcLook}}. They look you over before they speak.',

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
 import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
-import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
+import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -332,6 +332,16 @@ test('the intro marks what was filled in', () => {
     const facts = introParts.filter((p) => p.fact).map((p) => p.text);
     for (const fact of [title, patron.name, villain.name]) assert.ok(facts.some((f) => f.includes(fact)), `${id}: ${fact}`);
     assert.ok(facts.every((f) => !/[\uE000\uE001\n]/.test(f)));
+  }
+});
+
+test('what is read out at the entrance names the enemies and the twist', () => {
+  for (const { id, hidden, sign } of rooms.guardianTactics) for (const { id: faction } of factions) for (const partySize of [1, 5]) {
+    const [entrance] = oneShot({ guardianPick: id, faction, partySize, level: 5 }).rooms;
+    const facts = entrance.readAloudParts.filter((p) => p.fact).map((p) => p.text);
+    assert.equal(entrance.readAloudParts.map((p) => p.text).join(''), entrance.readAloud);
+    assert.deepEqual(facts.toSorted(), (hidden ? [sign] : [sign, spokenGroup(entrance.encounter.enemies)]).toSorted());
+    assert.doesNotMatch(entrance.readAloud, /[[{]|undefined/);
   }
 });
 

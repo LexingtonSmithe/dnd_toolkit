@@ -84,6 +84,16 @@ function groupText(groups) {
   return [each.slice(0, -1).join(', '), each.at(-1)].filter(Boolean).join(' and ');
 }
 
+/** The same as it would be said out loud, such as "an imp and 6 lemures". */
+export function spokenGroup(enemies) {
+  const each = enemies.map(({ name, count, unique }) => {
+    if (unique) return name;
+    if (count > 1) return `${count} ${plural(name).toLowerCase()}`;
+    return name === 'Animated Armor' ? 'a suit of animated armor' : `${/^(?!uni)[aeiou]/i.test(name) ? 'an' : 'a'} ${name.toLowerCase()}`;
+  });
+  return [each.slice(0, -1).join(', '), each.at(-1)].filter(Boolean).join(' and ').replaceAll('armor', 'armour');
+}
+
 export function generateEncounter(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, role = 'climax', turn = 0 } = params;
@@ -121,7 +131,7 @@ export function generateEncounter(params) {
     faction: { id: faction.id, name: faction.name, style: faction.style },
     group: groupText(groups),
     enemies: groups.map(({ member, count, leader }) => ({
-      name: member.name, description: describe(member.name), count, cr: member.cr,
+      name: member.name, description: describe(member.name), count, unique: Boolean(member.unique), cr: member.cr,
       beast: member.beast, leader, statblock: member.block,
     })),
     tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },

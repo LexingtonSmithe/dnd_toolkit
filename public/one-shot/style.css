@@ -29,9 +29,6 @@
 textarea { display: block; width: 100%; min-height: 10rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
 textarea::placeholder { color: inherit; opacity: 0.6; }
 textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
-.wording { margin-top: 0.75rem; }
-.panel > .wording { margin-top: 0; }
-.wording textarea { min-height: 14rem; margin: 0.5rem 0; }
 
 /* Anything that can be rolled */
 .dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }

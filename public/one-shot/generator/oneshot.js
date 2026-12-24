@@ -3,7 +3,7 @@ import {
 } from './tables.js';
 import { newSeed, pick, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
-import { chooseHazard, difficulty, generateEncounter, hazardText } from './encounter.js';
+import { chooseHazard, difficulty, generateEncounter, hazardText, spokenGroup } from './encounter.js';
 import { generateNpc } from './npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
@@ -94,6 +94,11 @@ export function generateOneShot(params) {
 
   // Room 1
   const guardian = fight('guardian');
+  const { say, sign, hidden = false } = byId(rooms.guardianTactics, guardian.tactic.id);
+  const arrival = {
+    ...values, sign, enemies: spokenGroup(guardian.enemies), are: guardian.enemies.length > 1 || guardian.enemies[0].count > 1 ? 'are' : 'is',
+    arrival: hidden ? say : `And you are not alone.\n\n${say}`,
+  };
   const checks = [
     { name: 'Slip past', text: `DC ${diff.dcHard} group Stealth check. If it works, these enemies turn up in room 4 instead, in round 3.` },
     { name: 'Search the place', text: `They find ${render(goal.clue, values)}.` },
@@ -156,7 +161,7 @@ export function generateOneShot(params) {
     rooms: [
       {
         number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, time: { id: time.id, name: time.name }, hook: { id: hook.id, name: hook.name },
-        readAloud: render(scripts.rooms.guardian, values), checks, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
+        readAloud: render(scripts.rooms.guardian, arrival), readAloudParts: renderParts(scripts.rooms.guardian, arrival, ['enemies', 'sign']), hidden, checks, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
       },
       {
         number: 2, key: 'challenge', type: chosen.type, name: { obstacle: 'Obstacle', roleplay: 'Social challenge', puzzle: 'Puzzle' }[chosen.type], minutes: 30,

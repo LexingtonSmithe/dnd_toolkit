@@ -5,7 +5,6 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
-import { scripts as templates } from './generator/tables.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
@@ -16,7 +15,6 @@ const GROUPS = {
   Rooms: ['challenge', 'hazard', 'reward'],
 };
 const FIELDS = Object.values(GROUPS).flat();
-const WORDING_KEY = 'one-shot-scripts';
 const NOTES_KEY = 'one-shot-notes';
 const NEW_LABEL = { guardian: 'New guards', challenge: 'New challenge', setback: 'New setback', climax: 'New fight', reward: 'New ending' };
 
@@ -26,8 +24,6 @@ const sheet = document.getElementById('sheet');
 const tabs = createTabs({ script: 'Script', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Script and rooms');
 
 const options = describeOptions().oneshots;
-// The scripts as they come. One outro covers both endings here, with only the outcome changing.
-const standardOutro = templates.outro.success.replace('{{goalSuccess}}', '{{outcomeText}}');
 let shot; // the one-shot on screen
 let title = ''; // the DM's own title, if they have typed one
 let picks = {}; // rooms swapped for a particular entry
@@ -83,10 +79,8 @@ function setForm(query) {
 
 /** The address always describes what is on screen, so it can be shared. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
-  const wording = {};
-  if (outroBox.value.trim() && outroBox.value !== standardOutro) wording.outroTemplate = outroBox.value;
   try {
-    shot = generateOneShot(parse('oneshots', { ...query, ...wording }));
+    shot = generateOneShot(parse('oneshots', query));
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     // Every allowed value is too much for the status line, so this only names what was wrong.
@@ -123,7 +117,7 @@ const stack = (...children) => el('div', { className: 'stack' }, ...children);
 const lead = (label, text) => el('p', { className: 'lead' }, el('b', { textContent: label.endsWith('?') ? `${label} ` : `${label}: ` }), rich(text));
 const readAloud = (text) => el('div', { className: 'read' }, ...text.split(/\n{2,}/).map((part) => el('p', { textContent: part })));
 // The same, with the filled-in details underlined.
-function introScript(parts) {
+function readParts(parts) {
   const paragraphs = [el('p')];
   for (const { text, fact } of parts) {
     text.split(/\n{2,}/).forEach((piece, i) => {
@@ -255,11 +249,11 @@ function swap(room) {
 
 // What to say and what happens.
 function eventBox(title, room, ...rest) {
-  return section(title, stack(readAloud(room.readAloud), ...rest, room.scene ? lead(room.scene.name, room.scene.text) : null));
+  return section(title, stack(room.readAloudParts ? readParts(room.readAloudParts) : readAloud(room.readAloud), ...rest, room.scene ? lead(room.scene.name, room.scene.text) : null));
 }
 
 function entranceBoxes(room) {
-  return pair(eventBox('At the entrance', room, lead('Enemies', `${room.encounter.group}.`), lead(room.encounter.tactic.name, room.encounter.tactic.text)),
+  return pair(eventBox('At the entrance', room, room.hidden ? lead('Enemies', `${room.encounter.group}.`) : null, lead(room.encounter.tactic.name, room.encounter.tactic.text)),
     section('The guards', stack(...fightNotes(room), ...room.checks.map((check) => lead(check.name, check.text)))));
 }
 
@@ -315,23 +309,6 @@ function personBox(role, part, person, name) {
     person.scene ? lead(person.scene.name, `This comes up in room ${person.scene.room}.`) : null));
 }
 
-// Kept from one drawing of the sheet to the next, so that it stays open.
-const outroBox = el('textarea', { maxLength: 5000, 'aria-label': 'Outro wording' });
-const resetOutro = bracketButton('Use the standard wording', () => {
-  outroBox.value = standardOutro;
-  keepWording();
-  show(readForm(shot.seed), { message: 'Back to the standard outro.' });
-});
-const outroWording = el('details', { className: 'trait wording screen-only' }, el('summary', { textContent: 'Edit the outro' }),
-  el('p', { textContent: 'Words in {{double braces}} are filled in for you. Use {{outcomeText}} where the ending depends on whether they won. Your wording is kept in this browser and isn’t part of the link.' }),
-  outroBox, resetOutro);
-
-// Only wording that has been changed is kept, so the standard outro can improve.
-function keepWording() {
-  const changed = outroBox.value.trim() && outroBox.value !== standardOutro;
-  store(WORDING_KEY, changed ? JSON.stringify({ outro: outroBox.value }) : null);
-}
-
 // Notes belong to the seed, so each one-shot keeps its own.
 function notesBox() {
   const { seed } = shot;
@@ -344,11 +321,6 @@ function notesBox() {
   return section('Notes', field);
 }
 
-outroBox.addEventListener('change', () => {
-  keepWording();
-  show(readForm(shot.seed), { message: 'Script updated.' });
-});
-
 // The scripts, then each room in the order it is played: what to say, what happens, then who is there.
 function render() {
   const { setup, scripts, rooms, attribution } = shot;
@@ -358,9 +330,8 @@ function render() {
   document.getElementById('attribution').textContent = attribution;
   sheet.replaceChildren(header(), tabs.bar(),
     tabs.panel('script',
-      pair(section('Intro script', introScript(scripts.introParts)), premiseBox()),
+      pair(section('Intro script', readParts(scripts.introParts)), premiseBox()),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
-      outroWording,
       personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),
     tabs.panel('guardian', swap(entrance), entranceBoxes(entrance), ...stats(entrance)),
     tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
@@ -406,6 +377,5 @@ document.getElementById('save').addEventListener('click', () => saved.add({
 }));
 window.addEventListener('popstate', openAddress);
 
-outroBox.value = recall(WORDING_KEY)?.outro ?? standardOutro;
 buildFields();
 openAddress();

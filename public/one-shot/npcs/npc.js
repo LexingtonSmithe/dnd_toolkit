@@ -119,7 +119,7 @@ export function rollNpc(params = {}) {
     grooming: () => choose('grooming', looks.grooming),
     smell: () => choose('smell', [...looks.workSmells[trade.id], ...looks.smells]),
     look: () => choose('look', share('look', looks.looks)),
-    doing: () => choose('doing', from.doing),
+    doing: () => choose('doing', villain ? villains.doing : [...trade.doing, ...details.doing]),
     greeting: () => choose('greeting', mood.greets),
     voice: () => choose('voice', share('voice', details.voices)),
     habit: () => choose('habit', share('habit', details.habits)),
@@ -138,7 +138,7 @@ export function rollNpc(params = {}) {
   const raw = Object.fromEntries(Object.keys(TEXTS).map((key) => [key, params[key] || textOf(rolled[key]())]));
   const text = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, render(value, pronouns.words)]));
 
-  const { they, are, s } = pronouns.words;
+  const { they, are } = pronouns.words;
   const kind = [text.build, age.id === 'adult' ? null : age.name.toLowerCase()].filter(Boolean).join(', ');
   const label = ({ id, name }) => ({ id, name });
   const npc = {
@@ -147,7 +147,7 @@ export function rollNpc(params = {}) {
     mood: { ...label(mood), text: render(mood.text, pronouns.words) },
     why: cares ? 'Why they care' : TEXTS.reason,
     // Ready to read out.
-    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${text.clothes}, and smell${s} of ${text.smell}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
+    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${text.clothes}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
     statblock: trade.blocks[people.powers.indexOf(power)],
   };
   return { npc, raw };

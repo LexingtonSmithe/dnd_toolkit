@@ -29,7 +29,7 @@ export default {
   ],
   // Reads after "a" or "an", before the age and the ancestry.
   builds: ['stocky', 'wiry', 'broad-shouldered', 'thin', 'long-limbed', 'heavy-set', 'round', 'bony', 'muscular', 'slight', 'barrel-chested', 'stooping', 'graceful', 'solid', 'lanky', 'soft-bodied', 'upright', 'narrow-shouldered'],
-  // These all read on their own, and `look`, `clothes` and `smells` are also read out, after "with", "wearing" and "smells of".
+  // These all read on their own, and `looks` and `clothes` are also read out, after "with" and "wearing".
   faces: [
     'round and open, and bad at hiding anything', 'long and serious', 'square, with a jaw like a shovel', 'narrow, and sharp as an axe', 'plain, and very easy to forget', 'handsome, and well aware of it',
     'a nose that has been broken twice', 'a scar that turns one side of the mouth into a smile', 'a missing front tooth and a broad grin', 'heavy, with a frown worn into it', 'lopsided, as if halfway through a joke',

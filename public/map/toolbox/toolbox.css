@@ -5,7 +5,7 @@
 @media screen {
   html { scrollbar-gutter: auto; }
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 27rem; }
-  .menu { flex: none; }
+  .menu { flex: none; z-index: 2; } /* its dropdowns go over the title of the map */
   .prompt { display: flex; align-items: center; justify-content: space-between; gap: 0 2rem; max-width: none; padding-block: 0.15rem; }
   .layout { flex: 1; min-height: 0; width: 100%; max-width: none; grid-template: minmax(0, 1fr) / 12.5rem minmax(0, 1fr); gap: 1rem; padding: 1rem 1rem 0.75rem; }
   main { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.4rem; min-height: 0; }

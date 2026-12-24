@@ -15,7 +15,7 @@ npm test
 
 - **Generate** makes somebody new. Anything locked is kept. **Unlock all** lets everything go.
 - **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. In the windows, click the text to write your own, which locks it. Clear it to go back to what was rolled.
-- **New role** changes only the role. Rolling the mood, motive, strength or reason again after that suits the new role.
+- **New role** changes only the role. Rolling the mood, motive or strength again after that suits the new role.
 - **Villains** never come up at random, as they belong to a story. Links, the API and other projects can still ask for one with `role=villain`.
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
@@ -31,7 +31,7 @@ Links and saved people store a seed and your changes, so changing the library ca
 ```js
 import { generateNpc } from './npcs/npc.js';
 
-const guide = generateNpc({ role: 'ally', place: 'swamp', want: 'to find {{their}} brother', secret: 'the brother does not want to be found' });
+const guide = generateNpc({ role: 'ally', origin: 'swamp', want: 'to find {{their}} brother', secret: 'the brother does not want to be found' });
 ```
 
 - **Leave out what you don't need.** The result has everything, and nothing in it depends on being shown.
@@ -55,16 +55,16 @@ Security headers are set in `public/_headers`. The JSON API is not part of the h
 | `GET /api/v1/options` | Every option and its allowed values |
 | `GET /api/v1/openapi.json` | OpenAPI 3 description |
 
-For example, `/api/v1/npcs?role=rival&ancestry=gnome&place=harbour-ship`. Anything left out is rolled, and unknown values return a 400 error.
+For example, `/api/v1/npcs?role=rival&ancestry=gnome&origin=harbour-ship`. Anything left out is rolled, and unknown values return a 400 error.
 
 | Option | What it is |
 | --- | --- |
-| `role`, `ancestry`, `pronouns`, `age`, `place`, `trade`, `mood`, `power` | Chosen from a list |
+| `role`, `ancestry`, `pronouns`, `age`, `origin`, `trade`, `mood`, `power` | Chosen from a list |
 | `type` | The kind of villain, for that role only |
 | `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `knows`, `offers`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
-| `rolledFor` | `mood:ally,drive:ally` keeps those parts as they were for another role. For `mood`, `power`, `drive` and `reason` |
+| `rolledFor` | `mood:ally,drive:ally` keeps those parts as they were for another role. For `mood`, `power` and `drive` |
 
 The result also has `short` (what to call them), `impression` (ready to read out) and `statblock`.
 
@@ -72,13 +72,12 @@ The result also has `short` (what to call them), `impression` (ready to read out
 
 Everything is in `public/npcs/library/`. Add an entry and reload. Restart the server for the API.
 
-- `people.js`: roles, pronouns, ages and moods. A role lists the moods that suit it, and `asked` keeps it from coming up at random.
+- `people.js`: roles, pronouns, ages, origins and moods. A role lists the moods that suit it, and `asked` keeps it from coming up at random.
 - `names.js`: names for each ancestry. No name can be in two lists.
-- `places.js`: where people are met, who works there and why they are there. The one-shot maker's settings use the same ids.
 - `trades.js`: kinds of work. Each decides what somebody is busy with, carries and can offer, and their three stat blocks.
 - `drives.js`: a want, a secret and a fear that make one story.
 - `looks.js`: height, build, years, face, eyes, hair, clothes, cleanliness, smell and what stands out. Heights and lifespans are set for each ancestry, and some clothes and smells for each trade.
-- `details.js`: what anybody might be doing, voices, habits and the rest. `ages` limits an entry to those ages.
+- `details.js`: what anybody might be doing, why they are here, voices, habits and the rest. `ages` limits an entry to those ages.
 - `villains.js`: kinds of villain, and what they do and offer.
 
 Write `{{they}}`, `{{their}}` and so on for whoever it is about. After giving a trade a new stat block, run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).

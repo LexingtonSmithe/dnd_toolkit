@@ -11,6 +11,5 @@ export const WINDOWS = [
   ['What the party can get', ['reason', 'knows', 'offers', 'carries']],
 ];
 
-export const labelFor = (key, label, npc) => (key === 'reason' ? npc.why : label);
 export const lineOf = (npc, key) => stop(capital(npc[key]));
 export const summary = (npc) => `${npc.age.id === 'adult' ? '' : `${npc.age.name} `}${npc.age.id === 'adult' ? npc.ancestry.name : npc.ancestry.name.toLowerCase()} ${npc.occupation}`;

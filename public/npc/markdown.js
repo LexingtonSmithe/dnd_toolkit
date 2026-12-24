@@ -1,6 +1,6 @@
 // The Markdown download.
 import { TEXTS } from './npcs/npc.js';
-import { labelFor, lineOf, summary, WINDOWS } from './sheet.js';
+import { lineOf, summary, WINDOWS } from './sheet.js';
 import { abilities, details, signed, vitals } from './stats.js';
 
 const lead = (label, text) => `**${label}:** ${text}`;
@@ -9,10 +9,10 @@ export function toMarkdown(npc, block, attribution, notes) {
   const group = (name, list) => (list ? [`**${name}**`, ...list.map((e) => `***${e.name}.*** ${e.text.replaceAll('\n', '  \n')}`)] : []);
   return `${[
     `# ${npc.name}`,
-    `${summary(npc)}. ${npc.pronouns.name}. ${npc.role.name}, ${npc.place.name}.`,
+    `${summary(npc)}. ${npc.pronouns.name}. ${npc.role.name}. Grew up ${npc.origin.name.charAt(0).toLowerCase()}${npc.origin.name.slice(1)}.`,
     npc.impression.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'),
     ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...(keys.includes('voice') ? [lead('Mood', `${npc.mood.name}. ${npc.mood.text}.`)] : []),
-      ...keys.map((key) => lead(labelFor(key, TEXTS[key], npc), lineOf(npc, key)))]),
+      ...keys.map((key) => lead(TEXTS[key], lineOf(npc, key)))]),
     ...(notes ? ['## Notes', notes] : []),
     `## In a fight: ${block.name}`,
     vitals(block).map(([name, value]) => `**${name}** ${value}`).join(' · '),

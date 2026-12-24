@@ -4,13 +4,13 @@ import {
 } from './kit/kit.js';
 import { rollNpc, ROLE_PARTS, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
-import { capital, labelFor, summary, WINDOWS } from './sheet.js';
+import { capital, summary, WINDOWS } from './sheet.js';
 import { ATTRIBUTION, statblock } from './statblocks.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
 
 // The rows beside the name. What they work in follows from their profession, and a villain's profession is the kind of villain.
-const rows = () => (npc.type ? ['role', 'type', 'ancestry', 'pronouns', 'age', 'place', 'mood', 'power'] : ['role', 'ancestry', 'pronouns', 'age', 'place', 'occupation', 'mood', 'power']);
+const rows = () => (npc.type ? ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power'] : ['role', 'ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power']);
 const NOTES_KEY = 'npc-notes';
 const DRIVE = ['want', 'secret', 'fear'];
 
@@ -68,7 +68,9 @@ function show(query, { message, replace = false, focus } = {}) {
 const meet = () => `Meet ${npc.name}.`;
 
 function openAddress() {
-  const query = Object.fromEntries(new URLSearchParams(location.search));
+  const { place, ...query } = Object.fromEntries(new URLSearchParams(location.search));
+  if (place) query.origin ??= place; // what it was in older links
+  if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:');
   setKept(query);
   if (show(query, { replace: true, message: meet })) return;
   const reason = document.getElementById('status').textContent;
@@ -147,7 +149,7 @@ function header() {
 
 /** One line about them. Click the text to write your kept, which locks it. */
 function line(key) {
-  const label = labelFor(key, TEXTS[key], npc);
+  const label = TEXTS[key];
   const locked = Object.hasOwn(kept, key);
   const update = (message, focus) => show(readKept(npc.seed), { message, focus });
   const text = titleField({
@@ -165,7 +167,7 @@ function line(key) {
     else kept[key] = raw[key];
     update(`${locked ? 'Unlocked' : 'Locked'} ${label.toLowerCase()}.`, `[data-line="${key}"]`);
   });
-  const again = DRIVE.includes(key) || (key === 'reason' && (npc.type || (npc.role.id === 'patron' && npc.why !== TEXTS.reason))) || (npc.type && key === 'past') || (key === 'years' && npc.type?.id === 'cursed') ? null
+  const again = DRIVE.includes(key) || (npc.type && key === 'past') || (key === 'years' && npc.type?.id === 'cursed') ? null
     : bracketButton('New', () => {
       reroll(key);
       update(`New: ${label.toLowerCase()}.`, `[data-new="${key}"]`);

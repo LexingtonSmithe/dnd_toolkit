@@ -17,6 +17,8 @@ export const TOOLS = [
     summary: 'A five-room adventure, with its fights, people and map already made.',
     project: 'rapid_one_shot_maker',
     saved: [{ key: 'saved-one-shots' }],
+    // A map changed here can be saved here, and then used in a one-shot.
+    replace: [['app.js', "MAP_MAKER = 'https://rapid-map-maker.lexington-smithe.workers.dev/';", "MAP_MAKER = '/map/';"]],
   },
   {
     id: 'encounter',

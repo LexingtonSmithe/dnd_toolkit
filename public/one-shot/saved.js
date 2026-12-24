@@ -2,8 +2,8 @@
 // as in The DnD Toolkit. Anywhere else, these lists are empty.
 import { recall } from './kit/kit.js';
 import { parse } from './generator/params.js';
-import { toSvg } from './toolbox/draw.js';
-import { readMapText } from './toolbox/map-file.js';
+import { readMap } from './maps/map.js';
+import { readText } from './shot-map.js';
 
 const text = (value) => (typeof value === 'string' ? value : '');
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -41,18 +41,22 @@ export function sameMap(a, b) {
   return inOrder(a) === inOrder(b);
 }
 
-/** A map from the toolbox, checked and ready to draw, or null if it isn't in this browser or is damaged. */
+/** A map from the toolbox, as in shot-map.js, or null if it isn't in this browser or is damaged. */
 export function findMap(id) {
   const entry = drawn().find((one) => one.id === id);
   try {
-    return entry ? { name: entry.name, ...readMapText(entry.map) } : null;
+    return entry ? { ...readText(entry.map), title: entry.name } : null;
   } catch {
     return null;
   }
 }
 
-export function drawSavedMap(id) {
-  const { name, state, look } = findMap(id);
-  const svg = toSvg(state, { fore: 'var(--fore)', back: 'var(--back)', ...look, name: 'saved' });
-  return { name, svg: document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true) };
+/** A map file that was opened in the map generator, or null if this browser hasn't got it. */
+export function findFile(id) {
+  const files = recall('opened-maps');
+  try {
+    return Array.isArray(files) ? readMap(files.find(([other]) => other === id)?.[1]) : null;
+  } catch {
+    return null;
+  }
 }

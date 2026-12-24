@@ -6,13 +6,15 @@ import {
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { groupBy } from './generator/tables.js';
-import { createMapPanel, MAP_FIELDS } from './maps/panel.js';
+import { countMaps, generatedMap, readyMap } from './shot-map.js';
+import { toSvg } from './toolbox/draw.js';
+import { writeLink } from './toolbox/map-file.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
 import { closePrint, isPrinting, openPrint } from './kit/print.js';
 import { printLayout } from './layout.js';
-import { drawSavedMap, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
+import { findFile, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
@@ -24,6 +26,7 @@ const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'prin
 const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
 const PRINT_HASH = '#print';
 const NOTES_KEY = 'one-shot-notes';
+const MAP_MAKER = '/map/';
 const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setback: 'New setback', climax: 'New climax', reward: 'New ending' };
 // What can be brought in from the other tools, by its name in the address.
 const USES = ['patronNpc', 'villainNpc', 'personNpc', 'guardianFight', 'setbackFight', 'climaxFight', 'mapSaved'];
@@ -35,11 +38,13 @@ const sheet = document.getElementById('sheet');
 const tabs = createTabs({ setup: 'Setup', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending', map: 'Map' }, 'Setup, rooms and map');
 
 const { oneshots: options, maps: mapOptions } = describeOptions();
-// The map's own choices, by their names in the address.
-const MAP_NAMES = Object.fromEntries(MAP_FIELDS.map((field) => [`map${field[0].toUpperCase()}${field.slice(1)}`, field]));
+// The choices for a map from the map generator, by their names in the address. `file` is a map file opened in this browser.
+const MAP_NAMES = Object.fromEntries([...Object.keys(mapOptions), 'file'].map((field) => [`map${field[0].toUpperCase()}${field.slice(1)}`, field]));
 const inAddress = (query) => Object.fromEntries(Object.entries(MAP_NAMES).filter(([, field]) => query[field] !== undefined).map(([name, field]) => [name, query[field]]));
-const maps = createMapPanel({ getTitle: () => shot.title, changed: () => setAddress(readForm(shot.seed)) });
 let shot; // the one-shot on screen
+let map; // the map on screen, as in shot-map.js
+let generated = {}; // the choices it was made from, if it is from the map generator
+let mapTurn = 0; // how many times another map for the setting has been asked for
 let title = ''; // the DM's own title, if they have typed one
 let uses = {}; // people, fights and a map from the other tools
 let picks = {}; // rooms swapped for a particular entry
@@ -65,12 +70,12 @@ function buildFields() {
     ...Object.entries(GROUPS).flatMap(([name, fields]) => [el('p', { className: 'group', textContent: name }), ...fields.map(field)]), el('div', { className: 'more' },
     el('button', { type: 'button', id: 'clear', textContent: 'Clear options' })));
   document.getElementById('clear').addEventListener('click', () => {
-    setForm({}); // the map has options of its own
+    setForm({});
     show(readForm(shot.seed), { message: 'Options cleared.' });
   });
 }
 
-function readForm(seed, forMap = maps.query()) {
+function readForm(seed, forMap = generated) {
   const query = {};
   if (seed) query.seed = seed;
   if (title) query.title = title;
@@ -81,11 +86,13 @@ function readForm(seed, forMap = maps.query()) {
   Object.assign(query, uses, picks);
   const again = Object.entries(rerolls).map(([part, count]) => `${part}:${count}`).join(',');
   if (again) query.rerolls = again;
+  if (mapTurn) query.mapTurn = mapTurn;
   return { ...query, ...inAddress(forMap) };
 }
 
 function setForm(query) {
   title = query.title ?? '';
+  mapTurn = /^\d{1,3}$/.test(query.mapTurn) ? Number(query.mapTurn) : 0;
   uses = Object.fromEntries(USES.filter((name) => query[name]).map((name) => [name, query[name]]));
   picks = Object.fromEntries(Object.entries(query).filter(([name]) => name.endsWith('Pick')));
   rerolls = Object.fromEntries((query.rerolls ?? '').split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
@@ -104,19 +111,22 @@ function setAddress(query, replace) {
 /** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   const [forShot, forMap] = [{}, {}];
-  const { mapSaved, ...rest } = query;
+  const { mapSaved, mapTurn: _turn, ...rest } = query;
   const isGone = Boolean(mapSaved) && !findMap(mapSaved);
   for (const [name, value] of Object.entries(rest)) {
     const field = MAP_NAMES[name];
     if (field) forMap[field] = value;
     else forShot[name] = value;
   }
-  let lost;
+  const file = forMap.file ? findFile(forMap.file) : null;
+  const isLost = Boolean(forMap.file) && !file;
+  const next = isLost ? {} : forMap;
   try {
     const nextShot = generateOneShot(parse('oneshots', forShot));
-    // Until it is rolled again by itself, the map comes from the same seed as the one-shot.
-    ({ lost } = maps.open(forMap, nextShot.seed));
+    const { seed, setup: { setting } } = nextShot;
+    map = mapSaved && !isGone ? findMap(mapSaved) : Object.keys(next).length ? generatedMap(next, seed, file) : readyMap(setting.id, seed, mapTurn);
     shot = nextShot;
+    generated = next;
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     // Every allowed value is too much for the status line, so this only names what was wrong.
@@ -124,10 +134,10 @@ function show(query, { message, replace = false, focus } = {}) {
     return false;
   }
   if (isGone) delete uses.mapSaved;
-  setAddress(lost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(maps.query()) } : isGone ? rest : query, replace);
+  setAddress(isGone || isLost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(next) } : query, replace);
   render();
-  if (isGone) say('The map in this link is saved in another browser, so here’s a new one.');
-  else if (lost) say('The map in this link came from a file this browser hasn’t opened, so here’s a new one.');
+  if (isGone) say('The map in this link is saved in another browser, so here’s one for the setting.');
+  else if (isLost) say('The map in this link came from a file this browser hasn’t opened, so here’s one for the setting.');
   else say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -222,11 +232,12 @@ function lock(label, field, value, id) {
 // ---------- From the other tools ----------
 
 const NOT_SAVED = 'Made for this one-shot';
+const FROM_LINK = 'link';
 
 /** A dropdown of what is saved, or nothing if there isn't anything. `value` is what is in use. */
-function savedSelect({ name, label, list, value, current, onPick }) {
+function savedSelect({ name, label, list, value, current, usual = NOT_SAVED, onPick }) {
   if (!list.length && !value) return null;
-  const select = el('select', { name: `use-${name}`, 'aria-label': `${label}: use a saved one` }, new Option(NOT_SAVED, ''),
+  const select = el('select', { name: `use-${name}`, 'aria-label': `${label}: use a saved one` }, new Option(usual, ''),
     ...list.map((entry) => new Option(entry.summary ? `${entry.name} (${entry.summary})` : entry.name, entry.value)));
   // From a link, or no longer saved.
   if (value && !list.some((entry) => entry.value === value)) select.add(new Option(current, value));
@@ -271,24 +282,35 @@ const useFight = (room) => savedSelect({
   },
 });
 
-/** The saved map in use, if any. One from the map generator is made again from its choices, so it can be changed here too. */
-const mapInUse = () => (uses.mapSaved ? `drawn:${uses.mapSaved}` : savedMaps().find((entry) => entry.query && sameMap(entry.query, maps.query()))?.value);
+/** The saved map in use, if any. */
+const mapInUse = () => (uses.mapSaved ? `drawn:${uses.mapSaved}` : savedMaps().find((entry) => entry.query && sameMap(entry.query, generated))?.value);
 
 function useMap() {
+  const isFromLink = Object.keys(generated).length > 0;
   return savedSelect({
-    name: 'map', label: 'Map', list: savedMaps(), value: mapInUse(), current: 'Saved map',
+    name: 'map', label: 'Map', list: savedMaps(), value: mapInUse() ?? (isFromLink ? FROM_LINK : undefined), current: isFromLink ? 'From the link' : 'Saved map', usual: 'Made for this setting',
     onPick: (value, name, focus) => {
       const entry = savedMaps().find((one) => one.value === value);
       if (entry?.id) uses.mapSaved = entry.id;
       else delete uses.mapSaved;
-      show(readForm(shot.seed, entry?.id ? maps.query() : entry?.query ?? {}), { message: value ? `Now using ${name}. Generate keeps it.` : 'Back to a map made for this one-shot.', focus });
+      show(readForm(shot.seed, entry?.query ?? {}), { message: value ? `Now using ${name}. Generate keeps it.` : 'Back to a map made for this setting.', focus });
     },
   });
 }
 
-function savedMapBox() {
-  const { name, svg } = drawSavedMap(uses.mapSaved);
-  return section(name, el('div', { className: 'map' }, svg), el('p', { className: 'screen-only', textContent: 'Change this one in the map maker’s toolbox.' }));
+function mapBox() {
+  const { title: name, state, look, text } = map;
+  const svg = toSvg(state, { fore: 'var(--fore)', back: 'var(--back)', ...look, name: 'shot' }); // so that it follows dark mode and print
+  const drawing = document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true);
+  const link = el('a', { href: MAP_MAKER, target: '_blank', rel: 'noopener', textContent: 'Change it in Rapid Map Maker' });
+  writeLink(text).then((hash) => { link.href = MAP_MAKER + hash; });
+  const { setting } = shot.setup;
+  const isReady = !uses.mapSaved && !Object.keys(generated).length;
+  const another = isReady && countMaps(setting.id) > 1 ? bracketButton('Another map', () => {
+    mapTurn = (mapTurn + 1) % countMaps(setting.id);
+    show(readForm(shot.seed), { message: `Another map for ${setting.name}.`, focus: '#another-map' });
+  }, { id: 'another-map' }) : null;
+  return section(name || 'Map', el('div', { className: 'map' }, drawing), el('p', { textContent: '1 square = 5 ft' }), el('div', { className: 'map-actions screen-only' }, another, link));
 }
 
 function header() {
@@ -457,7 +479,7 @@ function render() {
       personBox('Villain', 'villain', setup.villain, 'New villain')),
     tabs.panel('reward', swap(ending), endingBoxes(ending),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))), notesBox()),
-    tabs.panel('map', useMap(), uses.mapSaved ? savedMapBox() : maps.element));
+    tabs.panel('map', useMap(), mapBox()));
 }
 
 // ---------- Printing ----------
@@ -486,8 +508,9 @@ form.addEventListener('submit', (event) => {
   title = '';
   picks = {};
   rerolls = {};
+  mapTurn = 0;
   // A saved map was chosen for this party, so it stays.
-  show(readForm(undefined, mapInUse() ? maps.query() : maps.choices()), { message: begins });
+  show(readForm(undefined, mapInUse() ? generated : {}), { message: begins });
 });
 
 // Changing a choice adjusts the current one-shot rather than rolling a new one.
@@ -502,7 +525,7 @@ form.addEventListener('change', (event) => {
 document.getElementById('copy').addEventListener('click', async () => {
   await copyLink();
   const status = document.getElementById('status');
-  if ((uses.mapSaved || maps.query().file) && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Save the map file and send that too.');
+  if ((uses.mapSaved || generated.file) && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Open it in Rapid Map Maker to get a link to send too.');
 });
 document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));

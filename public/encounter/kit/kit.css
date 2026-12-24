@@ -1,0 +1,200 @@
+/* The look shared by the Rapid makers, taken from Rapid Character Maker. Nothing here is about one app.
+   Black and white only. Inverted means selected or usable. */
+@font-face {
+  font-family: "Handjet";
+  src: url("fonts/handjet.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --back: #fff;
+  --fore: #000;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h14v2h-2v2h-2v2H8v2H6V6H4V4H2V2H0z'/%3E%3C/svg%3E");
+  --arrow-inverted: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 0h14v2h-2v2h-2v2H8v2H6V6H4V4H2V2H0z'/%3E%3C/svg%3E");
+  --frame: 6px double var(--fore);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --back: #000;
+  --fore: #fff;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 0h14v2h-2v2h-2v2H8v2H6V6H4V4H2V2H0z'/%3E%3C/svg%3E");
+  --arrow-inverted: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h14v2h-2v2h-2v2H8v2H6V6H4V4H2V2H0z'/%3E%3C/svg%3E");
+}
+
+*, *::before, *::after { box-sizing: border-box; border-radius: 0; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--back);
+  color: var(--fore);
+  /* Heavier than usual, because the thin strokes of this font fade against the background.
+     It is drawn on a grid of 17 dots to the em, so sizes near a multiple of 8.5px (or half that) look sharpest. */
+  font: 600 1.328125rem/1.2235 "Handjet", "Lucida Console", monospace;
+}
+
+h2, h3, p, ul, dl, dd { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
+b { font-weight: inherit; }
+/* Labels are bold, so they stand apart from their values. Any heavier, or closer together, and the letters fill in. */
+dt, .score span:first-child { font-weight: 700; letter-spacing: 0.05em; }
+ul { list-style: none; }
+::selection { background: var(--fore); color: var(--back); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; max-width: 84rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+
+/* A framed window with its title set into the top edge */
+.window { position: relative; border: var(--frame); padding: 1.25rem 1rem 1rem; min-width: 0; }
+section.window > h2, dialog.window > h2, section.window > h3, #choices > summary {
+  position: absolute;
+  top: -0.85rem;
+  left: 0.5rem; /* with the padding, in line with what is in the box */
+  padding: 0 0.5rem;
+  background: var(--back);
+  text-transform: uppercase;
+}
+
+/* Controls */
+button, select { font: inherit; color: var(--fore); background: var(--back); border: 0; padding: 0.25rem 0.5rem; min-height: 2.25rem; }
+button, select, summary, a { cursor: pointer; }
+button:hover, button:focus-visible, select:enabled:hover, select:focus-visible,
+summary:hover, summary:focus-visible, a:hover, a:focus-visible {
+  background-color: var(--fore) !important;
+  color: var(--back) !important;
+  outline: none;
+}
+
+.fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem 1.25rem; }
+select {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border: 2px solid var(--fore);
+  padding-right: 2rem;
+  background: var(--back) var(--arrow) no-repeat right 0.6rem center;
+}
+select:disabled { border-style: dotted; opacity: 1; cursor: default; background-image: none; }
+select:enabled:hover, select:focus-visible {
+  background-image: var(--arrow-inverted);
+}
+option { background: var(--back); color: var(--fore); font-weight: inherit; } /* browsers make these thinner */
+#choices .more { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 2rem; }
+#choices .check { display: flex; align-items: center; min-height: 2rem; cursor: pointer; }
+.check input { appearance: none; margin: 0 0.5rem 0 0; font: inherit; color: inherit; cursor: pointer; }
+.check input::before { content: "[ ]"; white-space: pre; display: inline-block; min-width: 1.2em; }
+.check input:checked::before { content: "[X]"; }
+.check input:focus-visible { outline: none; background: var(--fore); color: var(--back); }
+
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+ "; }
+[open] > summary::before { content: "- "; }
+#choices:not([open]) { padding-bottom: 0; }
+#clear::before, #saved-list button::before { content: "["; }
+#clear::after, #saved-list button::after { content: "]"; }
+#clear { padding: 0.25rem 0; }
+
+#saved-list { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+#saved-list li { display: flex; align-items: center; gap: 0.75rem; }
+#saved-list a { color: inherit; text-decoration: none; }
+#saved-list a span { display: block; }
+#saved-list button { padding: 0.25rem; }
+
+
+/* Sheet: a header with a number in a circle, a title to type over, and rows to lock */
+#sheet { display: grid; gap: 1.5rem; }
+#sheet h2 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1; overflow-wrap: anywhere; }
+#sheet header { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.5rem 2.5rem; align-items: center; padding: 1rem; }
+/* Tall enough for a name on two lines, and each choice for two lines too, so the box is the same size for everyone. */
+#sheet header { min-height: 13.3rem; }
+.title { display: flex; align-items: center; gap: 0.5rem 1.5rem; }
+.naming { flex: 1; min-width: 0; }
+.title h2 { padding-bottom: 0.4rem; border-bottom: 3px dotted var(--fore); }
+.name { display: block; cursor: text; }
+.name:empty::before { content: "\200b"; } /* keeps its height while blank */
+@media screen { .name:hover, .name:focus { outline: none; background: var(--fore); color: var(--back); } }
+.name::selection { background: var(--back); color: var(--fore); }
+#new-name { min-height: 0; margin: 0.3rem 0 0 -0.25rem; padding: 0 0.25rem; }
+#new-name::before { content: "["; }
+#new-name::after { content: "]"; }
+.level { flex: none; display: grid; justify-items: center; gap: 0.2rem; }
+.level dt { order: 1; }
+.level dd { display: grid; place-items: center; width: 4.25rem; height: 4.25rem; border: var(--frame); border-radius: 50%; font-size: 2rem; line-height: 1; }
+.level input { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; font: inherit; line-height: 1; text-align: center; color: inherit; background: none; appearance: textfield; }
+.level input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+@media screen { .level input:hover, .level input:focus { outline: none; background: var(--fore); color: var(--back); } }
+.level input::selection { background: var(--back); color: var(--fore); }
+.locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
+.locks div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; }
+.locks dt { line-height: 1; }
+.locks > :first-child { grid-column: 1 / -1; } /* race, so that class and subclass share a row */
+.locks dd { display: flex; align-items: center; gap: 0.5rem; min-height: 2.7rem; line-height: 1; }
+/* Level with the wording on the button, whether or not the row has one */
+.locks dd:not(:has(button)) { padding-right: 5.75rem; } /* keeps the line as long as those beside a button */
+.lock { flex: none; width: 5.25rem; }
+.lock::before { content: "["; }
+.lock::after { content: "]"; }
+.lock[aria-pressed="true"] { background: var(--fore); color: var(--back); }
+
+/* A name over its value, as on a paper sheet */
+.box { display: grid; justify-items: center; align-content: center; border: 2px solid var(--fore); padding: 0.4rem 0; text-align: center; line-height: 1.05; }
+.box dd { font-size: 2.5rem; line-height: 1; }
+
+.tabs { display: flex; border-bottom: var(--frame); }
+.tabs button { padding: 0.25rem 1.5rem; }
+.tabs [aria-selected="true"] { background: var(--fore); color: var(--back); }
+
+.panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+
+/* Lists of facts */
+.mark { display: inline-flex; flex: none; justify-content: space-between; width: 1.4rem; }
+.mark::before { content: "["; }
+.mark::after { content: "]"; }
+.facts { display: grid; gap: 0.6rem; }
+.stacked dt { text-decoration: underline; text-underline-offset: 0.2em; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; }
+.row div { display: flex; gap: 0.75rem; }
+.facts.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.2rem 2rem; }
+.pairs div { display: flex; justify-content: space-between; gap: 0.5rem; }
+.dots { letter-spacing: 0.14em; white-space: nowrap; }
+.on-line { display: flex; align-items: flex-end; flex: 1; min-width: 0; }
+.on-line .dots { order: 1; flex: 1; min-width: 0; height: 1lh; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+.on-line :not(.dots, .visually-hidden) { min-width: 0; padding-right: 0.3em; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 0 0.6rem 0 0; text-align: left; font-weight: inherit; vertical-align: top; }
+.table th:last-child, .table td:last-child { padding-right: 0; }
+.table thead th { text-decoration: underline; text-underline-offset: 0.2em; padding-bottom: 0.3rem; }
+.trait summary { padding: 0.2rem 0; }
+.bracketed { min-height: 0; margin-left: -0.25rem; padding: 0 0.25rem; }
+.bracketed::before { content: "["; }
+.bracketed::after { content: "]"; }
+
+footer { display: grid; gap: 0.25rem; padding-top: 1rem; border-top: var(--frame); font-size: 1rem; }
+footer a { color: inherit; overflow-wrap: anywhere; }
+
+/* Menu bar, always in reach at the top of the screen */
+html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops a short tab shifting sideways */
+.menu { position: sticky; top: 0; z-index: 1; background: var(--back); border-bottom: 2px solid var(--fore); }
+.prompt { max-width: 84rem; margin: 0 auto; padding: 0.4rem 1.5rem; }
+.cursor { display: inline-block; width: 0.55em; height: 0.15em; margin-left: 0.15em; background: var(--fore); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.commands { display: flex; flex-wrap: wrap; justify-content: center; background: var(--fore); }
+.commands button { background: var(--fore); color: var(--back); padding: 0.25rem 1.25rem; }
+.commands button:hover, .commands button:focus-visible { background-color: var(--back) !important; color: var(--fore) !important; }
+.commands u { text-underline-offset: 0.15em; }
+.dropdown { position: relative; }
+#download::after { content: ""; display: inline-block; width: 14px; height: 8px; margin-left: 0.5rem; vertical-align: 0.1em; background: var(--arrow-inverted); }
+#download:hover::after, #download:focus-visible::after { background: var(--arrow); }
+#download-menu { position: absolute; top: 100%; left: 0; min-width: 100%; background: var(--fore); border: 2px solid var(--back); outline: 2px solid var(--fore); }
+#download-menu button { display: block; width: 100%; text-align: left; }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }

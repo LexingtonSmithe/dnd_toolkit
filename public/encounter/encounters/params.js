@@ -11,12 +11,11 @@ export const SCHEMA = {
   theme: choice('Theme', themes),
   mix: choice('Mix', mixes),
   enemies: { type: 'enemies', label: 'Your own enemies' },
-  title: { type: 'text', label: 'Title', max: 64 },
   seed: { type: 'text', label: 'Seed', max: 40, pattern: /^[\w-]+$/ },
 };
 
 // What this used to choose as well. Links from then still work, without these.
-export const RETIRED = ['place', 'start', 'aim', 'twist', 'hazard', 'rerolls'];
+export const RETIRED = ['title', 'place', 'start', 'aim', 'twist', 'hazard', 'rerolls'];
 
 export const MOST_KINDS = 8;
 export const MOST_OF_ONE = 30;

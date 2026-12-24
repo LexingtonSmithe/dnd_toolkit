@@ -119,7 +119,7 @@ test('enemies chosen by hand are used exactly, and rated', () => {
   assert.deepEqual(e.enemies.map(({ id, count }) => [id, count]), [['goblin', 4], ['ogre', 1]]);
   assert.equal(e.balance.xp, 650);
   assert.equal(e.balance.rating.id, 'moderate');
-  assert.equal(e.title, 'Goblins and Ogre');
+  assert.equal(e.group, '4 Goblins and Ogre');
   for (const { change, danger } of e.balance.adjustments) {
     assert.equal(rate(650 + change * 50, 3, 4).id, danger.id);
     assert.equal(rate(650 + (change - Math.sign(change)) * 50, 3, 4).id, 'moderate');
@@ -148,16 +148,16 @@ test('enemies belong together, and none of them need water', () => {
     const { members } = themes.find((t) => t.id === e.theme.id);
     assert.ok(e.enemies.every(({ name }) => members.some((m) => m.name === name)), e.group);
     assert.ok(e.enemies.every(({ id }) => !creatures.get(id).swims), e.group);
-    assert.doesNotMatch(toMarkdown(e), /undefined|\[\w+\]/, e.title);
+    assert.doesNotMatch(toMarkdown(e), /undefined|\[\w+\]/, e.group);
     groups.add(e.theme.id);
   }
   assert.ok(groups.size > themes.length * 0.8, `only ${groups.size} themes come up`);
 });
 
 test('there is nothing about the place or the story, and old links still work', () => {
-  const old = make({ seed: 'a', place: 'rooftops', start: 'ambush', aim: 'x', twist: 'fire', hazard: 'fog', rerolls: 'start:1,enemies:2' });
+  const old = make({ seed: 'a', title: 'The Long Night', place: 'rooftops', start: 'ambush', aim: 'x', twist: 'fire', hazard: 'fog', rerolls: 'start:1,enemies:2' });
   assert.deepEqual(old, make({ seed: 'a' }));
-  for (const key of ['place', 'start', 'aim', 'twist', 'hazard', 'readAloud']) assert.ok(!Object.hasOwn(old, key), key);
+  for (const key of ['title', 'place', 'start', 'aim', 'twist', 'hazard', 'readAloud']) assert.ok(!Object.hasOwn(old, key), key);
 });
 
 test('the library holds together', () => {
@@ -172,7 +172,7 @@ test('the library holds together', () => {
 });
 
 test('bad options are named', () => {
-  for (const [key, value] of [['level', 21], ['level', '3.5'], ['partySize', 0], ['danger', 'silly'], ['enemies', 'goblin'], ['enemies', 'nobody:2'], ['enemies', 'goblin:0'], ['enemies', 'goblin:1,goblin:2'], ['levels', '3,21'], ['levels', '3,,4'], ['levels', '1,1,1,1,1,1,1,1,1'], ['mix', 'silly'], ['theme', 'silly'], ['seed', '<b>'], ['nonsense', 'x'], ['constructor', 'x'], ['title', { a: 1 }]]) {
+  for (const [key, value] of [['level', 21], ['level', '3.5'], ['partySize', 0], ['danger', 'silly'], ['enemies', 'goblin'], ['enemies', 'nobody:2'], ['enemies', 'goblin:0'], ['enemies', 'goblin:1,goblin:2'], ['levels', '3,21'], ['levels', '3,,4'], ['levels', '1,1,1,1,1,1,1,1,1'], ['mix', 'silly'], ['theme', 'silly'], ['seed', '<b>'], ['nonsense', 'x'], ['constructor', 'x'], ['mix', { a: 1 }]]) {
     assert.throws(() => parseEncounter({ [key]: value }), (error) => error instanceof ParamError && Object.hasOwn(error.fields, key), `${key}=${value}`);
   }
   assert.equal(parseEncounter({ mix: 'random', level: '' }).level, 3);
@@ -181,7 +181,7 @@ test('bad options are named', () => {
 test('the Markdown has everything', () => {
   const e = make({ seed: 'a' });
   const text = toMarkdown(e);
-  for (const part of [e.title, partyText(e), e.theme.style, e.group, e.attribution, ...e.enemies.map((m) => m.description)]) assert.ok(text.includes(part), part);
+  for (const part of [partyText(e), e.theme.style, e.group, e.attribution, ...e.enemies.map((m) => m.description)]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /undefined|null|\[object/);
 });
 

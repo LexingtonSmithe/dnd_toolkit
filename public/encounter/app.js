@@ -1,6 +1,6 @@
 // The page draws the fight that the generator makes. The rules are all in encounters/, which the API runs too.
 import {
-  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts, titleField,
+  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts,
 } from './kit/kit.js';
 import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
@@ -133,14 +133,7 @@ function choices() {
 
 function header() {
   return el('header', { className: 'window' },
-    el('div', { className: 'title' }, el('div', { className: 'naming' }, el('h2', {}, titleField({
-      value: fight.title, label: 'Title', max: SCHEMA.title.max,
-      onChange: (typed) => {
-        if (typed) kept.title = typed;
-        else delete kept.title;
-        update(() => `Now called ${fight.title}.`);
-      },
-    })))),
+    el('h2', { className: 'visually-hidden', textContent: 'The party and the fight' }),
     ...choices().filter(Boolean));
 }
 
@@ -207,7 +200,7 @@ function enemiesBox() {
 const line = ([label, text]) => el('p', { className: 'lead' }, label ? el('b', { textContent: `${label}: ` }) : null, rich(text));
 
 function render() {
-  document.title = `${fight.title} - Rapid Encounter Maker`;
+  document.title = `${fight.group} - Rapid Encounter Maker`;
   document.getElementById('attribution').textContent = fight.attribution;
   sheet.replaceChildren(header(), enemiesBox(),
     ...fight.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description)));
@@ -227,14 +220,13 @@ function startPrint() {
 document.getElementById('print-back').addEventListener('click', () => {
   history.replaceState(null, '', location.search);
   closePrint();
-  say(`Back to ${fight.title}.`);
+  say('Back to the fight.');
   document.getElementById('print').focus();
 });
 
 // ---------- Events ----------
 
 document.getElementById('generate').addEventListener('click', () => {
-  delete kept.title;
   unlockEnemies();
   show(readKept(), { message: begins });
 });
@@ -243,17 +235,17 @@ document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
-  json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.title, 'json'),
+  json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.group, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
-  png: () => savePicture(() => printPicture(toPrint()), fight.title),
-  markdown: () => saveFile(toMarkdown(fight), 'text/markdown', fight.title, 'md'),
+  png: () => savePicture(() => printPicture(toPrint()), fight.group),
+  markdown: () => saveFile(toMarkdown(fight), 'text/markdown', fight.group, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 const saved = createSaved('saved-encounters');
 // Saved with its enemies, so that it is still the same fight when the library changes, or in another tool.
 document.getElementById('save').addEventListener('click', () => saved.add({
-  name: fight.title, summary: `${fight.balance.rating.name} for ${partyText(fight)}, ${fight.group}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
+  name: fight.group, summary: `${fight.balance.rating.name} for ${partyText(fight)}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
 }));
 window.addEventListener('popstate', openAddress);
 

@@ -48,7 +48,7 @@ export const together = (list) => [list.slice(0, -1).join(', '), list.at(-1)].fi
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
 /** As a list, such as "Bugbear and 4 Goblins". */
-export const groupText = (enemies) => together(enemies.map(({ name, count }) => (count === 1 ? name : `${count} ${plural(name)}`)));
+export const groupText = (enemies) => together(enemies.map(({ name, count }) => (count === 1 ? name.replace('Armor', 'Armour') : `${count} ${plural(name)}`)));
 
 /** As it would be said out loud, such as "a bugbear and four goblins". For Rapid One-Shot Maker, which has things to read out. */
 export function spokenGroup(enemies) {
@@ -57,12 +57,6 @@ export function spokenGroup(enemies) {
     if (count > 1) return `${NUMBERS[count] ?? count} ${plural(name).toLowerCase()}`;
     return name === 'Animated Armor' ? 'a suit of animated armour' : `${/^(?!uni)[aeiou]/i.test(name) ? 'an' : 'a'} ${name.toLowerCase()}`;
   }));
-}
-
-/** Who they are without the numbers, for the title, such as "Bugbear and Goblins". */
-function titleFor(enemies) {
-  const names = enemies.map(({ name, count }) => (count === 1 ? name.replace('Armor', 'Armour') : plural(name)));
-  return together(names.length > 3 ? [...names.slice(0, 2), 'others'] : names);
 }
 
 // ---------- Choosing enemies ----------
@@ -140,7 +134,7 @@ function riskOf(enemies, levels) {
 }
 
 /** `levels` has the level of each player. Without it, there are `partySize` of them, all at `level`. */
-export function generateEncounter({ seed = newSeed(), level, partySize, levels = Array(partySize).fill(level), danger, theme, mix, enemies: asked, title }) {
+export function generateEncounter({ seed = newSeed(), level, partySize, levels = Array(partySize).fill(level), danger, theme, mix, enemies: asked }) {
   const size = levels.length;
   // No enemy is too strong for the party as a whole, except for one big enemy. `risk` says if one is.
   const average = Math.floor(levels.reduce((sum, one) => sum + one, 0) / size);
@@ -155,7 +149,6 @@ export function generateEncounter({ seed = newSeed(), level, partySize, levels =
 
   return {
     seed,
-    title: title ?? titleFor(groups),
     party: { partySize: size, levels },
     danger: dangers.find(({ id }) => id === danger),
     mix: mixes.find(({ id }) => id === made),

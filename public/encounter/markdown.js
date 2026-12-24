@@ -36,9 +36,9 @@ function statBlock({ name: title, description, statblock: b }) {
 
 export function toMarkdown(fight) {
   return `${[
-    `# ${fight.title}`,
+    `# ${fight.group}`,
     `${fight.balance.rating.name} for ${partyText(fight)}. ${xpText(fight)}`,
-    '## Enemies', `${fight.group}.`, ...fightLines(fight).map(lead),
+    ...fightLines(fight).map(lead),
     ...fight.enemies.flatMap(statBlock),
     '---', fight.attribution,
   ].join('\n\n')}\n`;

@@ -4,7 +4,7 @@ Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stair
 
 ## Run it locally
 
-Needs Node 22 or later and has no dependencies.
+Needs Node 20.12 or later and has no dependencies.
 
 ```
 npm start     # http://localhost:4174 (set PORT or HOST to change)

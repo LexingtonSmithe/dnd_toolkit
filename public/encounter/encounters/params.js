@@ -1,4 +1,4 @@
-import { aims, creatures, dangers, factions, hazards, mixes, places, REROLLABLE, starts, twists } from './encounter.js';
+import { creatures, dangers, mixes } from './encounter.js';
 
 const choice = (label, list, fallback) => ({ type: 'choice', label, fallback, options: list.map(({ id, name }) => ({ id, name })) });
 const integer = (label, min, max, fallback) => ({ type: 'integer', label, min, max, fallback });
@@ -6,19 +6,16 @@ const integer = (label, min, max, fallback) => ({ type: 'integer', label, min, m
 export const SCHEMA = {
   level: integer('Level', 1, 20, 3),
   partySize: integer('Players', 1, 8, 4),
+  levels: { type: 'levels', label: 'Level of each player' }, // instead of the two above, for a party that isn't all the same
   danger: choice('Danger', dangers, 'moderate'),
-  faction: choice('Enemies', factions),
   mix: choice('Mix', mixes),
-  place: choice('Place', places),
-  start: choice('How it starts', starts),
-  aim: choice('What they want', aims),
-  twist: choice('Twist', twists),
-  hazard: choice('Hazard', hazards),
   enemies: { type: 'enemies', label: 'Your own enemies' },
   title: { type: 'text', label: 'Title', max: 64 },
   seed: { type: 'text', label: 'Seed', max: 40, pattern: /^[\w-]+$/ },
-  rerolls: { type: 'rerolls', label: 'Rerolls' },
 };
+
+// What this used to choose as well. Links from then still work, without these.
+export const RETIRED = ['faction', 'place', 'start', 'aim', 'twist', 'hazard', 'rerolls'];
 
 export const MOST_KINDS = 8;
 export const MOST_OF_ONE = 30;
@@ -46,15 +43,15 @@ const READ = {
     if (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max) return Number(value);
     throw new Error(`Must be a whole number from ${min} to ${max}.`);
   },
+  levels(_, value) {
+    const levels = value.split(',').map((one) => (/^\s*\d{1,2}\s*$/.test(one) ? Number(one) : 0));
+    if (levels.length <= SCHEMA.partySize.max && levels.every((one) => one >= SCHEMA.level.min && one <= SCHEMA.level.max)) return levels;
+    throw new Error(`Use a level from ${SCHEMA.level.min} to ${SCHEMA.level.max} for each player, such as 3,3,4,5. Up to ${SCHEMA.partySize.max} players.`);
+  },
   enemies(_, value) {
     const pairs = readPairs(value, (id) => creatures.has(id), 1, MOST_OF_ONE);
     if (pairs && pairs.length <= MOST_KINDS) return pairs.map(([id, count]) => ({ id, count }));
     throw new Error(`Use enemy:count pairs, such as goblin:4,bugbear:1. Up to ${MOST_KINDS} kinds, and ${MOST_OF_ONE} of each. The ids are in /api/v1/options.`);
-  },
-  rerolls(_, value) {
-    const pairs = readPairs(value, (part) => REROLLABLE.includes(part), 0, 999);
-    if (pairs) return Object.fromEntries(pairs);
-    throw new Error(`Use part:count pairs, such as start:1,twist:2. Parts: ${REROLLABLE.join(', ')}.`);
   },
   text({ max, pattern }, value) {
     if (value.length <= max && (!pattern || pattern.test(value))) return value;
@@ -66,7 +63,7 @@ const READ = {
 export function parseEncounter(input) {
   const fields = {};
   const out = {};
-  for (const key of Object.keys(input)) if (!Object.hasOwn(SCHEMA, key)) fields[key] = 'Unknown option.';
+  for (const key of Object.keys(input)) if (!Object.hasOwn(SCHEMA, key) && !RETIRED.includes(key)) fields[key] = 'Unknown option.';
   for (const [key, rule] of Object.entries(SCHEMA)) {
     const raw = Object.hasOwn(input, key) ? input[key] ?? '' : '';
     if (!['string', 'number'].includes(typeof raw)) {

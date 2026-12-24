@@ -23,7 +23,7 @@ export const TOOLS = [
   {
     id: 'encounter',
     name: 'Encounter',
-    summary: 'A balanced fight for your party, with stat blocks, a place and a twist.',
+    summary: 'A balanced fight for your party, with a stat block for every enemy.',
     project: 'rapid_encounter_maker',
     saved: [{ key: 'saved-encounters' }],
   },

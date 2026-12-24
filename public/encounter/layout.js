@@ -19,15 +19,13 @@ export function printLayout(sheet, credit) {
   sheet.querySelectorAll('section.window').forEach((original, i) => {
     const node = plain(original);
     const enemy = node.matches('.statblock');
-    const flow = node.querySelector('.columns, .read, .stack');
+    const flow = node.querySelector('.columns, .stack');
     const id = `box-${i + 1}`;
     boxes.push({
       id, node, title: node.querySelector('h3').textContent, group: enemy ? 'Stat blocks' : 'The fight',
-      size: enemy ? { w: 24, min: 8 } : { w: 12, min: 7 }, flow: flow.children.length ? flow : null, whole: true, ...(enemy && { credit }),
+      size: { w: 24, min: 8 }, flow: flow.children.length ? flow : null, whole: true, ...(enemy && { credit }),
     });
-    const beside = original.closest('.pair');
-    if (beside && beside.firstElementChild !== original) rows.at(-1).push(id);
-    else rows.push([id]);
+    rows.push([id]);
   });
   return { boxes, rows };
 }

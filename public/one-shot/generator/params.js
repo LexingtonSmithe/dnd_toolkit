@@ -1,4 +1,5 @@
-import { environments, maxRooms, origins } from './map.js';
+import { environments, maxRooms, origins, REACH } from './map.js';
+import { EDITS } from './map-edit.js';
 import { challenges, dangers, factions, goals, hazards, levels, npcs, rooms, settings, threats, times } from './tables.js';
 
 const choice = (label, entries, fallback) => ({
@@ -55,7 +56,10 @@ export const SCHEMAS = {
     environment: choice('Indoors or outdoors', environments),
     origin: choice('Natural or construct', origins),
     rooms: { type: 'integer', label: 'Rooms', min: 1, max: 20, fallback: 5 },
+    hatching: { type: 'number', label: 'Hatching distance', min: 0, max: REACH.most, fallback: REACH.hatching },
+    shadow: { type: 'number', label: 'Shadow distance', min: 0, max: REACH.most, fallback: REACH.shadow },
     seed,
+    edits: { type: 'text', label: 'Changes made by hand', max: 6000, pattern: EDITS, hint: 'Steps such as m4.5.w.-3, l4.5.n, s4.5 or n4.5.7.8, joined with underscores.' },
   },
 };
 
@@ -100,12 +104,16 @@ export function parse(kind, input) {
       const n = Number(value);
       if (Number.isInteger(n) && n >= rule.min && n <= rule.max) out[key] = n;
       else fields[key] = `Must be a whole number from ${rule.min} to ${rule.max}.`;
+    } else if (rule.type === 'number') {
+      const n = Number(value);
+      if (n >= rule.min && n <= rule.max) out[key] = Math.round(n * 100) / 100;
+      else fields[key] = `Must be a number from ${rule.min} to ${rule.max}.`;
     } else if (rule.type === 'rerolls') {
       const parsed = parseRerolls(value);
       if (parsed) out[key] = parsed;
       else fields[key] = `Use section:count pairs, e.g. guardian:1,reward:2. Sections: ${REROLLABLE.join(', ')}.`;
     } else if (value.length > rule.max || (rule.pattern && !rule.pattern.test(value))) {
-      fields[key] = rule.pattern ? `Up to ${rule.max} letters, numbers, dashes or underscores.` : `Up to ${rule.max} characters.`;
+      fields[key] = rule.hint ?? (rule.pattern ? `Up to ${rule.max} letters, numbers, dashes or underscores.` : `Up to ${rule.max} characters.`);
     } else {
       out[key] = value;
     }
@@ -126,5 +134,5 @@ export function parse(kind, input) {
 
 export function describeOptions() {
   return Object.fromEntries(Object.entries(SCHEMAS).map(([kind, schema]) => [kind,
-    Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))]));
+    Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, hint, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))]));
 }

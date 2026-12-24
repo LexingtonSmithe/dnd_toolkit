@@ -1,23 +1,26 @@
 // Battle maps on a square grid. The map is cut into one cell for each room, so the number asked for always fits.
 // Walls are lines between squares, not squares of their own.
 import { newSeed, pick, stream } from './random.js';
+import { createEditor } from './map-edit.js';
 import { buildCave, buildDungeon, buildForest, buildTown } from './map-kinds.js';
 
 export const environments = [{ id: 'indoors', name: 'Indoors' }, { id: 'outdoors', name: 'Outdoors' }];
 export const origins = [{ id: 'natural', name: 'Natural' }, { id: 'construct', name: 'Construct' }];
 
+/** How far the hatching and shadow reach from the walls of a dungeon or cave, in squares. 0 leaves them out, and the most fills all the rock. */
+export const REACH = { hatching: 0.8, shadow: 0.9, most: 3 };
 const FEET = 5; // to a square
 const CELL = 6; // the least a room needs: up to five squares and a gap
 
 /** What each kind of map is called, how it is made, and what its squares are. */
 const KINDS = {
-  'indoors-construct': { name: 'Dungeon', build: buildDungeon, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Stairs', o: 'Pillar', '%': 'Rubble' } },
-  'indoors-natural': { name: 'Cave', build: buildCave, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Steps', '~': 'Water', o: 'Boulder', '%': 'Rubble' } },
-  'outdoors-construct': { name: 'Town', build: buildTown, fill: '.', tiles: { ':': 'Street', '.': 'Open ground', _: 'Inside', H: 'House', O: 'Well', T: 'Tree' } },
-  'outdoors-natural': { name: 'Forest', build: buildForest, fill: '.', tiles: { '.': 'Open ground', T: 'Tree', '~': 'Water', '=': 'Bridge', ':': 'Road', o: 'Boulder', '%': 'Rubble', ',': 'Undergrowth' } },
+  'indoors-construct': { name: 'Dungeon', build: buildDungeon, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Stairs', o: 'Pillar', '*': 'Boulder' } },
+  'indoors-natural': { name: 'Cave', build: buildCave, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Steps', '/': 'Slope', '~': 'Water', o: 'Pillar', '*': 'Boulder' } },
+  'outdoors-construct': { name: 'Town', build: buildTown, fill: '.', tiles: { ':': 'Street', '.': 'Open ground', _: 'Inside', H: 'House', O: 'Well', T: 'Tree', o: 'Pillar', '*': 'Boulder' } },
+  'outdoors-natural': { name: 'Forest', build: buildForest, fill: '.', tiles: { '.': 'Open ground', T: 'Tree', '~': 'Water', '=': 'Bridge', ':': 'Road', o: 'Pillar', '*': 'Boulder', ',': 'Undergrowth' } },
 };
 /** Squares nobody can walk across. */
-export const BLOCKING = '#ToOH~';
+export const BLOCKING = '#To*OH~';
 
 /** The most rooms that fit, whatever kind of map it is. */
 export const maxRooms = (width, height) => Math.floor((width - 1) / CELL) * Math.floor((height - 1) / CELL);
@@ -79,7 +82,7 @@ function createBoard(width, height, fill) {
   const grid = Array.from({ length: height }, () => Array(width).fill(fill));
   const owner = Array.from({ length: height }, () => Array(width).fill(null)); // the room each square is in
   const board = {
-    width, height, grid, owner, walls: new Set(), doors: new Set(), stairs: [], bridges: [], houses: [],
+    width, height, grid, owner, walls: new Set(), doors: new Set(), stairs: [], slopes: [], bridges: [], houses: [],
     at: (x, y) => grid[y]?.[x],
     put: (x, y, tile) => { grid[y][x] = tile; },
     inner: (x, y) => x > 0 && y > 0 && x < width - 1 && y < height - 1,
@@ -126,9 +129,10 @@ function createBoard(width, height, fill) {
   return board;
 }
 
-export function generateMap(params) {
+/** Makes a map, along with the rules for changing it by hand and how far the last change went. */
+export function openMap(params) {
   const seed = params.seed ?? newSeed();
-  const { width, height, rooms: count } = params;
+  const { width, height, edits, rooms: count, hatching = REACH.hatching, shadow = REACH.shadow } = params;
   const environment = params.environment ?? pick(seed, 'map:environment', environments).id;
   const origin = params.origin ?? pick(seed, 'map:origin', origins).id;
   const kind = KINDS[`${environment}-${origin}`];
@@ -157,22 +161,37 @@ export function generateMap(params) {
   const pairs = rooms.flatMap((room) => room.connects.filter((n) => n > room.number).map((n) => [room, rooms[n - 1]]));
 
   const entrance = kind.build({ board, rooms, pairs, edge, next: stream(seed, 'map:build') });
+  const editor = createEditor({ board, rooms, kind: `${environment}-${origin}`, entrance });
+  let last = 0;
+  let done = { rooms, solid: new Set(), voids: 0, cutOff: 0 };
+  if (edits) {
+    for (const step of edits.split('_')) last = editor.apply(step);
+    done = editor.finish();
+  }
 
-  const rows = board.grid.map((row) => row.join(''));
-  return {
+  const isRock = (x, y) => done.solid.has(`${x},${y}`);
+  const rows = board.grid.map((row, y) => row.map((tile, x) => (isRock(x, y) ? '#' : tile)).join(''));
+  const clear = ({ x, y }) => !isRock(x, y);
+  // The edge of rock isn't listed as a wall.
+  const clearEdge = ({ x, y, side }) => !isRock(x, y) && !isRock(...(side === 'west' ? [x - 1, y] : [x, y - 1]));
+  const map = {
     seed,
     name: kind.name,
-    settings: { width, height, environment, origin, rooms: count },
+    settings: { width, height, environment, origin, rooms: count, hatching, shadow, ...(edits && { edits }) },
     feetPerSquare: FEET,
     legend: Object.fromEntries(Object.entries(kind.tiles).filter(([tile]) => rows.some((row) => row.includes(tile)))),
     rows,
     entrance: { x: entrance[0], y: entrance[1], side: edge.side },
-    walls: [...board.walls].map(readEdge),
-    doors: [...board.doors].map(readEdge),
-    stairs: board.stairs,
+    walls: [...board.walls].map(readEdge).filter(clearEdge),
+    doors: [...board.doors].map(readEdge).filter(clearEdge),
+    stairs: board.stairs.filter(clear),
+    slopes: board.slopes.filter(clear),
     bridges: board.bridges,
     houses: board.houses,
-    rooms: rooms.map(({ number, shape, x, y, width: w, height: h, label, squares, connects }) => (
-      { number, shape, x, y, width: w, height: h, squares: squares.filter(([sx, sy]) => board.isOpen(sx, sy)).length, label, connects })),
+    rooms: done.rooms.map(({ number, shape, drawn = shape, x, y, width: w, height: h, label, squares, connects }) => (
+      { number, shape: drawn, x, y, width: w, height: h, squares: squares.filter(([sx, sy]) => board.isOpen(sx, sy)).length, label, connects })),
   };
+  return { map, editor, last, voids: done.voids, cutOff: done.cutOff };
 }
+
+export const generateMap = (params) => openMap(params).map;

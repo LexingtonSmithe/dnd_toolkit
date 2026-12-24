@@ -2,12 +2,12 @@ import { SCHEMAS } from '../public/generator/params.js';
 
 const schemaFor = (rule) => {
   if (rule.type === 'choice') return { type: 'string', enum: rule.options.map((o) => o.id), ...(rule.fallback && { default: rule.fallback }) };
-  if (rule.type === 'integer') return { type: 'integer', minimum: rule.min, maximum: rule.max, default: rule.fallback };
+  if (['integer', 'number'].includes(rule.type)) return { type: rule.type, minimum: rule.min, maximum: rule.max, default: rule.fallback };
   if (rule.type === 'rerolls') return { type: 'string', example: 'guardian:1,reward:2' };
   return { type: 'string', maxLength: rule.max, ...(rule.pattern && { pattern: rule.pattern.source }) };
 };
 
-const describe = (rule) => (rule.type === 'choice' && !rule.fallback ? `${rule.label}. Leave blank for random.` : rule.label);
+const describe = (rule) => (rule.type === 'choice' && !rule.fallback ? `${rule.label}. Leave blank for random.` : rule.hint ? `${rule.label}. ${rule.hint}` : rule.label);
 
 const generator = (kind, summary, content) => {
   const responses = { 200: { description: 'Generated result', ...(content && { content }) }, 400: { description: 'Invalid options, listed per field' } };

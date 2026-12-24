@@ -27,7 +27,7 @@ export const checkMaps = (environment, origin) => test(`every ${environment} ${o
       assert.equal(seen.size, [...map.rows.join('')].filter((tile) => !BLOCKING.includes(tile)).length, `${name} is cut in two`);
       for (const { label } of map.rooms) assert.ok(open(label.x, label.y), name);
       for (const { x, y, side } of map.doors) assert.ok(!walls.has(`${x},${y},${side}`), `${name}: a door is walled up`);
-      assert.doesNotMatch(toSvg(map), /NaN|undefined/, name);
+      for (const reach of [{}, { hatching: 0, shadow: 0 }]) assert.doesNotMatch(toSvg({ ...map, settings: { ...map.settings, ...reach } }), /NaN|undefined/, name);
     }
   }
 });

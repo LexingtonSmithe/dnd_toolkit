@@ -4,8 +4,9 @@ import {
   setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
-import { generateMap, maxRooms } from './generator/map.js';
+import { maxRooms, openMap, REACH } from './generator/map.js';
 import { mapKey, toSvg } from './generator/map-svg.js';
+import { makeEditable } from './map-editor.js';
 import { newSeed } from './generator/random.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { scripts as templates } from './generator/tables.js';
@@ -22,7 +23,7 @@ const tabs = createTabs({ guardian: '1 Entrance', challenge: '2 Challenge', setb
 
 const { oneshots: options, maps: mapOptions } = describeOptions();
 // The map's own choices, by their names in the address.
-const MAP_FIELDS = { mapWidth: 'width', mapHeight: 'height', mapEnvironment: 'environment', mapOrigin: 'origin', mapRooms: 'rooms', mapSeed: 'seed' };
+const MAP_FIELDS = { mapWidth: 'width', mapHeight: 'height', mapEnvironment: 'environment', mapOrigin: 'origin', mapRooms: 'rooms', mapHatching: 'hatching', mapShadow: 'shadow', mapSeed: 'seed', mapEdits: 'edits' };
 // The scripts as they come. One outro covers both endings here, with only the outcome changing.
 const standard = { intro: templates.intro, outro: templates.outro.success.replace('{{goalSuccess}}', '{{outcomeText}}') };
 let shot; // the one-shot on screen
@@ -30,6 +31,10 @@ let title = ''; // the DM's own title, if they have typed one
 let picks = {}; // rooms swapped for a particular entry
 let rerolls = {}; // how many times each part has been rolled again
 let map; // the map on screen
+let mapParams; // what it was made from
+let mapEditor; // the rules for changing it by hand
+let mapVoids = 0; // spaces closed off with no way in
+let mapCutOff = 0; // rooms that can't be reached from the way in
 let mapQuery = {}; // its choices, as they are in the address
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -93,7 +98,8 @@ function show(query, { message, replace = false, focus } = {}) {
   try {
     const nextShot = generateOneShot(parse('oneshots', { ...forShot, ...wording }));
     // Until it is rolled again by itself, the map comes from the same seed as the one-shot.
-    map = generateMap(parse('maps', { seed: nextShot.seed, ...forMap }));
+    mapParams = parse('maps', { seed: nextShot.seed, ...forMap });
+    ({ map, editor: mapEditor, voids: mapVoids, cutOff: mapCutOff } = openMap(mapParams));
     shot = nextShot;
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
@@ -337,6 +343,9 @@ const mapSummary = () => `${map.name}, ${map.settings.width} by ${map.settings.h
 function changeMap(name, value) {
   const field = MAP_FIELDS[name];
   const next = { ...mapQuery };
+  // Changes made by hand only make sense on the map they were made to.
+  const dropped = next.mapEdits && mapOptions[field].type !== 'number';
+  if (dropped) delete next.mapEdits;
   if (value === '' || value === String(mapOptions[field].default)) delete next[name];
   else next[name] = value;
   // A smaller map can have too little space for the rooms.
@@ -346,14 +355,40 @@ function changeMap(name, value) {
   if (cut) next.mapRooms = String(most);
   mapQuery = next;
   show(readForm(shot.seed), {
-    message: () => `${mapSummary()}.${cut ? ' That is all the rooms that fit.' : ''}`,
+    message: () => (mapOptions[field].type === 'number' ? `${mapOptions[field].label}: ${squares(map.settings[field])}.` : `${mapSummary()}.${cut ? ' That is all the rooms that fit.' : ''}${dropped ? ' Your changes went with the old map.' : ''}`),
     focus: `#panel-map [name="${name}"]`,
   });
 }
 
+const squares = (count) => (count === 0 ? 'off' : count === REACH.most ? 'full' : `${count} ${count === 1 ? 'square' : 'squares'}`);
+
+/** A slider for how something is drawn. The map follows it while it moves, and the address once it stops. */
+function mapSlider(name, field) {
+  const { label, min, max } = mapOptions[field];
+  const shown = el('span', { textContent: squares(map.settings[field]) });
+  const slider = el('input', { type: 'range', name, min, max, step: 0.1, 'aria-label': label });
+  slider.value = map.settings[field];
+  slider.setAttribute('aria-valuetext', shown.textContent);
+  let waiting = 0;
+  slider.addEventListener('input', () => {
+    shown.textContent = squares(Number(slider.value));
+    slider.setAttribute('aria-valuetext', shown.textContent);
+    cancelAnimationFrame(waiting);
+    waiting = requestAnimationFrame(() => {
+      map = { ...map, settings: { ...map.settings, [field]: Number(slider.value) } };
+      drawMap();
+    });
+  });
+  slider.addEventListener('change', () => {
+    cancelAnimationFrame(waiting);
+    changeMap(name, slider.value);
+  });
+  return el('label', {}, `${label}: `, shown, slider);
+}
+
 function mapChoices() {
   const { width, height } = map.settings;
-  const fields = Object.entries(MAP_FIELDS).filter(([, field]) => field !== 'seed').map(([name, field]) => {
+  const fields = Object.entries(MAP_FIELDS).filter(([, field]) => ['integer', 'choice'].includes(mapOptions[field].type)).map(([name, field]) => {
     const { label, type, min, max, options: list } = mapOptions[field];
     const most = field === 'rooms' ? Math.min(max, maxRooms(width, height)) : max;
     const entries = type === 'integer'
@@ -364,15 +399,86 @@ function mapChoices() {
     select.addEventListener('change', () => changeMap(name, select.value));
     return el('label', {}, `${label} `, select);
   });
+  // Only solid rock has hatching and a shadow.
+  if (map.settings.environment === 'indoors') fields.push(mapSlider('mapHatching', 'hatching'), mapSlider('mapShadow', 'shadow'));
   const another = bracketButton('New map', () => {
     mapQuery = { ...mapQuery, mapSeed: newSeed() };
+    delete mapQuery.mapEdits;
     show(readForm(shot.seed), { message: () => `New map. ${mapSummary()}.`, focus: '#new-map' });
   }, { id: 'new-map' });
   const download = bracketButton('Download map', () => saveFile(toSvg(map), 'image/svg+xml', `${shot.title} map`, 'svg'));
-  const box = wide(section('Map choices', el('div', { className: 'fields' }, ...fields), el('div', { className: 'map-actions' }, another, download)));
+  const undo = bracketButton('Undo change', undoEdit, { id: 'undo-edit' });
+  const reset = bracketButton('Undo all changes', () => setEdits('', 'The map is back to how it was made.'));
+  const box = wide(section('Map choices', el('div', { className: 'fields' }, ...fields), el('div', { className: 'map-actions' }, another, download, ...(mapQuery.mapEdits ? [undo, reset] : []))));
   box.classList.add('screen-only');
   return box;
 }
+
+const drawMap = () => sheet.querySelector('.map').replaceChildren(drawing(toSvg(map, INK)));
+let mapHand; // whatever is being dragged
+
+const withStep = (step) => [mapQuery.mapEdits, step].filter(Boolean).join('_');
+
+/** Draws the map as it would be after one more step, without keeping it. Returns how far a wall moved. */
+function previewEdit(step) {
+  const edits = withStep(step);
+  const next = openMap({ ...mapParams, ...map.settings, seed: map.seed, edits: edits || undefined });
+  map = next.map;
+  drawMap();
+  return step ? next.last : 0;
+}
+
+/** Keeps one more step, or says why nothing happened. */
+function commitEdit(step, { type, moved }) {
+  if (!step) {
+    if (type !== 'same') say(type === 'stuck' ? 'That wall can’t go any further that way.' : 'Drag this wall to move it.');
+    return;
+  }
+  const edits = withStep(step);
+  if (edits.length > mapOptions.edits.max) {
+    previewEdit(null);
+    say('That is as many changes as a link can hold.');
+    return;
+  }
+  const before = openMap(mapParams).map.rooms.length;
+  const [voidsBefore, cutBefore] = [mapVoids, mapCutOff];
+  setEdits(edits, () => {
+    const after = map.rooms.length;
+    if (mapVoids > voidsBefore) return 'Closed off. Click one of its walls to add a door and make it a room.';
+    if (type === 'number') return 'Number moved.';
+    if (after > before) return `Room ${after} added.`;
+    const cut = mapCutOff - cutBefore;
+    if (cut > 0) return `${cut} ${cut === 1 ? 'room' : 'rooms'} can’t be reached now, unless that wall is a secret door.`;
+    if (after < before) return `${after} ${after === 1 ? 'room' : 'rooms'} left.`;
+    return type === 'move' ? `Wall moved ${Math.abs(moved)} ${Math.abs(moved) === 1 ? 'square' : 'squares'}.` : 'Map changed.';
+  });
+}
+
+/** Changes the steps and draws the map again, leaving the rest of the page alone. */
+function setEdits(edits, message) {
+  const { mapEdits, ...rest } = mapQuery;
+  mapQuery = edits ? { ...rest, mapEdits: edits } : rest;
+  mapParams = { ...mapParams, edits: edits || undefined };
+  ({ map, editor: mapEditor, voids: mapVoids, cutOff: mapCutOff } = openMap(mapParams));
+  history.pushState(null, '', `?${new URLSearchParams({ ...readForm(shot.seed), seed: shot.seed })}`);
+  const focused = document.activeElement?.id;
+  document.getElementById('panel-map').replaceChildren(mapChoices(), mapBox());
+  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  say(typeof message === 'function' ? message() : message);
+}
+
+function undoEdit() {
+  if (mapQuery.mapEdits) setEdits(mapQuery.mapEdits.split('_').slice(0, -1).join('_'), 'Change undone.');
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') mapHand?.abandon();
+  const onMap = !document.getElementById('panel-map')?.hidden && !event.target.closest?.('input, textarea, [contenteditable]');
+  if (onMap && event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && mapQuery.mapEdits) {
+    event.preventDefault();
+    undoEdit();
+  }
+});
 
 function mapBox() {
   const key = mapKey(map, INK).map(({ name, svg }) => {
@@ -380,7 +486,10 @@ function mapBox() {
     sample.setAttribute('aria-hidden', 'true');
     return el('li', {}, sample, name);
   });
-  return wide(section(map.name, el('div', { className: 'map' }, drawing(toSvg(map, INK))),
+  const holder = el('div', { className: 'map' }, drawing(toSvg(map, INK)));
+  mapHand = makeEditable(holder, { getEditor: () => mapEditor, preview: previewEdit, cancel: () => previewEdit(null), commit: commitEdit });
+  return wide(section(map.name, holder,
+    el('p', { className: 'screen-only', textContent: 'Drag a wall or a room’s number to move it. Click a dotted line for a wall, then a door. Click a square for a pillar, then a boulder.' }),
     el('ul', { className: 'key' }, ...key, el('li', { textContent: `1 square = ${map.feetPerSquare} ft` }))));
 }
 
@@ -415,6 +524,7 @@ form.addEventListener('submit', (event) => {
   picks = {};
   rerolls = {};
   delete mapQuery.mapSeed;
+  delete mapQuery.mapEdits;
   show(readForm(), { message: begins });
 });
 

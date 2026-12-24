@@ -19,7 +19,7 @@ npm test
 - **Lock** keeps the goal, setting or enemies when you generate again. The time of day has its own lock in room 1, and the hazard in room 3. The type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). The story stays the same.
 - **Tabs**: one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. The intro script is on the first and the outro on the last, each with its wording open to edit. Your wording stays in this browser.
-- **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. **New map** rolls another with the same choices, and **Download map** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
+- **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. Dungeons and caves also have sliders for how far the hatching and shadow reach. **New map** rolls another with the same choices, and **Download map** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
@@ -64,15 +64,32 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 | `environment` | `indoors`, `outdoors` | Random |
 | `origin` | `natural`, `construct` | Random |
 | `rooms` | 1 to 20 | 5, or as many as fit |
+| `hatching`, `shadow` | 0 to 3 squares out from the walls, in dungeons and caves only. 3 fills all the rock | 0.8 and 0.9 |
+| `edits` | Changes made by hand, as below | None |
 
 | | Natural | Construct |
 | --- | --- | --- |
-| **Indoors** | Cave: chambers of odd shapes and sizes, pools and boulders | Dungeon: square and round rooms, corridors, doors, stairs and pillars |
+| **Indoors** | Cave: chambers of odd shapes and sizes, with some pools, slopes, steps and boulders | Dungeon: square and round rooms, corridors, doors and pillars, and stairs in some |
 | **Outdoors** | Forest: clearings among trees, with some of a river and bridge, a lake, a road and ruins | Town: streets, houses and a well. The rooms are the buildings to go inside |
 
-`rows` has one character for each square, explained by `legend`. Walls are lines between squares: each of `walls` and `doors` is on the `west` or `north` side of the square it names. The edge of solid rock isn't listed as a wall. `stairs`, `bridges` and `houses` give the squares each one covers.
+`rows` has one character for each square, explained by `legend`. Walls are lines between squares: each of `walls` and `doors` is on the `west` or `north` side of the square it names. The edge of solid rock isn't listed as a wall. `stairs`, `slopes`, `bridges` and `houses` give the squares each one covers. A slope's `direction` is downhill.
 
 Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit returns a 400 error. Room 1 is always nearest the way in.
+
+#### Changing a map by hand
+
+On the page, drag a wall or a room's number to move it, click a dotted line for a wall and then a door, or click a square for a pillar and then a boulder. Walls that close off part of a room leave a void, which is solid rock indoors and has no number. A door into it makes it a numbered room. Closing off a space in solid rock digs out a new room. A wall stops one square from the edge of the map, and at the next room or house. Anything left outside the rooms is deleted, and passages are dug on to reach a room that has got smaller.
+
+Each change is one step in `edits`, joined with underscores and taken in order, up to 6,000 characters:
+
+| Step | Change |
+| --- | --- |
+| `m4.5.w.-3` | Moves the wall on the west (`w`) or north (`n`) side of square 4,5 by three squares, left or up if negative |
+| `l4.5.n` | Changes the line on that side of the square: nothing, wall, door |
+| `s4.5` | Changes what is on the square: nothing, pillar, boulder |
+| `n4.5.7.8` | Moves the number on square 4,5 to square 7,8, if that is a free square in the same room |
+
+Squares are counted from 0 at the top left. A step that doesn't fit the map does nothing. The edits only make sense with the same seed, size and other choices, so changing those on the page clears them.
 
 ## How threat scales
 

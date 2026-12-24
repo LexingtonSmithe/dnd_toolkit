@@ -40,20 +40,30 @@ function digEntrance({ board, room, edge }) {
 
 const DIRECTIONS = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] };
 
-/** Stairs down out of a room, two squares long, against a wall and clear of the ways in. */
+/** Stairs up or down out of a room, two squares long, against a wall and clear of the ways in. */
 function addStairs({ board, room, next, avoid }) {
+  // Curved walls cut across some squares, and stairs have to fit in whole ones.
+  const { x: left, y: top, width, height, shape } = room;
+  const isRock = (sx, sy) => board.at(sx, sy) === '#';
+  const whole = (sx, sy) => {
+    // The wall of a cave cuts across any square with rock on two sides that meet.
+    if (shape === 'cave') return !((isRock(sx - 1, sy) || isRock(sx + 1, sy)) && (isRock(sx, sy - 1) || isRock(sx, sy + 1)));
+    if (shape === 'rounded') return !((sx === left || sx === left + width - 1) && (sy === top || sy === top + height - 1));
+    return shape !== 'round' || Math.hypot(Math.abs(sx + 0.5 - left - width / 2) + 0.5, Math.abs(sy + 0.5 - top - height / 2) + 0.5) <= width / 2;
+  };
   const options = [];
   for (const [x, y] of room.squares) for (const [direction, [dx, dy]] of Object.entries(DIRECTIONS)) {
     const pair = [[x, y], [x - dx, y - dy]];
-    const inRoom = (sx, sy) => board.owner[sy]?.[sx] === room && board.at(sx, sy) === '.';
-    if (board.at(x + dx, y + dy) !== '#' || !pair.every(([sx, sy]) => inRoom(sx, sy) && !board.isLabel(sx, sy))) continue;
+    const inRoom = (sx, sy) => board.owner[sy]?.[sx] === room && board.at(sx, sy) === '.' && whole(sx, sy);
+    const atWall = board.at(x + dx, y + dy) === '#' || (shape === 'round' && !whole(x + dx, y + dy));
+    if (!atWall || !pair.every(([sx, sy]) => inRoom(sx, sy) && !board.isLabel(sx, sy))) continue;
     if (pair.some(([sx, sy]) => avoid.some(([ax, ay]) => Math.abs(ax - sx) + Math.abs(ay - sy) <= 1))) continue;
     // In a corner is best, as it leaves the most floor.
     const beside = [[x + dy, y + dx], [x - dy, y - dx]].some(([sx, sy]) => board.at(sx, sy) === '#');
     options.push({ pair, direction, order: next() + (beside ? 0 : 1) });
   }
   const best = options.sort((a, b) => a.order - b.order)[0];
-  if (best) placeStairs(board, best.pair, best.direction, 'down');
+  if (best) placeStairs(board, best.pair, best.direction, next() < 0.5 ? 'up' : 'down');
 }
 
 function placeStairs(board, squares, direction, leads) {
@@ -125,8 +135,8 @@ export function buildDungeon({ board, rooms, pairs, edge, next }) {
     }
   });
 
-  placeStairs(board, wayIn.slice(0, wayIn.length > 3 ? 2 : 1), edge.side, 'up');
-  addStairs({ board, room: rooms.at(-1), next, avoid: ways });
+  if (next() < 0.5) placeStairs(board, wayIn.slice(0, wayIn.length > 3 ? 2 : 1), edge.side, next() < 0.5 ? 'up' : 'down');
+  if (next() < 0.45) addStairs({ board, room: rooms.at(-1), next, avoid: ways });
   for (const room of rooms) {
     const { x, y, width, height, shape } = room;
     if (width < 6 || height < 6 || next() < 0.25) continue;
@@ -137,8 +147,36 @@ export function buildDungeon({ board, rooms, pairs, edge, next }) {
       if (board.at(px, py) === '.' && !board.isLabel(px, py)) placeSafely(board, [[px, py]], 'o', wayIn[0]);
     }
   }
-  board.each((x, y, tile) => { if (next() < 0.02 && tile === '.' && !board.isLabel(x, y)) board.put(x, y, '%'); });
   return wayIn[0];
+}
+
+/** Slopes between two heights. Each goes right across from wall to wall, so there is no way round it on the level. */
+function addSlopes({ board, next, most }) {
+  const options = [];
+  for (const across of [true, false]) { // whether the slope is measured from west to east, or north to south
+    const at = (along, line) => (across ? board.at(along, line) : board.at(line, along));
+    const [lines, length] = across ? [board.height, board.width] : [board.width, board.height];
+    for (let line = 1; line < lines - 2; line++) for (let from = 1; from < length - 1; from++) {
+      if (at(from, line) === '#' || at(from - 1, line) !== '#') continue;
+      let size = 1;
+      while (at(from + size, line) !== '#' && from + size < length) size++;
+      const run = Array.from({ length: size }, (_, i) => from + i);
+      const spot = (i, l) => (across ? [i, l] : [l, i]);
+      const clear = [line, line + 1].every((l) => at(from - 1, l) === '#' && at(from + size, l) === '#' && run.every((i) => at(i, l) === '.' && !board.isLabel(...spot(i, l))));
+      // It has to lead somewhere, and a corner beside it would be rounded off across it.
+      const leads = (l) => [from, from + size - 1].every((i) => at(i, l) !== '#') && run.some((i) => at(i, l) === '.');
+      if (size > 6 || !clear || !leads(line - 1) || !leads(line + 2)) continue;
+      const [x, y] = spot(from, line);
+      options.push({ x, y, width: across ? size : 2, height: across ? 2 : size, direction: (across ? ['north', 'south'] : ['west', 'east'])[between(next, 0, 1)], order: next() });
+    }
+  }
+  const apart = (a, b) => a.x > b.x + b.width + 1 || b.x > a.x + a.width + 1 || a.y > b.y + b.height + 1 || b.y > a.y + a.height + 1;
+  for (const { order, ...slope } of options.sort((a, b) => a.order - b.order)) {
+    if (board.slopes.length === most) break;
+    if (!board.slopes.every((other) => apart(slope, other))) continue;
+    board.slopes.push(slope);
+    for (const [x, y] of rectangle(slope.x, slope.y, slope.width, slope.height)) board.put(x, y, '/');
+  }
 }
 
 // ---------- Cave: chambers of odd shapes and sizes, with passages that wander ----------
@@ -190,12 +228,12 @@ export function buildCave({ board, rooms, pairs, edge, next }) {
     const pool = squares.filter(([x, y]) => Math.hypot((x - px) / rx, (y - py) / ry) <= 1 && !board.isLabel(x, y));
     if (pool.length >= 3) placeSafely(board, pool, '~', wayIn[0]);
   }
-  if (rooms.length > 1 && next() < 0.6) addStairs({ board, room: rooms.at(-1), next, avoid: [] });
+  if (next() < 0.75) addSlopes({ board, next, most: between(next, 1, Math.max(1, Math.ceil(rooms.length / 3))) });
+  if (rooms.length > 1 && next() < 0.35) addStairs({ board, room: rooms.at(-1), next, avoid: [] });
   board.each((x, y, tile) => {
     const roll = next();
     if (tile !== '.' || board.isLabel(x, y)) return;
-    if (roll < 0.05 && board.around(x, y).every(([ax, ay]) => board.isOpen(ax, ay))) board.put(x, y, 'o');
-    else if (roll > 0.96) board.put(x, y, '%');
+    if (roll < 0.05 && board.around(x, y).every(([ax, ay]) => board.isOpen(ax, ay))) board.put(x, y, '*');
   });
   return wayIn[0];
 }
@@ -399,7 +437,6 @@ export function buildForest({ board, rooms, pairs, edge, next }) {
           if (inside(to)) continue;
           if (sx !== room.label.x && sy !== room.label.y && next() < 0.75) board.walls.add(edgeBetween(from, to));
         }
-        if (!board.isLabel(sx, sy) && next() < 0.16) put(sx, sy, '%');
       }
     }
   }
@@ -411,7 +448,7 @@ export function buildForest({ board, rooms, pairs, edge, next }) {
   board.each((x, y, tile) => {
     const roll = next();
     if (tile !== '.' || board.isLabel(x, y)) return;
-    if (roll < 0.03 && !kept.has(`${x},${y}`) && board.around(x, y).every(([ax, ay]) => board.isOpen(ax, ay))) put(x, y, 'o');
+    if (roll < 0.03 && !kept.has(`${x},${y}`) && board.around(x, y).every(([ax, ay]) => board.isOpen(ax, ay))) put(x, y, '*');
     else if (roll > 0.93) put(x, y, ',');
   });
   return start;

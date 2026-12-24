@@ -200,10 +200,13 @@ test('each kind of map has what it should', () => {
   const share = (list, has) => list.filter(has).length / list.length;
   const tile = (wanted) => (map) => map.rows.join('').includes(wanted);
   const dungeons = maps('indoors', 'construct');
-  assert.ok(dungeons.every((map) => map.doors.length && map.stairs.length));
-  assert.ok(share(dungeons, (map) => map.stairs.length === 2) > 0.9);
+  assert.ok(dungeons.every((map) => map.doors.length));
+  for (const count of [0, 1, 2]) assert.ok(share(dungeons, (map) => map.stairs.length === count) > 0.1);
+  for (const leads of ['up', 'down']) assert.ok(share(dungeons, (map) => map.stairs.some((flight) => flight.leads === leads)) > 0.2);
   assert.ok(share(dungeons, tile('o')) > 0.7);
   assert.ok(share(dungeons, (map) => map.rooms.some((room) => room.shape === 'round')) > 0.5);
+  const caves = maps('indoors', 'natural');
+  for (const has of [(map) => map.slopes.length, (map) => !map.slopes.length]) assert.ok(share(caves, has) > 0.15);
   const towns = maps('outdoors', 'construct');
   assert.ok(towns.every((map) => map.doors.length === 5 && tile(':')(map) && tile('T')(map)));
   assert.ok(share(towns, (map) => map.houses.length >= 5) > 0.9);
@@ -216,12 +219,27 @@ test('map endpoints', async () => {
   const path = '/api/v1/maps?seed=abc&width=40&height=25&environment=indoors&origin=construct&rooms=6';
   const { status, body } = await get(path);
   assert.equal(status, 200);
-  assert.deepEqual(body.settings, { width: 40, height: 25, environment: 'indoors', origin: 'construct', rooms: 6 });
+  assert.deepEqual(body.settings, { width: 40, height: 25, environment: 'indoors', origin: 'construct', rooms: 6, hatching: 0.8, shadow: 0.9 });
   assert.deepEqual((await get(path)).body, body);
   assert.deepEqual((await post('/api/v1/maps', { seed: 'abc', ...body.settings })).body, body);
   const picture = await fetch(`${base}${path.replace('maps?', 'maps/svg?')}`);
   assert.equal(picture.headers.get('content-type'), 'image/svg+xml');
   assert.match(await picture.text(), /^<svg [^>]+>.*<\/svg>$/s);
+  // How it is drawn changes the picture and nothing else.
+  const plain = await get(`${path}&hatching=0&shadow=0`);
+  assert.deepEqual({ ...plain.body, settings: body.settings }, body);
+  const drawn = async (extra) => (await fetch(`${base}${path.replace('maps?', 'maps/svg?')}${extra}`)).text();
+  assert.match(await drawn(''), /<mask/);
+  assert.doesNotMatch(await drawn('&hatching=0'), /<mask/);
+  assert.doesNotMatch(await drawn('&shadow=0'), /stroke-opacity="0\.\d{3}"/);
+  const full = await drawn('&hatching=3&shadow=3');
+  assert.match(full, /fill="#666"/);
+  assert.doesNotMatch(full, /<mask|stroke-opacity/);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps?hatching=4&shadow=x')).body.error.fields), ['hatching', 'shadow']);
+  // Changes made by hand
+  const edited = await get(`${path}&edits=l0.0.n_s0.0`);
+  assert.deepEqual([edited.status, edited.body.rows], [200, body.rows]);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps?edits=nonsense')).body.error.fields), ['edits']);
   // Choosing what would have been rolled gives the same map.
   const rolled = (await get('/api/v1/maps?seed=abc')).body;
   const { environment, origin } = rolled.settings;

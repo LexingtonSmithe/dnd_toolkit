@@ -50,7 +50,7 @@ function show(query, { message, replace = false, focus } = {}) {
   return true;
 }
 const update = (message, focus) => show(readKept(fight.seed), { message, focus });
-const begins = () => `${fight.group}. Roll initiative.`;
+const begins = () => `${fight.group}. ${fight.risk ? `Risky for level ${Math.min(...fight.party.levels)}. ` : ''}Roll initiative.`;
 
 /** The address may also be for the print layout. */
 function openAddress() {

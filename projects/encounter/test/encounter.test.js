@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { creatures, factions, generateEncounter, plural } from '../public/encounters/encounter.js';
 import { BUDGETS, CR_XP } from '../public/encounters/library/levels.js';
-import { isTooStrong, limits, rate, totalXp } from '../public/encounters/balance.js';
+import { bossExtra, isTooStrong, limits, rate, totalXp } from '../public/encounters/balance.js';
 import { ParamError, parseEncounter } from '../public/encounters/params.js';
 import { partyText, toMarkdown } from '../public/markdown.js';
 import { createServer } from '../src/server.js';
@@ -38,7 +38,7 @@ test('a party can be of mixed levels', () => {
     assert.equal(e.balance.rating.id, danger, `${levels} ${danger}: ${e.group}`);
     assert.ok(size(e) <= Math.max(3, levels.length * 2));
     const tooStrong = e.enemies.some(({ cr }) => isTooStrong(cr, Math.min(...levels)));
-    assert.equal(e.notes.some((note) => note.includes('hits very hard')), tooStrong, e.group);
+    assert.equal(Boolean(e.risk), tooStrong, e.group);
   }
   // Nothing that is fair to seven level 1s is hard for them and a level 20.
   const far = make({ levels: '20,1,1,1,1,1,1,1', danger: 'high', seed: 'a' });
@@ -53,8 +53,28 @@ test('a party can be of mixed levels', () => {
 
 test('a mix that was asked for is the mix that comes up', () => {
   for (const mix of ['leader', 'few', 'horde', 'solo']) for (const e of many(60, { mix, level: 5 })) assert.equal(e.mix.id, mix, e.group);
-  // Or it says why not: this is more than one enemy should be at this level.
-  for (const e of many(20, { mix: 'solo', level: 5, danger: 'deadly' })) assert.ok(e.mix.id !== 'solo' && e.balance.rating.id === 'deadly' && e.notes.some((note) => note.includes('One big enemy')), e.group);
+  // Or it says why not: nothing here is worth this much by itself.
+  for (const e of many(20, { mix: 'solo', level: 20, danger: 'deadly' })) assert.ok(e.mix.id !== 'solo' && e.balance.rating.id === 'deadly' && e.notes.some((note) => note.includes('One big enemy')), e.group);
+});
+
+test('one big enemy can be stronger than usual, but only when it has to be, and it says so', () => {
+  let bigger = 0;
+  for (const level of LEVELS) for (let partySize = 1; partySize <= 8; partySize++) for (const danger of DANGERS) for (const seed of ['a', 'b']) {
+    const e = make({ mix: 'solo', level, partySize, danger, seed });
+    const at = `${level} ${partySize} ${danger}: ${e.group}`;
+    const [{ cr }] = e.enemies;
+    assert.equal(e.balance.rating.id, danger, at);
+    assert.ok(!isTooStrong(cr, Number(level), bossExtra(Number(level))), at);
+    assert.equal(Boolean(e.risk), isTooStrong(cr, Number(level)), at);
+    if (!e.risk) continue;
+    bigger++;
+    assert.equal(e.mix.id, 'solo', at);
+    assert.ok(toMarkdown(e).includes(`**Risky:** ${e.risk}`), at);
+    // Never when any other mix was asked for, or none.
+    for (const mix of ['', 'leader', 'few', 'horde']) assert.equal(make({ mix, level, partySize, danger, seed }).risk, null, at);
+  }
+  assert.ok(bigger > 100, `${bigger}`);
+  assert.equal(make({ mix: 'solo', level: 5, danger: 'high', seed: 'a' }).enemies[0].cr, '8');
   for (const e of many(60, { mix: 'solo', level: 5 })) assert.equal(size(e), 1);
 });
 
@@ -83,7 +103,7 @@ test('enemies chosen by hand are used exactly, and rated', () => {
     const same = make({ seed, enemies: enemies.map(({ id, count }) => `${id}:${count}`).join() });
     assert.equal(same.faction.id, faction.id);
   }
-  assert.ok(make({ level: 1, enemies: 'troll:1' }).notes.some((note) => note.includes('hits very hard')));
+  assert.ok(make({ level: 1, enemies: 'troll:1' }).risk.startsWith('Troll hits very hard for level 1'));
   assert.equal(make({ level: 1, enemies: 'vampire:3' }).balance.rating.id, 'overwhelming');
 });
 

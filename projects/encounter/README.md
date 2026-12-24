@@ -30,7 +30,7 @@ Saved fights keep their enemies. Links store a seed, so changing the library can
 - **The size of a fight** is the XP of everybody in it, against the budget for each character in the System Reference Document 5.2.1, added up over their own levels. **Easy**, **Medium** and **Hard** are its low, moderate and high. **Deadly** is a house rule: up to 1.3 times a hard fight.
 - **Most enemies** are 2 for each player, or 3 for a party of one. Nothing is included that is too weak to matter.
 - **No single enemy** has a challenge rating above the party's level up to level 4, 2 above up to level 10, and 3 above from there. This is a house rule as well, so that nobody drops before their first turn. For mixed levels it goes by the average, rounded down, and the sheet says if an enemy is too strong for the lowest.
-- **One big enemy** often isn't enough for a hard fight because of that limit. Then the sheet says so and gives another mix.
+- **One big enemy** has to be worth as much as a whole group, so if nothing within that limit is enough, it can go 3 above it, or 1 above at levels 1 and 2. The sheet then says that it is risky. It is only for when that mix is asked for. If no single enemy fits even then, as for hard fights at the highest levels, the sheet says so and gives another mix.
 - **What isn't counted**: the place, surprise, magic items, tired parties and very good tactics.
 
 The numbers are checked by tests. They haven't been playtested.

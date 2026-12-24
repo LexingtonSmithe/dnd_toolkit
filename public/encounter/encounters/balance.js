@@ -46,7 +46,9 @@ export function rate(xp, level, partySize) {
 /** The highest challenge rating that can't flatten somebody before they get a turn. */
 export const crCap = (level) => (level < 5 ? level : level < 11 ? level + 2 : level + 3);
 const crNumber = (cr) => (cr.includes('/') ? 1 / Number(cr.slice(2)) : Number(cr));
-export const isTooStrong = (cr, level) => crNumber(cr) > crCap(level);
+export const isTooStrong = (cr, level, extra = 0) => crNumber(cr) > crCap(level) + extra;
+/** How far over that one big enemy can go, if it was asked for and nothing weaker is enough. It has to be worth as much as a whole group. */
+export const bossExtra = (level) => (level < 3 ? 1 : 3);
 
 export function mixOf(groups) {
   const [top, next] = [...groups].sort((a, b) => CR_XP[b.cr] - CR_XP[a.cr]);

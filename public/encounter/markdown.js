@@ -12,12 +12,12 @@ export function partyText({ party: { partySize, levels } }) {
 }
 
 /** Everything for the DM, as [label, text]. */
-export function fightLines({ faction, balance, notes }) {
+export function fightLines({ faction, balance, risk, notes }) {
   const adjust = balance.adjustments.map(({ change, name, danger }) => {
     const n = Math.abs(change);
     return `${n} ${change < 0 ? 'fewer' : 'more'} ${n === 1 ? name : plural(name)} makes it ${danger.name.toLowerCase()}`;
   });
-  return [['Tactics', faction.style], ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
+  return [...(risk ? [['Risky', risk]] : []), ['Tactics', faction.style], ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
 }
 
 const lead = ([label, text]) => (label ? `**${label}:** ${text}` : text);

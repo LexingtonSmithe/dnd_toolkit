@@ -2,7 +2,7 @@
 import factionList from './library/factions.js';
 import statblocks from './library/statblocks.js';
 import descriptions from './library/descriptions.js';
-import { adjustments, dangers, groupsWithin, isTooStrong, mixes, mixFor, nearest, rangeFor, rate, totalXp } from './balance.js';
+import { adjustments, bossExtra, dangers, groupsWithin, isTooStrong, mixes, mixFor, nearest, rangeFor, rate, totalXp } from './balance.js';
 import { newSeed, pick, pickFit } from './random.js';
 
 export const factions = factionList;
@@ -66,9 +66,9 @@ function titleFor(enemies) {
 const MIX_DECK = ['leader', 'leader', 'horde', 'few', 'leader', 'few', 'solo'];
 
 /** Every group of a faction's members that is as hard as was asked for, by its mix. */
-function choicesFor(faction, { levels, level, danger }) {
+function choicesFor(faction, { levels, level, danger }, extra = 0) {
   const partySize = levels.length;
-  const members = membersOf(faction).filter((m) => !m.swims && !isTooStrong(m.cr, level));
+  const members = membersOf(faction).filter((m) => !m.swims && !isTooStrong(m.cr, level, extra));
   const { over, upTo } = rangeFor(levels, partySize, danger);
   const byMix = {};
   for (const group of groupsWithin(members, { partySize, over, upTo })) (byMix[mixFor(group, partySize)] ??= []).push(group);
@@ -88,10 +88,11 @@ export function chooseGroup(seed, all, { upTo, turn = 0, key = 'enemies' }) {
 function rollEnemies(seed, party, mix) {
   const deck = factions.map((_, i) => pick(seed, 'faction', factions, i));
   const kinds = ({ byMix }) => Object.keys(byMix).length;
-  // Best of all is the right mix, or some choice of one. Failing that, anything of the right size.
-  for (const works of [(c) => (mix ? c.byMix[mix] : kinds(c) > 1), kinds]) {
+  const isRight = (c) => (mix ? c.byMix[mix] : kinds(c) > 1);
+  // Best of all is the right mix, or some choice of one. One big enemy may then be stronger than usual. Failing that, anything of the right size.
+  for (const [works, extra] of [[isRight, 0], ...(mix === 'solo' ? [[isRight, bossExtra(party.level)]] : []), [kinds, 0]]) {
     for (const faction of deck) {
-      const choice = choicesFor(faction, party);
+      const choice = choicesFor(faction, party, extra);
       if (!works(choice)) continue;
       const { upTo, byMix } = choice;
       const chosen = byMix[mix] ? mix : pickFit(seed, 'mix', MIX_DECK, (m) => byMix[m]);
@@ -117,21 +118,25 @@ function factionOf(enemies, usual) {
 function notesFor(enemies, { levels, danger, mix, custom, rating }) {
   const notes = [];
   const partySize = levels.length;
-  const lowest = Math.min(...levels);
   if (!custom && rating.id !== danger) notes.push('Nothing makes a fight of exactly this size, so this is the nearest there is.');
   else if (!custom && mix && mixFor(enemies, partySize) !== mix) notes.push(`“${mixes.find(({ id }) => id === mix).name}” can’t make a fight of this size for this party, so this is another mix.`);
-  const strong = enemies.find((e) => isTooStrong(e.cr, lowest));
-  if (strong) notes.push(`${strong.name} hits very hard for level ${lowest}, and could drop somebody in one turn.`);
   const count = enemies.reduce((sum, e) => sum + e.count, 0);
   if (count > Math.max(3, partySize * 2)) notes.push('With more than two enemies for each player, turns take longer and this is harder than it looks.');
   if (count === 1 && partySize > 2 && !enemies[0].statblock.legendary) notes.push('One enemy only gets one turn a round. If the party can stun it or hold it, this will be over quickly.');
   return notes;
 }
 
+/** Says so if any of them could be too much for the lowest level in the party, however few XP it is worth. */
+function riskOf(enemies, levels) {
+  const lowest = Math.min(...levels);
+  const strong = enemies.find((e) => isTooStrong(e.cr, lowest));
+  return strong ? `${strong.name} hits very hard for level ${lowest}, and could drop somebody in one turn.` : null;
+}
+
 /** `levels` has the level of each player. Without it, there are `partySize` of them, all at `level`. */
 export function generateEncounter({ seed = newSeed(), level, partySize, levels = Array(partySize).fill(level), danger, mix, enemies: asked, title }) {
   const size = levels.length;
-  // No enemy is too strong for the party as a whole. The notes say if one is for the lowest of them.
+  // No enemy is too strong for the party as a whole, except for one big enemy. `risk` says if one is.
   const average = Math.floor(levels.reduce((sum, one) => sum + one, 0) / size);
   const rolled = rollEnemies(seed, { levels, level: average, danger }, mix);
   const custom = Boolean(asked);
@@ -156,6 +161,7 @@ export function generateEncounter({ seed = newSeed(), level, partySize, levels =
     group: groupText(groups),
     custom,
     balance: { rating, xp, xpEach: Math.floor(xp / size), adjustments: adjustments(groups, levels, size) },
+    risk: riskOf(groups, levels),
     notes: notesFor(groups, { levels, danger, mix, custom, rating }),
     attribution: ATTRIBUTION,
   };

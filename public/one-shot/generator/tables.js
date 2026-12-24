@@ -1,6 +1,7 @@
 import factions from './library/factions.js';
 import goals from './library/goals.js';
 import hazards from './library/hazards.js';
+import traps from './library/traps.js';
 import hooks from './library/hooks.js';
 import levels from './library/levels.js';
 import npcs from './library/npcs.js';
@@ -15,7 +16,7 @@ import times from './library/times.js';
 import tones from './library/tones.js';
 import treasure from './library/treasure.js';
 
-export { factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, tones, treasure };
+export { factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, tones, traps, treasure };
 
 const blocks = new Map(statblocks.map((block) => [block.name, block]));
 export const statblock = (name) => blocks.get(name);
@@ -33,8 +34,8 @@ export const challenges = [
   ...rooms.roleplay.map((entry) => ({ ...entry, type: 'roleplay' })),
 ];
 
-/** Leaves out what needs enemies who can think, if these can't. Anything in `keep` stays. */
-export const suits = (list, faction, keep) => list.filter((entry) => !(entry.wits && faction.mindless) || entry.id === keep);
+/** Leaves out what needs enemies who can think, if these can't, and what can't happen in this setting. Anything in `keep` stays. */
+export const suits = (list, faction, keep, setting) => list.filter((entry) => entry.id === keep || !((entry.wits && faction.mindless) || entry.not?.includes(setting)));
 
 export const dangers = [
   { id: 'low', name: 'Easy' },

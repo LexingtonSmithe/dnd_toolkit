@@ -1,0 +1,28 @@
+// Traps that somebody has set, for the "Traps" hazard and the setbacks marked `trap`. They have to work in every setting, indoors or out.
+// `sign` is what the party can spot beforehand, and `seen` is what happens when it goes off.
+export default [
+  { id: 'fire-ward', name: 'fire ward', sign: 'There is [[a small red mark]] scratched on the ground ahead.',
+    seen: 'A mark on the ground flares red, and [[fire bursts out of it]].',
+    effect: 'a mark on the ground bursts into flame, 10 feet across. DC {{dc}} Dexterity save, {{damage}} fire damage, half on a success. A DC {{dc}} Arcana check rubs out the mark.' },
+  { id: 'thunder-ward', name: 'thunder ward', sign: 'There is a mark scratched on the ground ahead, and [[it is humming]].',
+    seen: 'A mark on the ground hums, and then [[the air itself hits you]].',
+    effect: 'a mark on the ground lets out a blast, 15 feet across. DC {{dc}} Constitution save or take {{damage}} thunder damage and be thrown 10 feet. Everybody nearby hears it.' },
+  { id: 'holding-ward', name: 'holding ward', sign: '[[A thin blue line]] is painted across the ground ahead.',
+    seen: 'A mark on the ground turns blue, and [[you cannot move your legs]].',
+    effect: 'a mark on the ground lights up. DC {{dc}} Wisdom save or take {{damage}} psychic damage and be restrained. Repeat the save at the end of each turn.' },
+  { id: 'falling-cage', name: 'falling cage', sign: 'There are [[four deep dents]] in the ground ahead, in a square.',
+    seen: 'Something clicks, and [[an iron cage]] crashes down around you.',
+    effect: 'an iron cage drops over a 10-foot square. DC {{dc}} Dexterity save or take {{damage}} bludgeoning damage and be shut inside. A DC {{dc}} Strength check lifts it, or thieves\' tools open it.' },
+  { id: 'spike-trap', name: 'spike trap', sign: 'The ground ahead is [[full of small round holes]].',
+    seen: 'Something clicks, and [[iron spikes]] shoot up around your feet.',
+    effect: 'spikes shoot up in a 10-foot square. DC {{dc}} Dexterity save or take {{damage}} piercing damage. The square is difficult terrain afterwards.' },
+  { id: 'net-trap', name: 'net trap', sign: '[[A thin rope]] runs along the ground ahead, then up and out of sight.',
+    seen: 'A rope snaps, and [[a heavy net]] comes down on top of you.',
+    effect: 'a net full of hooks drops over a 10-foot square. DC {{dc}} Dexterity save or take {{damage}} piercing damage and be restrained. A DC {{dc}} Strength check or a sharp blade gets one person out.' },
+  { id: 'needle-trap', name: 'needle trap', sign: '[[Small dark holes]] line both sides of the way ahead.',
+    seen: 'There is a soft hiss, and [[small black needles]] fly at you from every side.',
+    effect: 'needles fill a 10-foot square. DC {{dc}} Constitution save or take {{damage}} poison damage and be poisoned for one minute.' },
+  { id: 'blade-trap', name: 'blade trap', sign: '[[A thin wire]] catches the light, at ankle height.',
+    seen: 'A wire snaps, and [[a long blade]] swings down at head height.',
+    effect: 'a blade swings along a 20-foot line. DC {{dc}} Dexterity save, {{damage}} slashing damage, half on a success. It swings back on the next turn.' },
+];

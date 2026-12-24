@@ -9,10 +9,11 @@ export function partyBudget(level, partySize, danger) {
 }
 
 export function chooseHazard({ seed, setting, hazard, turn = 0 }) {
+  if (hazard === 'none') return null;
   const place = byId(settings, setting);
   // Only what suits the place, unless a hazard that doesn't suit it was asked for.
   const groups = Object.fromEntries(hazards
-    .map((h) => [h.id, h.variants.filter((v) => place.hazards.includes(v.id))])
+    .map((h) => [h.id, h.id === 'traps' ? h.variants : h.variants.filter((v) => place.hazards.includes(v.id))])
     .filter(([, variants]) => variants.length));
   if (hazard && !groups[hazard]) groups[hazard] = byId(hazards, hazard).variants;
   const { group, entry } = pickGrouped(seed, 'hazard', groups, { pinned: hazard, turn });
@@ -100,7 +101,7 @@ export function generateEncounter(params) {
   const settingId = params.setting ?? pick(seed, 'setting', settings).id;
   const faction = byId(factions, params.faction ?? pick(seed, 'faction', factions).id);
   const lever = byId(threats, threat);
-  const hazard = params.hazardVariant ?? chooseHazard({ seed, setting: settingId, hazard: params.hazard });
+  const hazard = params.hazardVariant !== undefined ? params.hazardVariant : chooseHazard({ seed, setting: settingId, hazard: params.hazard });
   const diff = difficulty(level, danger, threat);
 
   // Room 1 is a warm-up, so it is one danger step below the one-shot itself.
@@ -112,7 +113,7 @@ export function generateEncounter(params) {
 
   const values = {
     dc: diff.dc, extraDamage: diff.extraDamage, factionLower: faction.name.toLowerCase(),
-    hazard: hazard.name, hazardEffect: hazardText(hazard, diff), goal: 'finish their plan', villain: 'the leader', ...params.values,
+    goal: 'finish their plan', villain: 'the leader', ...params.values,
   };
   const tactics = role === 'guardian' ? rooms.guardianTactics : rooms.climaxTactics;
   const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
@@ -134,7 +135,7 @@ export function generateEncounter(params) {
       beast: member.beast, leader, statblock: member.block,
     })),
     tactic: { id: tactic.id, name: tactic.name, text: render(tactic.text, values) },
-    hazard: { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
+    hazard: hazard && { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,
   };

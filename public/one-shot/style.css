@@ -1,12 +1,15 @@
 /* Only what is particular to one-shots. The shared look is in kit/kit.css. */
 .locks { align-content: center; }
-.level select, .boxes select { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background-image: none; font-size: inherit; line-height: 1; text-align: center; text-align-last: center; }
-.level select { border-radius: 50%; }
-:is(.level, .boxes) select:is(:enabled:hover, :focus-visible) { background-image: none; }
+.boxes select { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background-image: none; font-size: inherit; line-height: 1; text-align: center; text-align-last: center; }
+.boxes select:is(:enabled:hover, :focus-visible) { background-image: none; }
 .group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
 
+/* Beside the title */
+.party { flex: none; display: flex; gap: 0.6rem 1rem; }
+.party select { width: 5.5rem; }
+
 /* The numbers under the title */
-.boxes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.boxes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
 .boxes .box { align-content: space-between; gap: 0.2rem; }
 .boxes dd { width: 100%; font-size: 1.6rem; }
 
@@ -14,7 +17,6 @@
 .panel { grid-template-columns: minmax(0, 1fr); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .stack { display: grid; gap: 0.7rem; align-content: start; }
-.stack > .locks { grid-template-columns: minmax(0, 1fr); }
 .swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; }
 .swap select { flex: 1; min-width: 12rem; max-width: 34rem; }
 .swap p:first-of-type { margin-left: auto; }
@@ -58,9 +60,9 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 }
 @media screen and (max-width: 600px) {
   .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .boxes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .boxes .box { grid-column: span 2; }
-  .boxes .box:nth-child(n + 4) { grid-column: span 3; }
+  .title { flex-wrap: wrap; }
+  .naming { flex-basis: 100%; }
+  .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .person { grid-template-columns: minmax(0, 1fr); }
 }
 @media print {

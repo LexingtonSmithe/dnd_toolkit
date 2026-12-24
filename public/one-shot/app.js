@@ -11,8 +11,8 @@ import { statBlock } from './statblock.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
-  Story: ['goal', 'setting', 'faction', 'villain', 'tone', 'hook', 'time'],
-  Rooms: ['challenge', 'hazard', 'reward'],
+  Story: ['goal', 'setting', 'faction', 'villain', 'tone', 'hazard', 'hook', 'time'],
+  Rooms: ['challenge', 'reward'],
 };
 const FIELDS = Object.values(GROUPS).flat();
 const NOTES_KEY = 'one-shot-notes';
@@ -128,23 +128,32 @@ function readParts(parts) {
   return el('div', { className: 'read' }, ...paragraphs);
 }
 
-function levelField() {
-  const select = el('select', { 'aria-label': 'Party level' }, ...options.level.options.map(({ id }) => new Option(id, id)));
-  select.value = String(shot.settings.level);
-  select.addEventListener('change', () => changeLevel(select.value));
+/** A dropdown on the sheet that changes one of the choices on the spot. */
+function quickSelect(label, name, value, message = (text) => `${label}: ${text}.`) {
+  const { type, min, max, options: list } = options[name];
+  const select = el('select', { name: `quick-${name}`, 'aria-label': label }, ...(type === 'integer'
+    ? Array.from({ length: max - min + 1 }, (_, i) => new Option(min + i, min + i))
+    : list.map((entry) => new Option(name === 'level' ? entry.id : entry.name, entry.id))));
+  select.value = value;
+  select.addEventListener('change', () => {
+    form.elements[name].value = select.value;
+    const text = select.selectedOptions[0].text;
+    show(readForm(shot.seed), { message: () => message(text), focus: `[name="quick-${name}"]` });
+  });
   return select;
 }
 
-function changeLevel(level) {
-  form.elements.level.value = level;
+// Who is playing, beside the title.
+function partyFields() {
+  const { level, partySize } = shot.settings;
   const before = shot.rooms[3].encounter.enemies[0].name;
-  show(readForm(shot.seed), {
-    focus: '.level select',
-    message: () => {
-      const now = shot.rooms[3].encounter.enemies.find((enemy) => enemy.leader).name;
-      return `Now for level ${level}.${now === before ? '' : ` ${now} leads the last fight.`}`;
-    },
-  });
+  const levelMessage = (picked) => {
+    const now = shot.rooms[3].encounter.enemies.find((enemy) => enemy.leader).name;
+    return `Now for level ${picked}.${now === before ? '' : ` ${now} leads the last fight.`}`;
+  };
+  const field = (label, select) => el('div', {}, el('dt', { textContent: label }), el('dd', {}, select));
+  return el('dl', { className: 'party' }, field('Level', quickSelect('Level', 'level', level, levelMessage)),
+    field('Players', quickSelect('Players', 'partySize', partySize)));
 }
 
 function lock(label, field, value, id) {
@@ -171,45 +180,31 @@ function header() {
   });
   return el('header', { className: 'window' },
     el('div', { className: 'title' },
-      el('dl', { className: 'level' }, el('dt', { textContent: 'Level' }), el('dd', {}, levelField())),
       el('div', { className: 'naming' }, el('h2', {}, titleField({
         value: shot.title, label: 'Title', max: options.title.max,
         onChange: (typed) => {
           title = typed;
           show(readForm(shot.seed), { message: () => `Now called ${shot.title}.` });
         },
-      })), newTitle)),
+      })), newTitle), partyFields()),
     el('dl', { className: 'locks' },
       lock('Goal', 'goal', setup.goal.name, setup.goal.id),
       lock('Setting', 'setting', setup.setting.name, setup.setting.id),
       lock('Enemies', 'faction', setup.faction.name, setup.faction.id),
       lock('Tone', 'tone', setup.tone.name, setup.tone.id),
-      lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id)),
+      lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id),
+      lock('Hazard', 'hazard', setup.hazard.name, setup.hazard.id)),
     numbers());
 }
 
-// The numbers behind every room. The first three can be changed on the spot.
+// The numbers behind every room. The first two can be changed on the spot.
 function numbers() {
   const { settings, difficulty, rooms } = shot;
   const minutes = rooms.reduce((total, room) => total + room.minutes, 20); // with time for the scripts
-  const change = (label, name, value) => {
-    const { type, min, max, options: list } = options[name];
-    const select = el('select', { name: `quick-${name}`, 'aria-label': label }, ...(type === 'integer'
-      ? Array.from({ length: max - min + 1 }, (_, i) => new Option(min + i, min + i))
-      : list.map((entry) => new Option(entry.name, entry.id))));
-    select.value = value;
-    select.addEventListener('change', () => {
-      form.elements[name].value = select.value;
-      show(readForm(shot.seed), { message: `${label}: ${select.selectedOptions[0].text}.`, focus: `[name="quick-${name}"]` });
-    });
-    return el('div', { className: 'box' }, el('dt', { textContent: label }), el('dd', {}, select));
-  };
-  return el('dl', { className: 'boxes' }, change('Players', 'partySize', settings.partySize), change('Danger', 'danger', settings.danger),
+  const change = (label, name, value) => el('div', { className: 'box' }, el('dt', { textContent: label }), el('dd', {}, quickSelect(label, name, value)));
+  return el('dl', { className: 'boxes' }, change('Danger', 'danger', settings.danger),
     change('Threat', 'threat', settings.threat.id), box('Usual DC', difficulty.dc), box('Hours', Math.ceil(minutes / 30) / 2));
 }
-
-// A lock for something that belongs to one room.
-const roomLock = (...args) => el('dl', { className: 'locks' }, lock(...args));
 
 function premiseBox() {
   const { premise } = shot.setup;
@@ -246,31 +241,32 @@ function swap(room) {
 
 // What to say goes on the left, and everything else about the room on the right.
 const script = (room) => section('Read aloud', readParts(room.readAloudParts));
+const dangersIn = (room) => room.hazards.map(({ name, trap, effect }) => lead(capital(name), trap ? `Whoever walks into it sets it off. ${capital(effect)}` : capital(effect)));
 const scene = (room) => (room.scene ? lead(room.scene.name, room.scene.text) : null);
 
 function entranceBoxes(room) {
   const { area, hidden, encounter } = room;
   return pair(script(room), section('The area', stack(twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room),
-    el('p', { textContent: area.text }), lead('Search the area', area.search), scene(room))));
+    el('p', { textContent: area.text }), lead('Search the area', area.search), ...dangersIn(room), scene(room))));
 }
 
 function challengeBoxes(room) {
   const { name, text, ways, cost } = room.challenge;
   return pair(script(room), section('Ways through', stack(lead(name, text), ...ways.map((way) => lead(way.name, way.text)),
-    el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)), scene(room))));
+    el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)), ...dangersIn(room), scene(room))));
 }
 
 function setbackBoxes(room) {
-  const { setback, hazard } = room;
+  const { setback } = room;
   return pair(script(room), section('The setback', stack(lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost),
-    roomLock('Hazard', 'hazard', hazard.category, hazard.id), lead(capital(hazard.name), capital(hazard.effect)), scene(room))));
+    ...dangersIn(room), scene(room))));
 }
 
 function climaxBoxes(room) {
   const { specialRule, threat } = room.encounter;
   return pair(script(room), section('The fight', stack(twist(room),
     specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
-    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), scene(room))));
+    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
 }
 
 function endingBoxes(room) {

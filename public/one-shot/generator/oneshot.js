@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTION, byId, challenges, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, suits, threats, times, tones, treasure,
+  ATTRIBUTION, byId, challenges, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, suits, threats, times, tones, traps, treasure,
 } from './tables.js';
 import { newSeed, pick, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
@@ -51,6 +51,9 @@ export function generateOneShot(params) {
   const setting = fromTable('setting', settings);
   const faction = fromTable('faction', factions);
   const goal = fromTable('goal', goals);
+  const chosenSetback = params.setbackPick
+    ? byId(rooms.setbacks, params.setbackPick)
+    : pick(seed, 'setback', suits(rooms.setbacks, faction, undefined, setting.id), turn('setback'));
   const tone = fromTable('tone', tones);
   const hook = fromTable('hook', hooks.filter((h) => h.id === params.hook || h.not !== setting.id));
   const time = fromTable('time', times);
@@ -81,7 +84,7 @@ export function generateOneShot(params) {
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
     villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
     speechStart: speech.start,
-    hazard: hazard.name, hazardEffect: hazardText(hazard, diff), hazardSeen: hazard.seen,
+    hazardAfter: hazard?.after ? ` ${hazard.after}` : '',
     dc: diff.dc, dcHard: diff.dcHard, damage: diff.damage, extraDamage: diff.extraDamage,
     gold: inGold(gold), level, partySize,
   };
@@ -89,6 +92,33 @@ export function generateOneShot(params) {
   const fill = (entry) => renderAll(entry, values);
   Object.assign(patron, fill({ want: stake.want, secret: stake.secret, scene: { room: stake.room, name: stake.name } }));
   Object.assign(villain, fill({ want: `to {{goal}}, ${byId(npcs.villains, villain.type.id).why}`, secret: villainSecret }));
+
+  // The hazard runs through rooms 1 to 4. Traps are in room 3 and one or two others, each of them different.
+  const describeHazard = (h) => ({ id: h.id, name: h.name, trap: traps.includes(h), effect: hazardText(h, diff) });
+  const trapIn = (number) => pick(seed, 'trap', traps, turn('hazard') * 4 + number);
+  const trapped = pick(seed, 'trapped', [[1, 3], [2, 3], [3, 4], [1, 2, 3], [1, 3, 4], [2, 3, 4]], turn('hazard'));
+  const firstIndoors = [1, 2, 3, 4].find((number) => !setting.outdoors.includes(number));
+  const hazardIn = (number) => {
+    if (!hazard) return { seen: null, list: [] };
+    if (hazard.category === 'traps') {
+      const trap = trapped.includes(number) && !(number === 3 && chosenSetback.trap) ? trapIn(number) : null;
+      return { seen: trap?.sign, list: trap ? [trap] : [] };
+    }
+    if (!hazard.indoors || setting.outdoors.includes(number)) return { seen: hazard.seen[number - 1], list: [hazard] };
+    return { seen: number === firstIndoors ? hazard.indoors : null, list: [] };
+  };
+  const hazardIns = Object.fromEntries([1, 2, 3, 4].map((number) => [number, hazardIn(number)]));
+  const third = hazardIns[3];
+  if (chosenSetback.trap) third.list = [trapIn(3), ...third.list];
+  else if (hazard && !third.list.length) {
+    // The setback needs something to work with, so weather that stays outside makes way for something else in here.
+    const inside = hazards.flatMap((h) => h.variants).filter((v) => setting.hazards.includes(v.id) && !v.indoors);
+    third.list = [pick(seed, 'hazard-inside', inside, turn('hazard'))];
+    third.seen = [third.seen, third.list[0].seen[2]].filter(Boolean).join(' ');
+  }
+  const seenIn = (number) => ({ hazardSeen: hazardIns[number].seen ? ` ${hazardIns[number].seen}` : '' });
+  const hazardsIn = (number) => hazardIns[number].list.map(describeHazard);
+
   // The whole adventure in four lines: who is doing what and why, how the party come into it, where it goes, and who is paying.
   const [start, middle, end] = setting.route;
   const premise = fill({
@@ -101,7 +131,7 @@ export function generateOneShot(params) {
   const scene = fill({ name: stake.name, text: stake.scene });
 
   const fight = (role) => {
-    // The hazard belongs to room 3, so the fights leave it out.
+    // Every room lists its own hazards, so the fights leave them out.
     const { seed: _seed, hazard: _hazard, ...rest } = generateEncounter({
       seed, level, partySize, danger, threat, role, setting: setting.id, faction: faction.id,
       hazardVariant: hazard, tactic: params[`${role}Pick`], turn: turn(role), values,
@@ -116,7 +146,7 @@ export function generateOneShot(params) {
   const guardian = fight('guardian');
   const { say, sign, hidden = false } = byId(rooms.guardianTactics, guardian.tactic.id);
   const arrival = {
-    ...values, sign, ...group(guardian.enemies),
+    ...values, ...seenIn(1), sign, ...group(guardian.enemies),
     arrival: hidden ? say : `And you are not alone.\n\n${say}`,
   };
   const area = { text: setting.area, search: `They find ${render(goal.clue, values)}.` };
@@ -124,15 +154,16 @@ export function generateOneShot(params) {
   // Room 2
   const chosen = params.challengePick
     ? byId(challenges, params.challengePick)
-    : pickGrouped(seed, 'challenge', Object.groupBy(suits(challenges, faction), (c) => c.type), { pinned: params.challenge, turn: turn('challenge') }).entry;
+    : pickGrouped(seed, 'challenge', Object.groupBy(suits(challenges, faction, undefined, setting.id), (c) => c.type), { pinned: params.challenge, turn: turn('challenge') }).entry;
   const speaker = chosen.person ? { ...npc('neutral', 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
-  const challengeValues = { ...values, npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
+  const challengeValues = { ...values, ...seenIn(2), npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
   const challenge = { id: chosen.id, name: chosen.name, type: chosen.type, ...renderAll(CHALLENGES[chosen.type](chosen, partySize), challengeValues), ...(speaker && { npc: speaker }) };
 
   // Room 3
-  const { read: setbackRead, ...setback } = fill(params.setbackPick
-    ? byId(rooms.setbacks, params.setbackPick)
-    : pick(seed, 'setback', suits(rooms.setbacks, faction), turn('setback')));
+  const { read: setbackRead, not: _not, calm, ...setbackEntry } = chosenSetback;
+  const setbackValues = { ...values, hazard: third.list[0]?.name, trapSeen: third.list[0]?.seen };
+  // `calm` has the wording for when there is no hazard.
+  const setback = renderAll({ ...setbackEntry, ...(!hazard && calm) }, setbackValues);
 
   // Room 4
   const climax = fight('climax');
@@ -144,7 +175,7 @@ export function generateOneShot(params) {
   const others = leader.beast ? climax.enemies : climax.enemies.map((e) => (e === leader ? { ...e, count: e.count - 1 } : e)).filter((e) => e.count);
   const twist = byId(rooms.climaxTactics, climax.tactic.id);
   const showdown = {
-    ...values, sign: twist.sign, ...group(others),
+    ...values, ...seenIn(4), sign: twist.sign, ...group(others),
     arrival: others.length
       ? `Standing ahead of you {{are}} {{enemies}}. ${twist.say}\n\nBehind them is {{villain}}, who does not seem surprised to see you.`
       : `Standing ahead of you, alone, is {{villain}}, who does not seem surprised to see you. ${twist.say}`,
@@ -161,7 +192,7 @@ export function generateOneShot(params) {
   }));
 
   // What each room can be swapped for, and the option that does it.
-  const swap = (name, value, list) => ({ name, value, options: suits(list, faction, value).map(({ id, name: label }) => ({ id, name: label })) });
+  const swap = (name, value, list) => ({ name, value, options: suits(list, faction, value, setting.id).map(({ id, name: label }) => ({ id, name: label })) });
 
   const introTemplate = params.introTemplate ?? scripts.intro;
   const outro = params.outroTemplate
@@ -179,6 +210,7 @@ export function generateOneShot(params) {
       setting: { id: setting.id, name: setting.name },
       faction: { id: faction.id, name: faction.name },
       goal: { id: goal.id, name: goal.name, stakes: render(goal.stakes, values) },
+      hazard: { id: hazard?.category ?? 'none', name: byId(hazards, hazard?.category ?? 'none').name },
       tone: { id: tone.id, name: tone.name, advice: tone.advice },
       patron,
       villain,
@@ -194,8 +226,7 @@ export function generateOneShot(params) {
       },
       {
         number: 3, key: 'setback', name: 'Trick or setback', minutes: 20,
-        hazard: { id: hazard.category, name: hazard.name, category: byId(hazards, hazard.category).name, effect: values.hazardEffect },
-        ...spoken(scripts.rooms.setback, { ...values, read: setbackRead }), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
+        ...spoken(scripts.rooms.setback, { ...values, ...seenIn(3), read: render(setbackRead, setbackValues) }), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
       },
       {
         number: 4, key: 'climax', name: 'Climax', minutes: 60, ...spoken(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax,
@@ -207,7 +238,7 @@ export function generateOneShot(params) {
         ...spoken(scripts.rooms.reward, { ...values, read: rewardRead, items: inWords(items.map((item) => spokenItem(item.name))) }, ['items']), reward, treasure: { payment: `${values.gold} gold pieces from ${patron.name}, shared between the party.`, items },
         choice: swap('rewardPick', reward.id, params.reward ? rooms.rewards.filter((r) => r.type === params.reward) : rooms.rewards),
       },
-    ].map((room) => (room.number === stake.room ? { ...room, scene } : room)),
+    ].map((room) => ({ ...room, ...(hazardIns[room.number] && { hazards: hazardsIn(room.number) }), ...(room.number === stake.room && { scene }) })),
     scripts: {
       intro: render(introTemplate, values),
       introParts: renderParts(introTemplate, values, INTRO_FACTS),

@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, traps, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
@@ -108,7 +108,7 @@ test('choices are honoured', async () => {
   assert.equal(body.setup.setting.id, 'lava-caves');
   assert.equal(body.setup.faction.id, 'drow');
   assert.equal(body.setup.goal.id, 'revenge');
-  assert.equal(body.rooms[2].hazard.id, 'traps');
+  assert.equal(body.setup.hazard.id, 'traps');
   assert.equal(body.rooms[1].challenge.type, 'roleplay');
   assert.equal(body.rooms[4].reward.type, 'twist');
   assert.equal(body.rooms.length, 5);
@@ -136,7 +136,7 @@ test('locking what was rolled changes nothing', () => {
     const pins = {
       ...Object.fromEntries(['setting', 'faction', 'goal', 'tone'].map((k) => [k, rolled.setup[k].id])),
       villain: rolled.setup.villain.type.id, hook: rolled.rooms[0].hook.id,
-      time: rolled.rooms[0].time.id, hazard: rolled.rooms[2].hazard.id,
+      time: rolled.rooms[0].time.id, hazard: rolled.setup.hazard.id,
       challenge: rolled.rooms[1].type, reward: rolled.rooms[4].type,
     };
     assert.deepEqual(same(oneShot({ ...extra, ...pins })), same(rolled));
@@ -146,10 +146,10 @@ test('locking what was rolled changes nothing', () => {
 
 test('rerolls work through every ending and challenge', () => {
   const seen = (key, n, extra) => new Set(Array.from({ length: n }, (_, i) => oneShot({ ...extra, rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
-  const faction = 'goblins';
+  const [faction, setting] = ['goblins', 'catacombs']; // where everything can happen
   assert.equal(seen('reward', rooms.rewards.length, { faction }), rooms.rewards.length);
   // The three kinds take turns, so a full round is three times the longest list.
-  assert.equal(seen('challenge', 3 * rooms.roleplay.length, { faction }), challenges.length);
+  assert.equal(seen('challenge', 3 * rooms.roleplay.length, { faction, setting }), challenges.length);
 });
 
 test('rooms can be swapped and the title typed', async () => {
@@ -161,16 +161,62 @@ test('rooms can be swapped and the title typed', async () => {
   assert.equal((await get('/api/v1/oneshots?challenge=puzzle&challengePick=the-trial')).status, 400);
 });
 
-test('time only affects room 1, and the hazard only room 3', () => {
+test('time only affects room 1, and the hazard never the ending', () => {
   for (const { id: threat } of threats) {
-    const original = oneShot({ threat });
-    for (const [part, number] of [['time', 1], ['hazard', 3]]) {
-      const changed = oneShot({ threat, rerolls: { [part]: 1 } });
-      const others = ({ rooms }) => rooms.filter((room) => room.number !== number);
-      assert.notDeepEqual(changed.rooms[number - 1], original.rooms[number - 1]);
-      assert.deepEqual(others(changed), others(original));
+    const original = oneShot({ threat, hazard: 'difficult', setting: 'swamp' });
+    for (const [part, numbers] of [['time', [1]], ['hazard', [1, 2, 3, 4]]]) {
+      const changed = oneShot({ threat, hazard: 'difficult', setting: 'swamp', rerolls: { [part]: 1 } });
+      for (const [i, room] of original.rooms.entries()) {
+        if (numbers.includes(room.number)) assert.notDeepEqual(changed.rooms[i], room);
+        else assert.deepEqual(changed.rooms[i], room);
+      }
       assert.equal(changed.title, original.title);
       assert.deepEqual(changed.scripts.outro, original.scripts.outro);
+    }
+  }
+});
+
+test('there can be no hazard at all, but only when it is asked for', async () => {
+  for (const { id: setting } of settings) for (const { id, trap } of rooms.setbacks) {
+    const shot = oneShot({ setting, setbackPick: id, hazard: 'none' });
+    assert.deepEqual(shot.setup.hazard, { id: 'none', name: 'None' });
+    assert.deepEqual(shot.rooms.slice(0, 4).map((room) => room.hazards.length), [0, 0, trap ? 1 : 0, 0], id);
+    assert.doesNotMatch(JSON.stringify(shot) + toMarkdown(shot), /undefined|\{\{|"calm"/, id);
+  }
+  for (let i = 0; i < 200; i++) assert.notEqual(oneShot({ seed: `some${i}` }).setup.hazard.id, 'none');
+  assert.equal((await get('/api/v1/encounters?hazard=none')).body.hazard, null);
+});
+
+test('the hazard runs through every room it fits', () => {
+  for (const setting of settings) for (const { id: hazard } of hazards.filter((h) => h.id !== 'none')) for (let i = 0; i < 10; i++) {
+    const { rooms: list, setup, scripts: { outro } } = oneShot({ seed: `theme${i}`, setting: setting.id, hazard });
+    const where = `${hazard} in ${setting.id}, ${i}`;
+    const four = list.slice(0, 4);
+    const all = hazards.find((h) => h.id === hazard).variants;
+    const themed = (room) => room.hazards.find((h) => all.some((v) => v.id === h.id));
+    const plain = (text) => text.replaceAll('[[', '').replaceAll(']]', '');
+    assert.equal(setup.hazard.id, hazard);
+    assert.equal(list[4].hazards, undefined);
+    assert.ok(list[2].hazards.length, where);
+    if (hazard === 'traps') {
+      const found = four.flatMap((room) => room.hazards);
+      assert.ok(found.length >= 2 && found.length <= 3, where);
+      assert.equal(new Set(found.map((h) => h.id)).size, found.length, where);
+      for (const room of four) for (const trap of room.hazards) {
+        if (!list[2].setback.trap || room.number !== 3) assert.ok(room.readAloud.includes(plain(traps.find((t) => t.id === trap.id).sign)), where);
+      }
+      continue;
+    }
+    for (const room of four) {
+      const h = themed(room);
+      if (h) assert.ok(room.readAloud.includes(plain(all.find((v) => v.id === h.id).seen[room.number - 1])), where);
+      const outside = all.every((v) => v.indoors);
+      if (outside) assert.equal(Boolean(h), setting.outdoors.includes(room.number), `${where}, room ${room.number}`);
+      else if (!all.some((v) => v.indoors)) assert.ok(h, `${where}, room ${room.number}`);
+    }
+    if (hazard === 'weather') {
+      assert.ok(all.some((v) => outro.success.includes(v.after)), where);
+      if (setting.outdoors.length < 4) assert.ok(four.some((room) => all.some((v) => room.readAloud.includes(plain(v.indoors)))), where);
     }
   }
 });
@@ -347,7 +393,7 @@ test('what is read out at the entrance names the enemies and the twist', () => {
 
 test('what is read out at the climax names the villain, the others and the twist', () => {
   for (const { id, sign } of rooms.climaxTactics) for (const { id: faction } of factions) for (const partySize of [1, 5]) {
-    const { rooms: list, setup: { villain } } = oneShot({ climaxPick: id, faction, partySize, goal: 'dark-ritual' });
+    const { rooms: list, setup: { villain } } = oneShot({ climaxPick: id, faction, partySize, goal: 'dark-ritual', hazard: 'weather', setting: 'catacombs' });
     const { readAloud, readAloudParts, encounter: { enemies } } = list[3];
     const facts = readAloudParts.filter((p) => p.fact).map((p) => p.text);
     const total = enemies.reduce((n, e) => n + e.count, 0) - (enemies.find((e) => e.leader).beast ? 0 : 1);
@@ -377,7 +423,33 @@ test('challenges, setbacks and endings are worked into what is read out', () => 
     for (const { name } of room.treasure.items) assert.ok(room.readAloud.includes(spokenItem(name)), id);
     assert.doesNotMatch(JSON.stringify(room.reward), /\[\[|"read"/);
   }
-  for (const { variants } of hazards) for (const { id, seen } of variants) assert.match(seen, /\[\[.+\]\]/, id);
+  for (const { variants } of hazards) for (const { id, seen, sign } of variants) {
+    const lines = sign ? [sign, seen] : seen;
+    assert.equal(lines.length, sign ? 2 : 4, id);
+    for (const line of lines) assert.match(line, /\[\[.+\]\]/, id);
+  }
+});
+
+test('challenges and setbacks only turn up where they could happen', () => {
+  const ids = settings.map((s) => s.id);
+  const never = (list) => Object.fromEntries(list.map(({ id, not = [] }) => [id, not]));
+  const [noChallenge, noSetback] = [never(challenges), never(rooms.setbacks)];
+  for (const list of [...Object.values(noChallenge), ...Object.values(noSetback)]) assert.ok(list.every((id) => ids.includes(id)), list.join());
+  for (const setting of ids) for (let i = 0; i < 40; i++) {
+    const [, challenge, setback] = oneShot({ seed: `fit${i}`, setting }).rooms;
+    for (const [room, bad] of [[challenge, noChallenge], [setback, noSetback]]) {
+      for (const { id } of room.choice.options) assert.ok(!bad[id].includes(setting), `${id} in ${setting}`);
+    }
+  }
+  assert.equal(oneShot({ setting: 'harbour-ship', challengePick: 'the-sheer-drop' }).rooms[1].challenge.id, 'the-sheer-drop');
+});
+
+test('setbacks that are traps come with a trap, whatever the hazard is', () => {
+  for (const { id: setting } of settings) for (const { id, trap } of rooms.setbacks) for (const hazard of ['weather', 'difficult', 'traps']) {
+    const { hazards: list, setback } = oneShot({ setting, setbackPick: id, hazard }).rooms[2];
+    assert.equal(list[0].trap, Boolean(trap) || hazard === 'traps', `${id} in ${setting}`);
+    assert.doesNotMatch(JSON.stringify(setback), /\{\{|undefined/);
+  }
 });
 
 test('every setting describes the entrance', () => {

@@ -38,6 +38,7 @@ const room = (r, ...parts) => [`## ${r.number}. ${r.name}`, ...parts.flat(), ...
 export function toMarkdown(o) {
   const [entrance, challenge, setback, climax, ending] = o.rooms;
   const { setup, settings, difficulty, scripts } = o;
+  const inTheWay = (it) => [lead(it.name, it.text), ...leads(it.ways), lead(it.costLabel, it.cost)];
   const c = challenge.challenge;
   const s = setback.setback;
   const { tactic, specialRule, threat } = climax.encounter;
@@ -48,13 +49,12 @@ export function toMarkdown(o) {
       '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward),
       '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
       ...person('Quest giver', setup.patron),
-    ...room(entrance, read(entrance.readAloud), lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text), entrance.area.text, lead('Search the area', entrance.area.search),
-      fight(entrance)),
-    ...room(challenge, read(challenge.readAloud), lead(c.name, c.text),
-      leads(c.ways), lead('If it goes wrong', c.cost),
+    ...room(entrance, read(entrance.readAloud), entrance.encounter ? lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text) : inTheWay(entrance.entrance), entrance.area.text, lead('Search the area', entrance.area.search),
+      entrance.encounter ? fight(entrance) : []),
+    ...room(challenge, read(challenge.readAloud), inTheWay(c),
       c.npc ? person('Who they meet', c.npc) : []),
-    ...room(setback, read(setback.readAloud), lead(s.name, s.text), lead('Way out', s.out), lead('Cost', s.cost)),
-    ...room(climax, read(climax.readAloud), lead(tactic.name, tactic.text), specialRule ? lead(threat.name, specialRule) : [],
+    ...room(setback, read(setback.readAloud), lead(s.name, s.text), lead('Way out', s.out), lead('Cost', s.cost), setback.encounter ? fight(setback) : []),
+    ...room(climax, read(climax.readAloud), lead(tactic.name, tactic.text), climax.contest ? [leads(climax.contest.ways), lead('If it goes wrong', climax.contest.cost), climax.contest.ifFight ? lead('If it comes to a fight', climax.contest.ifFight) : []].flat() : specialRule ? lead(threat.name, specialRule) : [],
       '### Use the room', leads(climax.features),
       fight(climax), person('Villain', setup.villain)),
     ...room(ending, read(ending.readAloud), lead(ending.reward.name, ending.reward.text), lead('Next adventure', ending.reward.hook),

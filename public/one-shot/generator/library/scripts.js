@@ -15,7 +15,7 @@ export default {
     challenge: 'The noise of the entrance fades behind you. {{inner}}{{hazardSeen}}\n\nThen you have to stop. {{read}}',
     setback: 'You carry on. {{passage}}{{hazardSeen}}\n\nYou can hear the {{factionLower}} somewhere ahead, close now.\n\n{{read}}',
     climax: '{{arena}}{{hazardSeen}}\n\n{{arrival}}\n\n"{{speechStart}}"',
-    reward: 'The last echo dies away. For the first time tonight, nobody is trying to kill you.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
+    reward: 'The last echo dies away. For the first time tonight, nobody is in your way.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
   },
   titles: ['The {{villainShort}} Bargain', 'Into the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'The Night {{villainShort}} Fell'],
 };

@@ -12,11 +12,11 @@ import { statBlock } from './statblock.js';
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
   Story: ['goal', 'setting', 'faction', 'villain', 'hazard', 'hook', 'time'],
-  Rooms: ['challenge', 'reward'],
+  Rooms: ['guardian', 'challenge', 'setback', 'climax', 'reward'],
 };
 const FIELDS = Object.values(GROUPS).flat();
 const NOTES_KEY = 'one-shot-notes';
-const NEW_LABEL = { guardian: 'New guards', challenge: 'New challenge', setback: 'New setback', climax: 'New fight', reward: 'New ending' };
+const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setback: 'New setback', climax: 'New climax', reward: 'New ending' };
 
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
@@ -218,7 +218,8 @@ const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enem
 // The dropdown swaps in one particular entry. The button rolls another.
 function swap(room) {
   const { name, value, options: list } = room.choice;
-  const select = el('select', { name, 'aria-label': `Room ${room.number}: choose` }, ...list.map((entry) => new Option(entry.name, entry.id)));
+  const select = el('select', { name, 'aria-label': `Room ${room.number}: choose` }, ...Object.entries(Object.groupBy(list, (entry) => entry.type)).map(([type, entries]) =>
+    el('optgroup', { label: optionName(room.key, type) }, ...entries.map((entry) => new Option(entry.name, entry.id)))));
   select.value = value;
   select.addEventListener('change', () => {
     picks[name] = select.value;
@@ -243,28 +244,33 @@ const script = (room) => section('Read aloud', readParts(room.readAloudParts));
 const dangersIn = (room) => room.hazards.map(({ name, trap, effect }) => lead(capital(name), trap ? `Whoever walks into it sets it off. ${capital(effect)}` : capital(effect)));
 const scene = (room) => (room.scene ? lead(room.scene.name, room.scene.text) : null);
 
+// What is in the way when it isn't a fight, some ways through, and what it costs.
+const waysThrough = ({ name, text, ways, costLabel, cost }) => [lead(name, text), ...ways.map((way) => lead(way.name, way.text)),
+  el('p', { className: 'rule' }, el('b', { textContent: `${costLabel}: ` }), rich(cost))];
+
 function entranceBoxes(room) {
-  const { area, hidden, encounter } = room;
-  return pair(script(room), section('The area', stack(twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room),
+  const { area, hidden, encounter, entrance } = room;
+  const guards = encounter ? [twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room)] : waysThrough(entrance);
+  return pair(script(room), section(encounter ? 'The area' : 'Getting in', stack(...guards,
     el('p', { textContent: area.text }), lead('Search the area', area.search), ...dangersIn(room), scene(room))));
 }
 
 function challengeBoxes(room) {
-  const { name, text, ways, cost } = room.challenge;
-  return pair(script(room), section('Ways through', stack(lead(name, text), ...ways.map((way) => lead(way.name, way.text)),
-    el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)), ...dangersIn(room), scene(room))));
+  return pair(script(room), section('Ways through', stack(...waysThrough(room.challenge), ...dangersIn(room), scene(room))));
 }
 
 function setbackBoxes(room) {
   const { setback } = room;
   return pair(script(room), section('The setback', stack(lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost),
-    ...dangersIn(room), scene(room))));
+    room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
 }
 
 function climaxBoxes(room) {
-  const { specialRule, threat } = room.encounter;
-  return pair(script(room), section('The fight', stack(twist(room),
-    specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
+  const { encounter: { specialRule, threat }, contest } = room;
+  const how = contest ? waysThrough({ ...room.encounter.tactic, ...contest, costLabel: 'If it goes wrong' }) : [twist(room)];
+  return pair(script(room), section(contest ? 'How it ends' : 'The fight', stack(...how,
+    specialRule && !contest ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
+    contest?.ifFight ? lead('If it comes to a fight', contest.ifFight) : null,
     lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
 }
 
@@ -324,10 +330,10 @@ function render() {
       pair(section('Intro script', readParts(scripts.introParts)), premiseBox()),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))),
       personBox('Quest giver', 'patron', setup.patron, 'New quest giver')),
-    tabs.panel('guardian', swap(entrance), entranceBoxes(entrance), ...stats(entrance)),
+    tabs.panel('guardian', swap(entrance), entranceBoxes(entrance), ...(entrance.encounter ? stats(entrance) : [])),
     tabs.panel('challenge', swap(challenge), challengeBoxes(challenge),
       ...(talker ? [personBox('Who they meet', 'person', talker, 'New character')] : [])),
-    tabs.panel('setback', swap(setback), setbackBoxes(setback)),
+    tabs.panel('setback', swap(setback), setbackBoxes(setback), ...(setback.encounter ? stats(setback) : [])),
     tabs.panel('climax', swap(climax), climaxBoxes(climax), ...stats(climax),
       personBox('Villain', 'villain', setup.villain, 'New villain')),
     tabs.panel('reward', swap(ending), endingBoxes(ending), notesBox()));
@@ -345,7 +351,7 @@ form.addEventListener('submit', (event) => {
 
 // Changing a choice adjusts the current one-shot rather than rolling a new one.
 form.addEventListener('change', (event) => {
-  // A new type of room 2 or 5 can't keep an entry of the old type.
+  // A new type of room can't keep an entry of the old type.
   delete picks[`${event.target.name}Pick`];
   show(readForm(shot.seed), { message: 'Updated. Everything else stays as it was.' });
 });

@@ -104,9 +104,9 @@ export function generateEncounter(params) {
   const hazard = params.hazardVariant !== undefined ? params.hazardVariant : chooseHazard({ seed, setting: settingId, hazard: params.hazard });
   const diff = difficulty(level, danger, threat);
 
-  // Room 1 is a warm-up, so it is one danger step below the one-shot itself.
+  // Fights before the climax are a warm-up, so they are one danger step below the one-shot itself.
   const order = dangers.map((d) => d.id);
-  const fightDanger = role === 'guardian' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
+  const fightDanger = role !== 'climax' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
   const budget = Math.floor(partyBudget(level, partySize, fightDanger) * lever.enemyShare);
   const members = faction.members.filter((m) => m.tier <= Number(level)).map(toMember);
   const { groups, spent } = buildGroups({ members, budget, partySize, role, next: stream(seed, `encounter:${role}:${turn}`) });
@@ -115,8 +115,8 @@ export function generateEncounter(params) {
     dc: diff.dc, extraDamage: diff.extraDamage, factionLower: faction.name.toLowerCase(),
     goal: 'finish their plan', villain: 'the leader', ...params.values,
   };
-  const tactics = role === 'guardian' ? rooms.guardianTactics : rooms.climaxTactics;
-  const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
+  const tactics = (role === 'climax' ? rooms.climaxTactics : rooms.guardianTactics).filter((t) => !t.type || t.type === 'fight');
+  const tactic = pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
   const notes = [];
   if (spent > budget) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
 

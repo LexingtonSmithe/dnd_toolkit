@@ -1,3 +1,4 @@
+import entranceLists from './library/entrances.js';
 import factions from './library/factions.js';
 import goals from './library/goals.js';
 import hazards from './library/hazards.js';
@@ -26,11 +27,18 @@ export const ATTRIBUTION = 'This work includes material taken from the System Re
 export const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const rooms = Object.fromEntries(Object.entries(roomLists)
   .map(([key, list]) => [key, list.map((entry) => ({ id: slug(entry.name), ...entry }))]));
+rooms.climaxTactics = rooms.climaxTactics.map((entry) => ({ type: 'fight', ...entry }));
 export const stakes = stakeList.map((entry) => ({ id: slug(entry.name), ...entry }));
+/** Everything that can be in the way in room 1. */
+export const entrances = [
+  ...rooms.guardianTactics.map((entry) => ({ ...entry, type: 'fight' })),
+  ...Object.entries(entranceLists).flatMap(([type, list]) => list.map((entry) => ({ id: slug(entry.name), ...entry, type }))),
+];
 export const challenges = [
   ...rooms.obstacles.map((entry) => ({ ...entry, type: 'obstacle' })),
   ...rooms.puzzles.map((entry) => ({ ...entry, type: 'puzzle' })),
   ...rooms.roleplay.map((entry) => ({ ...entry, type: 'roleplay' })),
+  ...rooms.choices.map((entry) => ({ ...entry, type: 'choice' })),
 ];
 
 /** Leaves out what needs enemies who can think, if these can't, and what can't happen in this setting. Anything in `keep` stays. */

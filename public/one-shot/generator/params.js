@@ -1,4 +1,4 @@
-import { challenges, dangers, factions, goals, hazards, hooks, levels, npcs, rooms, settings, threats, times } from './tables.js';
+import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, npcs, rooms, settings, threats, times } from './tables.js';
 
 const choice = (label, entries, fallback) => ({
   type: 'choice', label, fallback,
@@ -24,13 +24,16 @@ export const SCHEMAS = {
     hook: choice('Hook', hooks),
     time: choice('Time of day', times),
     hazard,
-    challenge: choice('Room 2', [{ id: 'obstacle', name: 'Obstacle' }, { id: 'roleplay', name: 'Social' }, { id: 'puzzle', name: 'Puzzle' }]),
+    guardian: choice('Room 1', [{ id: 'fight', name: 'Fight' }, { id: 'roleplay', name: 'Social' }, { id: 'puzzle', name: 'Puzzle' }, { id: 'obstacle', name: 'Obstacle' }]),
+    challenge: choice('Room 2', [{ id: 'obstacle', name: 'Obstacle' }, { id: 'roleplay', name: 'Social' }, { id: 'puzzle', name: 'Puzzle' }, { id: 'choice', name: 'Hard choice' }]),
+    setback: choice('Room 3', [{ id: 'trap', name: 'Trap' }, { id: 'trick', name: 'Trick' }, { id: 'setback', name: 'Setback' }, { id: 'choice', name: 'Hard choice' }, { id: 'fight', name: 'Surprise fight' }]),
+    climax: choice('Room 4', [{ id: 'fight', name: 'Fight' }, { id: 'race', name: 'Against the clock' }, { id: 'talk', name: 'Confrontation' }, { id: 'disaster', name: 'Disaster' }]),
     reward: choice('Room 5', [{ id: 'treasure', name: 'Reward' }, { id: 'revelation', name: 'Revelation' }, { id: 'twist', name: 'Plot twist' }]),
     // Swap in one particular entry for a room, instead of the one that was rolled.
-    guardianPick: choice('Room 1 guards', rooms.guardianTactics),
+    guardianPick: choice('Room 1 entrance', entrances),
     challengePick: choice('Room 2 challenge', challenges),
     setbackPick: choice('Room 3 setback', rooms.setbacks),
-    climaxPick: choice('Room 4 tactics', rooms.climaxTactics),
+    climaxPick: choice('Room 4 climax', rooms.climaxTactics),
     rewardPick: choice('Room 5 ending', rooms.rewards),
     title: { type: 'text', label: 'Title', max: 64 },
     seed,
@@ -104,7 +107,8 @@ export function parse(kind, input) {
       out[key] = value;
     }
   }
-  for (const [type, pick, list] of [['challenge', 'challengePick', challenges], ['reward', 'rewardPick', rooms.rewards]]) {
+  for (const [type, pick, list] of [['guardian', 'guardianPick', entrances], ['challenge', 'challengePick', challenges], ['setback', 'setbackPick', rooms.setbacks], ['climax', 'climaxPick', rooms.climaxTactics], ['reward', 'rewardPick', rooms.rewards]]) {
+    if (!Object.hasOwn(schema, pick)) continue;
     const entry = list.find((e) => e.id === out[pick]);
     if (entry && out[type] && entry.type !== out[type]) fields[pick] = `Not a ${out[type]}. Leave ${type} out, or pick one that matches.`;
   }

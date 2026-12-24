@@ -2,12 +2,12 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, traps, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, traps, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
-import { REROLLABLE } from '../public/generator/params.js';
+import { REROLLABLE, SCHEMAS } from '../public/generator/params.js';
 
 const server = createServer();
 let base;
@@ -62,7 +62,7 @@ test('every placeholder in the library is filled in', () => {
 });
 
 test('enemies that cannot talk are never given anything to say', () => {
-  const wits = new Set([...rooms.guardianTactics, ...rooms.climaxTactics, ...rooms.setbacks, ...challenges].filter((e) => e.wits).map((e) => e.id));
+  const wits = new Set([...entrances, ...rooms.climaxTactics, ...rooms.setbacks, ...challenges].filter((e) => e.wits).map((e) => e.id));
   for (const { id: faction } of factions.filter((f) => f.mindless)) for (let i = 0; i < 40; i++) {
     for (const room of oneShot({ faction, seed: `dull${i}` }).rooms) {
       assert.ok(!wits.has(room.choice.value), `${faction} ${room.choice.value}`);
@@ -148,8 +148,8 @@ test('rerolls work through every ending and challenge', () => {
   const seen = (key, n, extra) => new Set(Array.from({ length: n }, (_, i) => oneShot({ ...extra, rerolls: { [key]: i } }).rooms.find((r) => r.key === key).choice.value)).size;
   const [faction, setting] = ['goblins', 'catacombs']; // where everything can happen
   assert.equal(seen('reward', rooms.rewards.length, { faction }), rooms.rewards.length);
-  // The three kinds take turns, so a full round is three times the longest list.
-  assert.equal(seen('challenge', 3 * rooms.roleplay.length, { faction, setting }), challenges.length);
+  // The four kinds take turns, so a full round is four times the longest list.
+  assert.equal(seen('challenge', 4 * rooms.roleplay.length, { faction, setting }), challenges.length);
 });
 
 test('rooms can be swapped and the title typed', async () => {
@@ -197,7 +197,8 @@ test('the hazard runs through every room it fits', () => {
     const plain = (text) => text.replaceAll('[[', '').replaceAll(']]', '');
     assert.equal(setup.hazard.id, hazard);
     assert.equal(list[4].hazards, undefined);
-    assert.ok(list[2].hazards.length, where);
+    // A setback that is about the hazard always has one, even indoors.
+    if (JSON.stringify(rooms.setbacks.find((entry) => entry.id === list[2].setback.id)).includes('{{hazard}}')) assert.ok(list[2].hazards.length, where);
     if (hazard === 'traps') {
       const found = four.flatMap((room) => room.hazards);
       assert.ok(found.length >= 2 && found.length <= 3, where);
@@ -447,7 +448,8 @@ test('challenges and setbacks only turn up where they could happen', () => {
 test('setbacks that are traps come with a trap, whatever the hazard is', () => {
   for (const { id: setting } of settings) for (const { id, trap } of rooms.setbacks) for (const hazard of ['weather', 'difficult', 'traps']) {
     const { hazards: list, setback } = oneShot({ setting, setbackPick: id, hazard }).rooms[2];
-    assert.equal(list[0].trap, Boolean(trap) || hazard === 'traps', `${id} in ${setting}`);
+    if (trap) assert.equal(list[0].trap, true, `${id} in ${setting}`);
+    else if (list.length) assert.equal(list[0].trap, hazard === 'traps', `${id} in ${setting}`);
     assert.doesNotMatch(JSON.stringify(setback), /\{\{|undefined/);
   }
 });
@@ -493,4 +495,59 @@ test('every goal has its own outros', () => {
     assert.doesNotMatch(outro.success + outro.failure, /\{\{|undefined/, id);
   }
   for (const fate of Object.keys(scripts.outro.failure)) assert.ok(goals.some((g) => g.fate === fate), fate);
+});
+
+test('every room can be more than one kind of thing, and the rooms do not repeat each other', () => {
+  const seen = [new Set(), new Set(), new Set(), new Set(), new Set()];
+  let fights = 0;
+  for (let i = 0; i < 400; i++) {
+    const list = oneShot({ seed: `kinds${i}` }).rooms;
+    list.forEach((room, n) => seen[n].add(room.type));
+    const inRooms = list.filter((room) => room.type === 'fight').length;
+    assert.ok(inRooms >= 1 && inRooms <= 2, `kinds${i} has ${inRooms} fights`);
+    assert.notEqual(list[0].type, list[1].type);
+    assert.notEqual(list[1].type, list[2].type);
+    if (list[0].type === 'fight') fights++;
+  }
+  assert.deepEqual(seen.map((kinds) => [...kinds].sort()), [
+    ['fight', 'obstacle', 'puzzle', 'roleplay'], ['choice', 'obstacle', 'puzzle', 'roleplay'], ['choice', 'fight', 'setback', 'trap', 'trick'],
+    ['disaster', 'fight', 'race', 'talk'], ['revelation', 'treasure', 'twist'],
+  ]);
+  assert.ok(fights > 150 && fights < 250, `${fights} of 400 entrances are fights`);
+});
+
+test('the kind of each room can be chosen, everywhere and for everyone', () => {
+  for (const key of ['guardian', 'challenge', 'setback', 'climax', 'reward']) for (const { id: type } of SCHEMAS.oneshots[key].options) {
+    for (const { id: setting } of settings) for (const { id: faction } of factions) {
+      const room = oneShot({ seed: 'kind', setting, faction, [key]: type }).rooms.find((r) => r.key === key);
+      assert.equal(room.type, type, `${key} ${type} in ${setting} with ${faction}`);
+      assert.ok(room.choice.options.length && room.choice.options.every((o) => o.type === type));
+    }
+  }
+});
+
+test('every entrance, setback and climax is complete, wherever it can happen', () => {
+  const lists = { guardianPick: entrances, challengePick: challenges, setbackPick: rooms.setbacks, climaxPick: rooms.climaxTactics };
+  for (const [pick, list] of Object.entries(lists)) for (const { id } of list) for (const hazard of ['none', 'weather', 'traps']) {
+    const shot = oneShot({ seed: `all ${hazard}`, [pick]: id, hazard });
+    assert.doesNotMatch(JSON.stringify(shot) + toMarkdown(shot), /\{\{|undefined|\[object/, `${id} with ${hazard}`);
+    assert.equal(shot.rooms.find((r) => r.choice.name === pick).choice.value, id);
+  }
+});
+
+test('a room has enemies only when somebody is there to fight', () => {
+  for (const { id, type } of entrances) assert.equal(Boolean(oneShot({ seed: 'a', guardianPick: id }).rooms[0].encounter), type === 'fight', id);
+  for (const { id, type } of rooms.setbacks) {
+    const room = oneShot({ seed: 'a', setbackPick: id }).rooms[2];
+    assert.equal(Boolean(room.encounter), type === 'fight', id);
+    if (type === 'fight') assert.ok(room.readAloud.includes(spokenGroup(room.encounter.enemies)), id);
+  }
+  // The climax always has them, in case it comes to that.
+  for (const { id, type } of rooms.climaxTactics) {
+    const room = oneShot({ seed: 'a', climaxPick: id }).rooms[3];
+    assert.ok(room.encounter.enemies.length, id);
+    assert.equal(Boolean(room.contest), type !== 'fight', id);
+    assert.equal(Boolean(oneShot({ seed: 'a', climaxPick: id, threat: 'risk' }).rooms[3].contest?.ifFight), false);
+    if (room.contest) assert.ok(room.contest.ifFight, id);
+  }
 });

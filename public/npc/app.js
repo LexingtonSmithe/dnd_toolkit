@@ -206,7 +206,7 @@ function render() {
   });
   const block = blockFor(npc);
   sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows),
-    statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block, with ${npc.pronouns.id === 'they' ? 'their' : npc.pronouns.id === 'he' ? 'his' : 'her'} own gear.`), notesBox());
+    statBlock(block, `In a fight: ${block.name}`), notesBox());
 }
 
 // ---------- Events ----------

@@ -30,27 +30,24 @@ textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; borde
 textarea::placeholder { color: inherit; opacity: 0.6; }
 textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
-/* Stat blocks */
+/* Stat blocks: the numbers in a row, then what they can do, as wide as it needs */
 .statblock b { font-weight: 750; letter-spacing: 0.05em; }
-.statblock > p { margin-bottom: 0.7rem; }
-.vitals, .abilities { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.vitals { font-size: 1.25em; }
-.abilities { margin-bottom: 0.7rem; font-size: 0.85em; }
+.numbers, .vitals, .abilities, .lines { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; }
+.numbers { justify-content: space-between; font-size: 1.25em; }
 :is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
 :is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
-.columns { columns: 2; column-gap: 2.5rem; }
-.columns > * { margin-bottom: 0.6rem; }
-.columns > :last-child { margin-bottom: 0; }
-.columns .group { margin-bottom: 0.4rem; }
+.lines { margin: 0.3rem 0 0.8rem; }
+.groups { display: flex; flex-wrap: wrap; gap: 0.8rem 2.5rem; }
+.entries { display: grid; gap: 0.4rem; align-content: start; flex: 1 1 18rem; min-width: 0; }
+.entries:has(> :nth-child(4)) { flex-grow: 2; }
+.entries:has(ul) { flex: 2 1 32rem; }
 .entry { white-space: pre-line; }
-.entries, .lines { break-inside: avoid; }
+.entry ul { margin: 0; padding: 0; list-style: none; columns: 2 16rem; column-gap: 2rem; }
+.entry li { break-inside: avoid; }
 
 @media screen and (max-width: 1050px) {
   .boxes, .wide dl { grid-template-columns: minmax(0, 1fr); }
   .wide dl, .wide dl:not(:has(> :nth-child(5))) { grid-template-rows: none; grid-auto-flow: row; }
-}
-@media screen and (max-width: 700px) {
-  .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
   .locks div { grid-template-columns: 6.25rem minmax(0, 1fr); }

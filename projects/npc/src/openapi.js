@@ -3,10 +3,9 @@ import { SCHEMA } from '../public/npcs/params.js';
 const schemaFor = (rule) => {
   if (rule.type === 'choice') return { type: 'string', enum: rule.options.map((o) => o.id) };
   if (rule.type === 'rerolls') return { type: 'string', example: 'name:1,drive:2' };
-  if (rule.type === 'rolledFor') return { type: 'string', example: 'mood:ally,drive:ally' };
   return { type: 'string', maxLength: rule.max, ...(rule.pattern && { pattern: rule.pattern.source }) };
 };
-const describe = (rule) => `${rule.label}. ${rule.type === 'text' ? 'Used as it is, or rolled if blank.' : rule.type === 'choice' ? 'Leave blank for random.' : rule.type === 'rolledFor' ? 'Keeps parts as they were for another role.' : 'How often to roll each part again.'}`;
+const describe = (rule) => `${rule.label}. ${rule.type === 'text' ? 'Used as it is, or rolled if blank.' : rule.type === 'choice' ? 'Leave blank for random.' : 'How often to roll each part again.'}`;
 const responses = { 200: { description: 'One person' }, 400: { description: 'Invalid options, listed per field' } };
 const read = (summary) => ({ get: { summary, responses: { 200: { description: 'OK' } } } });
 

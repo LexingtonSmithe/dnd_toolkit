@@ -9,7 +9,7 @@ export function toMarkdown(npc, block, attribution, notes) {
   const group = (name, list) => (list ? [`**${name}**`, ...list.map((e) => `***${e.name}.*** ${e.text.replaceAll('\n', '  \n')}`)] : []);
   return `${[
     `# ${npc.name}`,
-    `${summary(npc)}. ${npc.pronouns.name}. ${npc.role.name}. Grew up ${npc.origin.name.charAt(0).toLowerCase()}${npc.origin.name.slice(1)}.`,
+    `${summary(npc)}. ${npc.pronouns.name}. Grew up ${npc.origin.name.charAt(0).toLowerCase()}${npc.origin.name.slice(1)}.`,
     npc.impression.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'),
     ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...(keys.includes('voice') ? [lead('Mood', `${npc.mood.name}. ${npc.mood.text}.`)] : []),
       ...keys.map((key) => lead(TEXTS[key], lineOf(npc, key)))]),

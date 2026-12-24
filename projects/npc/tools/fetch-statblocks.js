@@ -1,7 +1,7 @@
 // Writes the stat blocks people use to public/statblocks.js.
-// Run it with `npm run statblocks` after adding one to trades.js. The text is from the System Reference Document 5.1 (CC BY 4.0).
+// Run it with `npm run statblocks` after adding one to gear.js. The text is from the System Reference Document 5.1 (CC BY 4.0).
 import { writeFile } from 'node:fs/promises';
-import trades from '../public/npcs/library/trades.js';
+import gear from '../public/npcs/library/gear.js';
 
 const API = 'https://www.dnd5eapi.co/api/2014/monsters';
 const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
@@ -56,7 +56,7 @@ function condense(m) {
   };
 }
 
-const wanted = [...new Set(trades.flatMap((trade) => trade.blocks))].sort();
+const wanted = [...new Set([gear.civilian, ...gear.fighters.map((fighter) => fighter.blocks)].flat())].sort();
 const known = new Map((await get(API)).results.map((m) => [m.name, m.index]));
 const missing = wanted.filter((name) => !known.has(name));
 if (missing.length) throw new Error(`Not in the open rules: ${missing.join(', ')}`);

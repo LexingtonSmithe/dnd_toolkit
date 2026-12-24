@@ -55,13 +55,3 @@ export const ancestries = [
     any: words('Bramble Bucket Crumb Gristle Lump Rattle Snag Soot Twitch Gnat'),
     last: words('Biteknee Candlethief Eightfingers Foulpocket Mudlark Nosebleed Onetooth Quickrun Ratfriend Sneezewort Spoonbender Wetboots') },
 ];
-
-// A villain has a name, a name and something people call them, or a title and a nickname.
-export const villainNames = {
-  she: words('Drusilla Evandra Grizel Iskandra Jezmira Jocasta Kravenna Leocadia Lucasta Malvolia Narcissa Nyxara Phaedra Ragna Ravenna Seraphine Tindra Vashti Xanthe Zephrine'),
-  he: words('Azgrith Balthus Belloc Cazimir Dravik Galt Gharrow Grimshaw Hargrim Kaspar Korvath Lazlo Malachar Mordaunt Osric Tarquin Tiberon Vorrick Yorrick Zoltan'),
-  any: words('Bol Crall Duskmaw Ezzerin Fell-Tongue Hexis Morwen Rhaz Skarn Thessaly Ur-Vakk Ombra Yssa Cinder Zarek Aldreth Anjou Brakka Calavere Corvane Eskarne Fenris Feverfew Halcyon Hemlock Kethry Nettle Noctis Octavane Orsolo Pandrake Peregrine Quorra Rusk Scathe Sorrel Strake Ulthane Umbriel Valerian Veska Wormwood Xerith'),
-};
-export const villainEpithets = ['the Patient', 'the Hollow', 'the Kind', 'Nine-Fingers', 'the Unburied', 'the Well-Dressed', 'the Quiet', 'the Twice-Crowned', 'the Forgiven', 'Half-Heart', 'the Pale', 'the Punctual', 'of the Long Table', 'the Last', 'the Unthanked', 'Honey-Voice', 'the Grateful', 'the Uninvited', 'the Sleepless', 'Bone-Counter', 'the Gentle', 'the Late', 'of the Empty House', 'the Thirsty', 'the Unsmiling', 'Crow-Friend', 'the Generous', 'the Drowned', 'the Second', 'the Unfinished', 'Salt-Hand', 'the Polite', 'the Borrowed', 'of the Locked Door', 'the Merciful', 'Candle-Eater'];
-export const villainTitles = { she: ['Lady', 'Sister', 'Mother'], he: ['Lord', 'Brother', 'Father', 'Mister'], any: ['Old', 'Doctor', 'Captain'] };
-export const villainNicknames = ['Tatter', 'Moth', 'Smile', 'Ash', 'Tally', 'Wick', 'Thimble', 'Marrow', 'Vinegar', 'Sixpence', 'Rag', 'Lantern', 'Needle', 'Gallows', 'Pepper', 'Velvet', 'Bones', 'Lament', 'Teeth', 'Buttons', 'Fathom', 'Mildew', 'Sorrow', 'Plum', 'Hush', 'Tallow', 'Knuckle', 'Winter', 'Mercy', 'Ribbon', 'Cobweb', 'Nightjar', 'Pocket', 'Spindle', 'Gravel', 'Whisper', 'Thorn', 'Magpie', 'Copper', 'Dregs'];

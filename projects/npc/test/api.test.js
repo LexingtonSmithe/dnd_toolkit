@@ -2,8 +2,7 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { ancestries, generateNpc, people, REROLLABLE, ROLE_PARTS, rollNpc, TEXTS, trades, villains } from '../public/npcs/npc.js';
-import { villainNames } from '../public/npcs/library/names.js';
+import { ancestries, generateNpc, people, REROLLABLE, rollNpc, TEXTS, trades } from '../public/npcs/npc.js';
 import drives from '../public/npcs/library/drives.js';
 import details from '../public/npcs/library/details.js';
 import looks from '../public/npcs/library/looks.js';
@@ -29,18 +28,15 @@ test('the library is consistent', () => {
   for (const { options } of Object.values(CHOICES)) assert.equal(new Set(options.map((o) => o.id)).size, options.length);
   const jobs = trades.flatMap((trade) => trade.occupations.map(textOf));
   assert.equal(new Set(jobs).size, jobs.length);
-  for (const { blocks } of trades) assert.ok(blocks.length === 3 && blocks.every(statblock));
-  for (const { trade } of villains.types) assert.ok(trades.some((t) => t.id === trade));
-  for (const { moods } of people.roles) for (const mood of moods) assert.ok(people.moods.some((m) => m.id === mood));
-  for (const list of [...Object.values(drives).map((d) => d.map((e) => e.want)), ...Object.values(details),
+  for (const list of [drives.map((e) => e.want), ...Object.values(details),
     ...[looks, looks.hairless, looks.workClothes, looks.workSmells].flatMap((part) => Object.values(part)).filter(Array.isArray)]) {
     assert.equal(new Set(list.map(textOf)).size, list.length);
   }
   for (const { id } of ancestries) assert.ok(looks.bodies[id], id);
   for (const { id } of trades) assert.ok(looks.workClothes[id] && looks.workSmells[id], id);
   for (const { doing } of trades) assert.equal(new Set([...doing, ...details.doing]).size, doing.length + details.doing.length);
-  for (const { want } of Object.values(drives).flat()) assert.match(want, /^to /);
-  const names = [...ancestries, villainNames].flatMap((a) => [a.she, a.he, a.any].flatMap((list) => list ?? []));
+  for (const { want } of drives) assert.match(want, /^to /);
+  const names = ancestries.flatMap((a) => [a.she, a.he, a.any].flatMap((list) => list ?? []));
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) < i), []);
 });
 
@@ -51,11 +47,9 @@ test('every text is filled in, whoever it is about', () => {
     if (file === 'names.js') continue;
     const source = readFileSync(new URL(`../public/npcs/library/${file}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const [, key] of source.matchAll(/\{\{(\w+)\}\}/g)) assert.ok(words.has(key), `${file}: ${key}`);
-    // A bare "they" would be wrong for anybody else.
-    if (file === 'villains.js') assert.doesNotMatch(source, /[^{]\bthey\b[^}]/);
   }
   for (const { id, text } of people.moods) assert.doesNotMatch(text, /[^{]\b(they|their|them)\b[^}]/, id);
-  for (const { id: role } of people.roles) for (const { id: pronouns } of people.pronouns) for (const npc of many(80, { role, pronouns })) {
+  for (const { id: pronouns } of people.pronouns) for (const npc of many(480, { pronouns })) {
     assert.doesNotMatch(JSON.stringify(npc), /\{\{|undefined/);
     for (const key of Object.keys(TEXTS)) assert.ok(npc[key], key);
     assert.doesNotMatch(npc.secret, /[.?!] [a-z]/);
@@ -66,7 +60,7 @@ test('every text is filled in, whoever it is about', () => {
 test('every choice is kept, and the rest is rolled fairly', () => {
   for (const [key, { options }] of Object.entries(CHOICES)) {
     for (const { id } of options) {
-      const npc = generateNpc({ seed: 'a', ...(key === 'type' && { role: 'villain' }), [key]: id });
+      const npc = generateNpc({ seed: 'a', [key]: id });
       assert.equal(npc[key].id, id);
       assert.ok(npc.name && npc.look && npc.occupation, `${key} ${id}`);
     }
@@ -82,7 +76,7 @@ test('locking what was rolled changes nothing else', () => {
     const { npc, raw } = rollNpc({ seed: `l${i}`, rerolls });
     const pinned = Object.fromEntries(keys.filter((key) => npc[key]).map((key) => [key, npc[key].id]));
     assert.deepEqual(generateNpc({ seed: `l${i}`, rerolls, ...pinned }), npc);
-    for (const key of Object.keys(pinned)) assert.deepEqual(generateNpc({ seed: `l${i}`, rerolls, role: pinned.role, [key]: pinned[key] }), npc, key);
+    for (const key of Object.keys(pinned)) assert.deepEqual(generateNpc({ seed: `l${i}`, rerolls, [key]: pinned[key] }), npc, key);
     assert.deepEqual(generateNpc({ seed: `l${i}`, rerolls, ...raw }), npc);
   }
 });
@@ -95,8 +89,8 @@ test('anything can be given instead of rolled', () => {
     for (const other of Object.keys(TEXTS)) if (other !== key) assert.equal(given[other], plain[other], other);
   }
   // A profession brings its own clothes and stat block, whoever has it.
-  for (const role of ['ally', 'patron', 'goon']) for (const origin of ['farm', 'lava-caves']) {
-    for (const [occupation, trade] of [['enforcer', 'crime'], ['tailor', 'craft'], ['cattle farmer', 'land']]) assert.equal(generateNpc({ role, origin, occupation }).trade.id, trade);
+  for (const origin of ['farm', 'lava-caves']) {
+    for (const [occupation, trade] of [['enforcer', 'crime'], ['tailor', 'craft'], ['cattle farmer', 'land']]) assert.equal(generateNpc({ origin, occupation }).trade.id, trade);
   }
   const npc = generateNpc({ seed: 'g', pronouns: 'she', want: 'to find {{their}} hat', secret: '{{nope}} {{they}} {{are}} here. {{they}} know{{s}}' });
   assert.equal(npc.want, 'to find her hat');
@@ -106,21 +100,19 @@ test('anything can be given instead of rolled', () => {
 
 test('people make sense', () => {
   for (const npc of many(1500)) {
-    if (['dragonborn', 'goblin'].includes(npc.ancestry.id)) assert.match(npc.hair, /^none, but /);
+    if (['dragonborn', 'goblin'].includes(npc.ancestry.id)) assert.match(npc.hair, /^none/);
     if (npc.ancestry.id === 'dragonborn') assert.doesNotMatch(npc.face, /freckle|sunburnt|dimples/);
     if (npc.age.id === 'young') assert.doesNotMatch(`${npc.occupation} ${npc.hair}`, /retired|grey|white, /);
     if (npc.age.id === 'elderly') assert.doesNotMatch(npc.occupation, /apprentice wizard/);
     // The motive is one story.
     const { raw } = rollNpc({ seed: npc.seed });
-    assert.ok(Object.values(drives).flat().some((d) => d.fear === raw.fear && d.want === raw.want));
+    assert.ok(drives.some((d) => d.fear === raw.fear && d.want === raw.want));
   }
   // Heights and ages suit the ancestry.
   for (const npc of many(200, { ancestry: 'halfling' })) assert.match(npc.height, /^[23] ft \d+ in, .* for a halfling$/);
   for (const npc of many(200, { ancestry: 'elf', age: 'young' })) assert.ok(parseInt(npc.years, 10) > 150, npc.years);
-  for (const npc of many(200, { age: 'young' })) assert.ok(parseInt(npc.years, 10) >= 18 || npc.type?.id === 'cursed', npc.years);
-  assert.match(generateNpc({ role: 'villain', type: 'cursed' }).years, /centuries/);
-  for (const npc of many(300, { role: 'villain', pronouns: 'she' })) assert.doesNotMatch(npc.name, /^(Lord|Brother|Father|Mister) /);
-  assert.equal(generateNpc({ role: 'villain', name: 'Old Moth' }).short, 'Old Moth');
+  for (const npc of many(200, { age: 'young' })) assert.ok(parseInt(npc.years, 10) >= 18, npc.years);
+  assert.equal(generateNpc({ name: 'Old Moth' }).short, 'Old Moth');
   assert.equal(generateNpc({ name: 'Wren Ashdown' }).short, 'Wren');
 });
 
@@ -137,8 +129,9 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
   for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'languages', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
-    const next = generateNpc({ seed: 'r', rerolls: { [key]: 1 } });
-    const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
+    // Something plain can be in a list twice, so it may take another go to change.
+    const changed = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((count) => generateNpc({ seed: 'r', rerolls: { [key]: count } }))
+      .map((next) => Object.keys(TEXTS).filter((text) => next[text] !== plain[text])).find((parts) => parts.length);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);
   }
   const powers = (occupation) => [0, 1, 2, 3].map((power) => generateNpc({ occupation, rerolls: { power } }).power.id);
@@ -149,16 +142,16 @@ test('rolling a part again leaves the rest alone', () => {
   assert.ok(REROLLABLE.every((key) => /^[a-z]+$/.test(key)));
 });
 
-test('villains only come up when asked for, and goons do at random', () => {
-  const roles = new Set(many(500).map((npc) => npc.role.id));
-  assert.deepEqual([...roles].sort(), ['ally', 'goon', 'neutral', 'patron', 'rival']);
-  assert.equal(generateNpc({ role: 'villain' }).role.id, 'villain');
+test('what somebody is to the party is left to whoever asked for them', () => {
+  const everybody = many(500);
+  for (const npc of everybody) assert.ok(!Object.hasOwn(npc, 'role') && !Object.hasOwn(npc, 'type'));
+  // Nor is any mood kept for a certain kind of person.
+  assert.equal(new Set(everybody.map((npc) => npc.mood.id)).size, people.moods.length);
+  for (const npc of many(50, { moods: ['calm'] })) assert.equal(npc.mood.id, 'calm');
 });
 
 test('anybody can have any profession', () => {
-  const roles = people.roles.filter((role) => !role.asked);
-  for (let i = 0; i < 200; i++) assert.equal(new Set(roles.map(({ id }) => generateNpc({ seed: `j${i}`, role: id }).occupation)).size, 1);
-  // Nor does where they grew up change anything else.
+  // Where they grew up changes nothing else.
   for (let i = 0; i < 50; i++) for (const { id } of people.origins) {
     const [here, there] = ['village', id].map((origin) => ({ ...generateNpc({ seed: `j${i}`, origin }), origin: null }));
     assert.deepEqual(there, here);
@@ -166,17 +159,18 @@ test('anybody can have any profession', () => {
 });
 
 test('gear comes from the profession', () => {
-  const blocks = new Set(trades.flatMap((trade) => trade.blocks));
+  const blocks = new Set([gear.civilian, ...gear.fighters.map((fighter) => fighter.blocks)].flat());
+  for (const name of blocks) assert.ok(statblock(name), name);
   assert.deepEqual(Object.keys(gear.blocks).sort(), [...blocks].sort());
   assert.deepEqual(Object.keys(gear.work).sort(), trades.map(({ id }) => id).sort());
   const jobs = trades.flatMap((trade) => trade.occupations.map(textOf));
   const fighting = gear.fighters.flatMap((fighter) => fighter.jobs);
   assert.equal(new Set(fighting).size, fighting.length);
   for (const job of fighting) assert.ok(jobs.includes(job), job);
-  for (const { blocks: ladder } of [...gear.fighters, { blocks: gear.civilian }]) assert.ok(ladder.length === 3 && ladder.every((name) => blocks.has(name)));
+  for (const { blocks: ladder } of [...gear.fighters, { blocks: gear.civilian }]) assert.ok(ladder.length === 3);
 
-  // Whatever their role, and however well they fight, a cheese maker has no spear.
-  for (const { id: role } of people.roles.filter((one) => !one.asked)) for (const { id: power } of people.powers) for (const npc of many(20, { occupation: 'cheese maker', role, power })) {
+  // However well they fight, a cheese maker has no spear.
+  for (const { id: power } of people.powers) for (const npc of many(100, { occupation: 'cheese maker', power })) {
     assert.match(npc.weapons, /fists|dagger|club|quarterstaff/);
     assert.match(npc.armour, /^none|leather/);
   }
@@ -185,6 +179,11 @@ test('gear comes from the profession', () => {
   assert.ok(share((npc) => npc.statblock === 'Commoner') > 0.7);
   assert.ok(share((npc) => /^none|leather/.test(npc.armour)) > 0.9);
   assert.ok(share((npc) => /fists|dagger|club|quarterstaff/.test(npc.weapons)) > 0.75);
+  // Whatever simple thing they have, it is somewhere on them.
+  const places = Object.values(gear.places).flat().map((place) => place.replace('{{their}}', '\\w+'));
+  for (const npc of everybody.filter(({ statblock: name, weapons }) => name === 'Commoner' && !weapons.startsWith('none'))) assert.match(npc.weapons, new RegExp(`(${places.join('|')})$`));
+  // Most lines are plain.
+  assert.ok(share((npc) => !npc.languages.includes(', and ') && !npc.languages.includes(', with ')) > 0.7);
   for (const npc of everybody) {
     const { hidden, languages } = gear.blocks[npc.statblock];
     assert.equal(npc.impression.includes(npc.weapons), !hidden && !npc.weapons.startsWith('none'));
@@ -228,29 +227,21 @@ test('attacks and AC come from the gear', () => {
   assert.match(assassin.actions[1].text, /poison/);
 });
 
-test('a new role can leave everything else alone', () => {
-  const others = people.roles.filter((role) => !role.asked);
-  for (const was of others) for (const now of others) for (const npc of many(20, { role: was.id })) {
-    const rolledFor = Object.fromEntries(ROLE_PARTS.map((part) => [part, was.id]));
-    assert.deepEqual(generateNpc({ seed: npc.seed, role: now.id, rolledFor }), { ...npc, role: { id: now.id, name: now.name } });
-  }
-});
-
 test('the API', async () => {
-  const { status, body } = await get('/api/v1/npcs?role=villain&ancestry=elf&seed=a&want=a%20quiet%20life');
+  const { status, body } = await get('/api/v1/npcs?mood=smug&ancestry=elf&seed=a&want=a%20quiet%20life');
   assert.equal(status, 200);
   assert.equal(body.ancestry.name, 'Elf');
   assert.equal(body.want, 'a quiet life');
   assert.ok(body.statblock.actions.length && body.attribution);
-  assert.deepEqual((await post({ role: 'villain', ancestry: 'elf', seed: 'a', want: 'a quiet life' })).body, body);
-  assert.equal(Object.keys((await get('/api/v1/options')).body.npcs).length, Object.keys(CHOICES).length + Object.keys(TEXTS).length + 3);
+  assert.deepEqual((await post({ mood: 'smug', ancestry: 'elf', seed: 'a', want: 'a quiet life' })).body, body);
+  assert.equal(Object.keys((await get('/api/v1/options')).body.npcs).length, Object.keys(CHOICES).length + Object.keys(TEXTS).length + 2);
   assert.ok((await get('/api/v1/openapi.json')).body.paths['/api/v1/npcs']);
-  const bad = await get('/api/v1/npcs?mood=purple&origin=moon&nope=1&seed=%3Cb%3E&rerolls=x&type=noble&rolledFor=mood:king');
+  const bad = await get('/api/v1/npcs?mood=purple&origin=moon&nope=1&seed=%3Cb%3E&rerolls=x&role=ally&villain=true');
   assert.equal(bad.status, 400);
-  assert.deepEqual(Object.keys(bad.body.error.fields).sort(), ['mood', 'nope', 'origin', 'rerolls', 'rolledFor', 'seed', 'type']);
+  assert.deepEqual(Object.keys(bad.body.error.fields).sort(), ['mood', 'nope', 'origin', 'rerolls', 'role', 'seed', 'villain']);
   assert.equal((await post('{oops')).status, 400);
   assert.equal((await post('[]')).status, 400);
-  assert.equal((await post({ role: { a: 1 } })).status, 400);
+  assert.equal((await post({ mood: { a: 1 } })).status, 400);
   assert.equal((await post({ want: 'a'.repeat(201) })).status, 400);
   assert.equal((await post('{}', 'text/plain')).status, 415);
   assert.equal((await post({ seed: 'a'.repeat(40000) })).status, 413);

@@ -2,7 +2,7 @@
 import {
   bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, say, section, setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
-import { rollNpc, ROLE_PARTS, TEXTS } from './npcs/npc.js';
+import { rollNpc, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
 import { capital, summary, WINDOWS } from './sheet.js';
 import { ATTRIBUTION } from './statblocks.js';
@@ -10,8 +10,8 @@ import { blockFor } from './equip.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
 
-// The rows beside the name. What they work in follows from their profession, and a villain's profession is the kind of villain.
-const rows = () => (npc.type ? ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power'] : ['role', 'ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power']);
+// The rows beside the name. What they work in follows from their profession.
+const ROWS = ['ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power'];
 const NOTES_KEY = 'npc-notes';
 const DRIVE = ['want', 'secret', 'fear'];
 
@@ -20,30 +20,24 @@ let npc; // who is on screen
 let raw; // their text before {{they}} and so on are filled in, so that what is locked still follows the pronouns
 let kept = {}; // what is locked or typed in: the id of a choice, or text
 let rerolls = {}; // how many times each part has been rolled again
-let rolledFor = {}; // the role that a part was rolled for, when the role has changed since
 
 // ---------- What is kept ----------
 
 function readKept(seed) {
   const pairs = (entries) => Object.entries(entries).map((pair) => pair.join(':')).join(',');
-  const query = { seed, ...kept, rerolls: pairs(rerolls), rolledFor: pairs(rolledFor) };
+  const query = { seed, ...kept, rerolls: pairs(rerolls) };
   return Object.fromEntries(Object.entries(query).filter(([, value]) => value));
 }
 
-function setKept({ seed: _seed, rerolls: again = '', rolledFor: roles = '', ...rest }) {
+function setKept({ seed: _seed, rerolls: again = '', ...rest }) {
   const pairs = (text) => text.split(',').filter(Boolean).map((part) => part.split(':'));
   kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value && value !== 'random'));
   rerolls = Object.fromEntries(pairs(again).map(([part, count]) => [part, Number(count)]));
-  rolledFor = Object.fromEntries(pairs(roles));
 }
 
 function unlock(key) {
   delete kept[key];
   if (key === 'occupation') delete kept.trade; // only from an old link
-  if (key !== 'role') return;
-  delete kept.type; // only a villain has a kind of villain
-  // The rest stays as it was. A villain is too different for that.
-  if (!npc.type) rolledFor = { ...Object.fromEntries(ROLE_PARTS.map((part) => [part, npc.role.id])), ...rolledFor };
 }
 
 // ---------- Showing somebody ----------
@@ -69,10 +63,10 @@ function show(query, { message, replace = false, focus } = {}) {
 const meet = () => `Meet ${npc.name}.`;
 
 function openAddress() {
-  const { place, knows: _knows, offers: _offers, ...query } = Object.fromEntries(new URLSearchParams(location.search));
-  // Older links have a place, and two lines that are gone.
+  const { place, knows: _knows, offers: _offers, role: _role, type: _type, rolledFor: _rolledFor, ...query } = Object.fromEntries(new URLSearchParams(location.search));
+  // Older links have a place, a role and two lines that are gone.
   if (place) query.origin ??= place;
-  if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:').split(',').filter((part) => !/^(knows|offers):/.test(part)).join();
+  if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:').split(',').filter((part) => !/^(knows|offers|role|type):/.test(part)).join();
   setKept(query);
   if (show(query, { replace: true, message: meet })) return;
   const reason = document.getElementById('status').textContent;
@@ -83,7 +77,6 @@ function openAddress() {
 /** Rolls a part until it changes, as the next one in the list may not suit them. */
 function reroll(part, keys = [part]) {
   for (const key of keys) unlock(key);
-  delete rolledFor[part]; // it suits the role they have now
   const shown = (who) => JSON.stringify(keys.map((key) => who[key]));
   const before = shown(npc);
   for (let i = 0; i < 100; i++) {
@@ -95,7 +88,7 @@ function reroll(part, keys = [part]) {
 
 /** A choice or their profession, with buttons to roll it again and to keep it. */
 function choiceRow(key) {
-  const label = key === 'type' ? 'Villain' : (CHOICES[key]?.label ?? TEXTS[key]); // the full one doesn't fit
+  const label = CHOICES[key]?.label ?? TEXTS[key];
   const value = () => npc[key].name ?? capital(npc[key]);
   const locked = Object.hasOwn(kept, key);
   const row = lockRow({
@@ -103,7 +96,6 @@ function choiceRow(key) {
     onToggle: () => {
       if (locked) unlock(key);
       else kept[key] = npc[key].id ?? raw[key];
-      if (key === 'type' && !locked) kept.role = 'villain'; // the kind of villain needs the role too
       show(readKept(npc.seed), {
         message: locked ? `Unlocked ${label.toLowerCase()}.` : `Locked ${label.toLowerCase()}: ${value()}. Generate to change the rest.`,
         focus: `.lock[data-part="${label}"]`,
@@ -146,7 +138,7 @@ function header() {
         show(readKept(npc.seed), { message: () => `Now called ${npc.name}.` });
       },
     })), newName, unlockAll())),
-    el('dl', { className: 'locks' }, ...rows().map(choiceRow))));
+    el('dl', { className: 'locks' }, ...ROWS.map(choiceRow))));
 }
 
 /** One line about them. Click the text to write your kept, which locks it. */
@@ -169,7 +161,7 @@ function line(key) {
     else kept[key] = raw[key];
     update(`${locked ? 'Unlocked' : 'Locked'} ${label.toLowerCase()}.`, `[data-line="${key}"]`);
   });
-  const again = DRIVE.includes(key) || (npc.type && key === 'past') || (key === 'years' && npc.type?.id === 'cursed') ? null
+  const again = DRIVE.includes(key) ? null
     : bracketButton('New', () => {
       reroll(key);
       update(`New: ${label.toLowerCase()}.`, `[data-new="${key}"]`);
@@ -223,7 +215,6 @@ document.getElementById('generate').addEventListener('click', () => {
   delete kept.name;
   delete kept.trade;
   rerolls = {};
-  rolledFor = {};
   show(readKept(), { message: meet });
 });
 

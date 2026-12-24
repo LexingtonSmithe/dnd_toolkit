@@ -30,10 +30,15 @@ textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; borde
 textarea::placeholder { color: inherit; opacity: 0.6; }
 textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
-/* Stat blocks: the numbers in a row, then what they can do, as wide as it needs */
+/* As tall as the stat block beside it */
+.notes { display: flex; }
+.notes textarea { height: auto; }
+
+/* Stat blocks: the numbers, then what they can do, side by side if there is room */
 .statblock b { font-weight: 750; letter-spacing: 0.05em; }
-.numbers, .vitals, .abilities, .lines { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; }
-.numbers { justify-content: space-between; font-size: 1.25em; }
+.vitals, .lines { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; }
+.numbers { font-size: 1.25em; }
+.abilities { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; column-gap: 0.5rem; max-width: 32rem; }
 :is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
 :is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
 .lines { margin: 0.3rem 0 0.8rem; }
@@ -44,23 +49,3 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 .entry { white-space: pre-line; }
 .entry ul { margin: 0; padding: 0; list-style: none; columns: 2 16rem; column-gap: 2rem; }
 .entry li { break-inside: avoid; }
-
-@media screen and (max-width: 1050px) {
-  .boxes, .wide dl { grid-template-columns: minmax(0, 1fr); }
-  .wide dl, .wide dl:not(:has(> :nth-child(7))) { grid-template-rows: none; grid-auto-flow: row; }
-}
-@media screen and (max-width: 600px) {
-  .locks div { grid-template-columns: 6.25rem minmax(0, 1fr); }
-  .locks .lock { width: auto; padding-inline: 0.25rem; }
-  .line { grid-template-columns: minmax(0, 1fr) auto; }
-  .line dd:not(:last-child) { grid-row: 2; grid-column: 1 / -1; }
-}
-@media print {
-  .line { grid-template-columns: 6.5rem minmax(0, 1fr); break-inside: avoid; }
-  .line dd:last-child, .drive { display: none; }
-  .boxes { gap: 1.2rem; }
-  .entry { break-inside: avoid; }
-  .dice { text-decoration: none; font-weight: inherit; }
-  textarea { border: 0; }
-  textarea::placeholder { color: transparent; }
-}

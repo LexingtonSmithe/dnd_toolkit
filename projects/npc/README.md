@@ -20,7 +20,8 @@ npm test
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
+- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. The layout is used for everybody until the browser tab is closed.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
 Links and saved people store a seed and your changes, so changing the library can change who an old link shows. Locked lines don't change.
 
@@ -81,4 +82,4 @@ Everything is in `public/npcs/library/`. Add an entry and reload. Restart the se
 
 Write `{{they}}`, `{{their}}` and so on for whoever it is about. For a new stat block, add it to `gear.js` and run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).
 
-`public/kit/` is shared with the other Rapid makers, and Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site, and in the downloads, has to stay there.
+`public/kit/` is shared with the other Rapid makers. For a new window on the sheet, add it to `public/layout.js` too, so that it can be printed. Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site, and in the downloads, has to stay there.

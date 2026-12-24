@@ -115,13 +115,13 @@ export function createTabs(labels, title) {
 
 // ---------- Command bar ----------
 
-/** Single-key commands, as { key: button id }. Ignored while typing or choosing from a list. */
-export function setupShortcuts(shortcuts) {
+/** Single-key commands. `shortcutsNow` gives those in use, as { key: button id }. Ignored while typing or choosing from a list. */
+export function setupShortcuts(shortcutsNow) {
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     if (document.querySelector('dialog[open]')) return;
     if (event.target.closest('select, textarea, input:not([type="checkbox"]), [contenteditable]')) return;
-    const id = shortcuts[event.key.toLowerCase()];
+    const id = shortcutsNow()[event.key.toLowerCase()];
     if (id) document.getElementById(id).click();
   });
 }

@@ -9,10 +9,15 @@ import { ATTRIBUTION } from './statblocks.js';
 import { blockFor } from './equip.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
+import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { printBoxes, ROWS as PRINT_ROWS } from './layout.js';
 
 // The rows beside the name. What they work in follows from their profession.
 const ROWS = ['ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'disposition', 'power'];
 const NOTES_KEY = 'npc-notes';
+const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
+const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
+const PRINT_HASH = '#print';
 const DRIVE = ['want', 'secret', 'fear'];
 
 const sheet = document.getElementById('sheet');
@@ -62,7 +67,17 @@ function show(query, { message, replace = false, focus } = {}) {
 
 const meet = () => `Meet ${npc.name}.`;
 
+/** The address may also be for the print layout. */
 function openAddress() {
+  const printing = location.hash === PRINT_HASH;
+  closePrint();
+  showFromAddress();
+  if (!printing) return;
+  history.replaceState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
+}
+
+function showFromAddress() {
   const { place, knows: _knows, offers: _offers, role: _role, type: _type, rolledFor: _rolledFor, ...query } = Object.fromEntries(new URLSearchParams(location.search));
   // Older links have a place, a role and two lines that are gone.
   if (place) query.origin ??= place;
@@ -189,7 +204,9 @@ function notesBox() {
     const kept = store(NOTES_KEY, JSON.stringify(field.value.trim() ? { ...others, [seed]: field.value } : others));
     say(kept ? 'Notes kept.' : 'This browser won’t let the page save anything.');
   });
-  return section('Notes', field);
+  const window = section('Notes', field);
+  window.classList.add('notes');
+  return window;
 }
 
 function render() {
@@ -205,9 +222,27 @@ function render() {
     return box;
   });
   const block = blockFor(npc);
-  sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows),
-    statBlock(block, `In a fight: ${block.name}`), notesBox());
+  sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows, statBlock(block, `In a fight: ${block.name}`), notesBox()));
 }
+
+// ---------- Printing ----------
+// The layout has an address of its own, so the browser's Back button returns to the sheet.
+
+function showPrint() {
+  openPrint({ boxes: printBoxes(sheet, notes()), rows: PRINT_ROWS, key: 'print-layout' });
+}
+
+function startPrint() {
+  history.pushState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
+}
+
+document.getElementById('print-back').addEventListener('click', () => {
+  history.replaceState(null, '', location.search);
+  closePrint();
+  say(`Back to ${npc.name}.`);
+  document.getElementById('print').focus();
+});
 
 // ---------- Events ----------
 
@@ -219,14 +254,14 @@ document.getElementById('generate').addEventListener('click', () => {
 });
 
 document.getElementById('copy').addEventListener('click', copyLink);
-document.getElementById('print').addEventListener('click', () => window.print());
+document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify({ ...npc, statblock: blockFor(npc), attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
-  pdf: () => window.print(), // the browser makes the PDF
+  pdf: startPrint, // the browser makes the PDF, from the same layout as printing
   markdown: () => saveFile(toMarkdown(npc, blockFor(npc), ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
 });
-setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
+setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 const saved = createSaved('saved-npcs');
 document.getElementById('save').addEventListener('click', () => saved.add({ name: npc.name, summary: summary(npc), query: readKept(npc.seed) }));

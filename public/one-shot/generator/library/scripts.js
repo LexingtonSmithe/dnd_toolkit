@@ -11,7 +11,7 @@ export default {
     puzzle: 'The noise of the entrance fades behind you. {{inner}}\n\nThere is only one way on, and it is shut. Nobody is guarding it. Whoever built this did not think they needed to.',
     roleplay: 'The noise of the entrance fades behind you. {{inner}}\n\nSomebody is already here: {{npcOccupationA}} with {{npcLook}}. They look you over before they speak.',
     setback: '{{passage}}\n\nFor a moment, it seems easy. You can hear the {{factionLower}} somewhere ahead, close now. Then something changes.',
-    climax: '{{arena}}\n\nThe {{factionLower}} turn to look at you. Behind them stands {{villain}}, who does not seem surprised.\n\n"{{speechStart}}"',
+    climax: '{{arena}}\n\n{{arrival}}\n\n"{{speechStart}}"',
     reward: 'The last echo dies away. For the first time tonight, nobody is trying to kill you.\n\nThere is time to catch your breath, and to look around.',
   },
   titles: ['The {{villainShort}} Bargain', 'Five Rooms in the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'The Night {{villainShort}} Fell'],

@@ -118,7 +118,6 @@ export function generateEncounter(params) {
   const tactic = params.tactic ? byId(tactics, params.tactic) : pick(seed, `tactic:${role}`, suits(tactics, faction), turn);
   const notes = [];
   if (spent > budget) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
-  if (spent < budget * 0.6) notes.push('Light fight: if it feels easy, bring the same group back as a second wave.');
 
   return {
     seed,

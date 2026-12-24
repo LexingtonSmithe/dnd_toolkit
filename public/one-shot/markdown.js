@@ -27,7 +27,6 @@ function statBlock({ name: title, description, statblock: b }) {
 
 const fight = ({ encounter: e, villainRole }) => [
   '### Enemies', `${e.group}.`,
-  lead('How they fight', e.faction.style),
   ...(villainRole ? [lead('The villain', villainRole)] : []),
   ...e.notes,
   ...e.enemies.flatMap((m) => statBlock(m)),
@@ -49,7 +48,7 @@ export function toMarkdown(o) {
       '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward),
       '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),
       ...person('Quest giver', setup.patron),
-    ...room(entrance, read(entrance.readAloud), lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text), leads(entrance.checks),
+    ...room(entrance, read(entrance.readAloud), lead(entrance.encounter.tactic.name, entrance.encounter.tactic.text), entrance.area.text, lead('Search the area', entrance.area.search),
       fight(entrance)),
     ...room(challenge, read(challenge.readAloud), lead(c.name, c.text),
       leads(c.ways), lead('If it goes wrong', c.cost),

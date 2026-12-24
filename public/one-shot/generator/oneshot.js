@@ -92,17 +92,17 @@ export function generateOneShot(params) {
     return rest;
   };
 
+  // Who is in the way, for the scripts.
+  const group = (enemies) => ({ enemies: spokenGroup(enemies), are: enemies.length > 1 || enemies[0]?.count > 1 ? 'are' : 'is' });
+
   // Room 1
   const guardian = fight('guardian');
   const { say, sign, hidden = false } = byId(rooms.guardianTactics, guardian.tactic.id);
   const arrival = {
-    ...values, sign, enemies: spokenGroup(guardian.enemies), are: guardian.enemies.length > 1 || guardian.enemies[0].count > 1 ? 'are' : 'is',
+    ...values, sign, ...group(guardian.enemies),
     arrival: hidden ? say : `And you are not alone.\n\n${say}`,
   };
-  const checks = [
-    { name: 'Slip past', text: `DC ${diff.dcHard} group Stealth check. If it works, these enemies turn up in room 4 instead, in round 3.` },
-    { name: 'Search the place', text: `They find ${render(goal.clue, values)}.` },
-  ];
+  const area = { text: setting.area, search: `They find ${render(goal.clue, values)}.` };
 
   // Room 2
   const chosen = params.challengePick
@@ -124,6 +124,15 @@ export function generateOneShot(params) {
   const villainRole = leader.beast
     ? `${villain.name} commands the ${leader.name} but stays out of the fight, and flees or surrenders when it falls.`
     : `${villain.name} ${leader.count > 1 ? `is one of the ${leader.count} using the ${leader.name} stat block. The others are lieutenants.` : `uses the ${leader.name} stat block.`}`;
+  // The villain is one of the enemies, unless a beast leads them.
+  const others = leader.beast ? climax.enemies : climax.enemies.map((e) => (e === leader ? { ...e, count: e.count - 1 } : e)).filter((e) => e.count);
+  const twist = byId(rooms.climaxTactics, climax.tactic.id);
+  const showdown = {
+    ...values, sign: twist.sign, ...group(others),
+    arrival: others.length
+      ? `Standing ahead of you {{are}} {{enemies}}. ${twist.say}\n\nBehind them is {{villain}}, who does not seem surprised to see you.`
+      : `Standing ahead of you, alone, is {{villain}}, who does not seem surprised to see you. ${twist.say}`,
+  };
 
   // Room 5
   const reward = fill(params.rewardPick
@@ -161,7 +170,7 @@ export function generateOneShot(params) {
     rooms: [
       {
         number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, time: { id: time.id, name: time.name }, hook: { id: hook.id, name: hook.name },
-        readAloud: render(scripts.rooms.guardian, arrival), readAloudParts: renderParts(scripts.rooms.guardian, arrival, ['enemies', 'sign']), hidden, checks, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
+        readAloud: render(scripts.rooms.guardian, arrival), readAloudParts: renderParts(scripts.rooms.guardian, arrival, ['enemies', 'sign']), hidden, area, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
       },
       {
         number: 2, key: 'challenge', type: chosen.type, name: { obstacle: 'Obstacle', roleplay: 'Social challenge', puzzle: 'Puzzle' }[chosen.type], minutes: 30,
@@ -173,7 +182,7 @@ export function generateOneShot(params) {
         readAloud: render(scripts.rooms.setback, values), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
       },
       {
-        number: 4, key: 'climax', name: 'Climax', minutes: 60, readAloud: render(scripts.rooms.climax, values), villainRole, encounter: climax,
+        number: 4, key: 'climax', name: 'Climax', minutes: 60, readAloud: render(scripts.rooms.climax, showdown), readAloudParts: renderParts(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax,
         features: fill(setting.features),
         choice: swap('climaxPick', climax.tactic.id, rooms.climaxTactics),
       },

@@ -217,11 +217,8 @@ function premiseBox() {
     lead('The plot', premise.plot), lead('How it starts', premise.start), lead('Where', premise.route), lead('The reward', premise.reward)));
 }
 
-const fightNotes = ({ encounter, villainRole }) => [
-  lead('How they fight', encounter.faction.style),
-  villainRole ? lead('The villain', villainRole) : null,
-  encounter.notes.length ? el('p', { textContent: encounter.notes.join(' ') }) : null,
-];
+const twist = ({ encounter: { tactic } }) => lead(tactic.name, tactic.text);
+const fightNotes = ({ encounter: { notes } }) => (notes.length ? el('p', { textContent: notes.join(' ') }) : null);
 const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description));
 
 // The dropdown swaps in one particular entry. The button rolls another.
@@ -253,8 +250,10 @@ function eventBox(title, room, ...rest) {
 }
 
 function entranceBoxes(room) {
-  return pair(eventBox('At the entrance', room, room.hidden ? lead('Enemies', `${room.encounter.group}.`) : null, lead(room.encounter.tactic.name, room.encounter.tactic.text)),
-    section('The guards', stack(...fightNotes(room), ...room.checks.map((check) => lead(check.name, check.text)))));
+  const { area, hidden, encounter } = room;
+  return pair(eventBox('At the entrance', room),
+    section('The area', stack(twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room),
+      el('p', { textContent: area.text }), lead('Search the area', area.search))));
 }
 
 function challengeBoxes(room) {
@@ -271,10 +270,10 @@ function setbackBoxes(room) {
 }
 
 function climaxBoxes(room) {
-  const { tactic, specialRule, threat } = room.encounter;
-  return pair(eventBox(room.name, room, lead('Enemies', `${room.encounter.group}.`), lead(tactic.name, tactic.text),
+  const { specialRule, threat } = room.encounter;
+  return pair(eventBox(room.name, room,
     specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null),
-  section('The fight', stack(...fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)))));
+  section('The fight', stack(twist(room), lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)))));
 }
 
 function endingBoxes(room) {

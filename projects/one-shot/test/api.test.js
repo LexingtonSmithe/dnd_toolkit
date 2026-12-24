@@ -345,6 +345,23 @@ test('what is read out at the entrance names the enemies and the twist', () => {
   }
 });
 
+test('what is read out at the climax names the villain, the others and the twist', () => {
+  for (const { id, sign } of rooms.climaxTactics) for (const { id: faction } of factions) for (const partySize of [1, 5]) {
+    const { rooms: list, setup: { villain } } = oneShot({ climaxPick: id, faction, partySize, goal: 'dark-ritual' });
+    const { readAloud, readAloudParts, encounter: { enemies } } = list[3];
+    const facts = readAloudParts.filter((p) => p.fact).map((p) => p.text);
+    const total = enemies.reduce((n, e) => n + e.count, 0) - (enemies.find((e) => e.leader).beast ? 0 : 1);
+    assert.equal(readAloudParts.map((p) => p.text).join(''), readAloud);
+    assert.ok(facts.includes(villain.name) && facts.includes(sign.replace('{{goal}}', 'complete a dark ritual')), readAloud);
+    assert.equal(facts.length >= 3, total > 0);
+    assert.doesNotMatch(readAloud, /[[{]|undefined/);
+  }
+});
+
+test('every setting describes the entrance', () => {
+  for (const { id, area } of settings) assert.ok(area.length > 200 && area.length < 400, `${id} ${area.length}`);
+});
+
 test('every enemy has a one-line description', () => {
   for (const { members } of factions) for (const { name } of members) {
     assert.ok(describe(name)?.length <= 100, name);

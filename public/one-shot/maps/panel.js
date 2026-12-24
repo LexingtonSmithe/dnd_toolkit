@@ -30,9 +30,12 @@ const distance = (n) => (n === 0 ? 'off' : n === REACH.most ? 'full' : count(n, 
 const FILES_KEY = 'opened-maps';
 const FILES_KEPT = 20;
 const FILE_MOST = 1_000_000; // characters, far more than the biggest map needs
-let openedFiles = recall(FILES_KEY);
-// As [id, text], newest first, without anything damaged.
-openedFiles = Array.isArray(openedFiles) ? openedFiles.filter((one) => Array.isArray(one) && one.length === 2 && one.every((part) => typeof part === 'string')) : [];
+/** As [id, text], newest first, without anything damaged. */
+function readFiles() {
+  const files = recall(FILES_KEY);
+  return Array.isArray(files) ? files.filter((one) => Array.isArray(one) && one.length === 2 && one.every((part) => typeof part === 'string')) : [];
+}
+let openedFiles = readFiles();
 
 function findFile(id) {
   try {
@@ -44,6 +47,9 @@ function findFile(id) {
 
 /** Keeps the text of a file. Returns what to call it, and whether the browser could store it. */
 function keepFile(text) {
+  // Another tab may have opened something since. What only this tab has, as the browser wouldn't store it, is kept too.
+  const stored = readFiles();
+  openedFiles = [...stored, ...openedFiles.filter(([id]) => !stored.some(([other]) => other === id))];
   const id = openedFiles.find(([, other]) => other === text)?.[0] ?? newSeed();
   openedFiles = [[id, text], ...openedFiles.filter(([other]) => other !== id)].slice(0, FILES_KEPT);
   return { id, kept: store(FILES_KEY, JSON.stringify(openedFiles)) };

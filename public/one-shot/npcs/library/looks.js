@@ -1,5 +1,5 @@
 // What somebody looks like, one part at a time. Any two parts can come up together, so each keeps to its own subject:
-// clothes leave out sleeves, gloves and shoes (somebody may be missing a hand or a leg), and only `grooming` says how clean they are.
+// clothes leave out gloves and shoes (somebody may be missing a leg) and any armour or weapons, which are in gear.js, and only `grooming` says how clean they are.
 // `ages` limits an entry to those ages, and `not` leaves out those ancestries.
 const upTo = (...ages) => (text) => ({ text, ages });
 const young = upTo('young');
@@ -59,12 +59,12 @@ export default {
   workClothes: {
     craft: ['a leather apron with tools in every pocket', 'a linen shirt and a waistcoat with a tape measure in it', 'a canvas smock with patches on the patches', 'a good wool waistcoat with a pencil behind the lapel', 'a striped apron tied twice around'],
     labour: ['a rough wool tunic and a rope for a belt', 'a sleeveless leather jerkin and patched trousers', 'three old shirts, one on top of the other', 'a canvas coat stiff with age', 'overalls held up with one good button'],
-    arms: ['a padded jacket with the badge cut off', 'a mail shirt under a plain cloak', 'an old uniform, let out at the waist', 'a studded leather coat with mended cuts in it', 'a breastplate with a dent over the heart'],
+    arms: ['a padded jacket with the badge cut off', 'a plain cloak pinned with an old regimental badge', 'an old uniform, let out at the waist', 'a quilted coat with mended cuts in it', 'a red tabard, faded to pink'],
     learning: ['a long robe with burn marks at the hem', 'a velvet cap and a gown that drags on the floor', 'a cardigan buttoned up one button wrong', 'a dark coat with notes pinned inside it', 'a robe with stars on it, several of them falling off'],
     faith: ['a plain grey habit', 'an undyed wool robe and a cord with three knots', 'a white apron over a dark dress coat', 'a hooded robe with a holy symbol sewn at the collar', 'vestments made for somebody larger'],
     crime: ['a grey cloak that is hard to describe afterwards', 'a dark coat with far too many pockets', 'a very fine jacket that was clearly made for somebody else', 'a silk waistcoat and a hat pulled low', 'black from head to foot, even at noon'],
     land: ['an oilskin coat and a wide straw hat', 'a sheepskin jerkin and a knitted scarf', 'green wool and a hood with a feather in it', 'a coat made of several animals', 'a thick jumper with one enormous darn'],
-    court: ['a dark velvet coat with silver buttons', 'a stiff collar and a chain of office', 'black wool, very plain and very expensive', 'a brocade coat a few years out of fashion', 'a sash, a sword belt and no sword'],
+    court: ['a dark velvet coat with silver buttons', 'a stiff collar and a chain of office', 'black wool, very plain and very expensive', 'a brocade coat a few years out of fashion', 'a dark coat with a sash of office'],
     stage: ['a bright red coat with one black button', 'a patchwork coat of old costumes', 'a purple cloak with a torn gold lining', 'a ruff, a doublet and mismatched stockings', 'a green coat with bells sewn along the hem'],
   },
   clothes: [
@@ -87,7 +87,7 @@ export default {
   ],
   // The one thing people remember afterwards.
   looks: [
-    'a burn scar shaped like a hand', 'a heavy ring worn on a chain', 'a tattoo of a map on one forearm', 'one sleeve pinned up neatly at the elbow', 'a walking stick carved like a snake', 'rings on every finger but one', 'a mouse asleep in one top pocket',
+    'a burn scar shaped like a hand', 'a heavy ring worn on a chain', 'a tattoo of a map on one forearm', 'one sleeve much longer than the other', 'a walking stick carved like a snake', 'rings on every finger but one', 'a mouse asleep in one top pocket',
     'a wooden leg covered in carved names', 'a belt hung with dozens of keys', 'fingers wrapped in bandages', 'the tooth of some large animal worn as an earring', 'a limp that changes sides', 'a jackdaw on one shoulder', 'a row of tally marks tattooed on the neck',
     'a hand that never stops shaking', 'a gold tooth on a string around the neck', 'two fingers missing from one hand', 'a black ribbon tied around one wrist', 'a rope burn around the neck', 'a very large book under one arm',
     'a brass ear trumpet on a cord', 'a tattoo of a name, crossed out', 'an umbrella, held like a sword', 'a lantern that is lit in broad daylight', 'one shoe much newer than the other', 'a shadow that seems a little slow',

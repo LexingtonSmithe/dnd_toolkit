@@ -6,6 +6,7 @@ import villains from './library/villains.js';
 import drives from './library/drives.js';
 import details from './library/details.js';
 import looks from './library/looks.js';
+import gear from './library/gear.js';
 import { ancestries, villainEpithets, villainNames, villainNicknames, villainTitles } from './library/names.js';
 
 export { ancestries, people, trades, villains };
@@ -14,6 +15,7 @@ export { ancestries, people, trades, villains };
 export const TEXTS = {
   name: 'Name', occupation: 'Profession', doing: 'Doing', greeting: 'Says first',
   height: 'Height', build: 'Build', years: 'Years', face: 'Face', eyes: 'Eyes', hair: 'Hair', clothes: 'Clothes', grooming: 'Cleanliness', smell: 'Smells of', look: 'Stands out',
+  weapons: 'Weapons', armour: 'Armour', languages: 'Languages',
   voice: 'Voice', habit: 'Habit',
   trait: 'Good side', flaw: 'Bad side', past: 'Past', bond: 'Close to', want: 'Wants', secret: 'Secret', fear: 'Fears',
   reason: 'Why here', carries: 'Carries',
@@ -100,6 +102,15 @@ export function rollNpc(params = {}) {
     return `${Math.floor(inches / 12)} ft ${inches % 12} in, ${tallness(roll)} for ${article(ancestry.name)} ${ancestry.name.toLowerCase()}`;
   };
   const yearsOf = (roll) => `${between(looks.spans[age.id].map((part) => part * body.lifespan), roll)} years old, ${choose('years', looks.years, suits).text}`;
+  const statblock = trade.blocks[people.powers.indexOf(power)];
+  const kit = gear.blocks[statblock];
+  const languagesOf = () => {
+    const mix = (key, list) => shuffle(seed, `${slot}:${key}:${turn('languages')}`, list);
+    const first = gear.spoken[ancestry.id] ?? mix('neighbours', gear.neighbours)[0];
+    const others = mix('learned', [...gear.neighbours, ...gear.learned]).filter((name) => name !== first);
+    const known = ['Common', first, ...others.slice(0, Math.max(0, kit.languages - 2)), ...(kit.tongue ? [kit.tongue] : [])];
+    return `${known.slice(0, -1).join(', ')} and ${known.at(-1)}, ${choose('languages', gear.speech)}`;
+  };
   const rolled = {
     name: () => naming[villain ? choose('naming', ['plain', 'known', 'titled'], undefined, 'name') : 'person'](),
     occupation: () => job.name,
@@ -113,6 +124,9 @@ export function rollNpc(params = {}) {
     grooming: () => choose('grooming', looks.grooming),
     smell: () => choose('smell', [...looks.workSmells[trade.id], ...looks.smells]),
     look: () => choose('look', share('look', looks.looks)),
+    weapons: () => choose('weapons', kit.weapons),
+    armour: () => choose('armour', kit.armour),
+    languages: languagesOf,
     doing: () => choose('doing', villain ? villains.doing : [...trade.doing, ...details.doing]),
     greeting: () => choose('greeting', mood.greets),
     voice: () => choose('voice', share('voice', details.voices)),
@@ -132,14 +146,17 @@ export function rollNpc(params = {}) {
 
   const { they, are } = pronouns.words;
   const kind = [text.build, age.id === 'adult' ? null : age.name.toLowerCase()].filter(Boolean).join(', ');
+  // Armour goes under the clothes, and anything hidden is for the DM to know.
+  const worn = kit.hidden || /^none\b/i.test(text.armour) ? text.clothes : `${text.clothes}, over ${text.armour}`;
+  const armed = kit.hidden || /^none\b/i.test(text.weapons) ? '' : ` ${capital(they)} ${are} carrying ${text.weapons}.`;
   const label = ({ id, name }) => ({ id, name });
   const npc = {
     seed, short: shorten(text.name), ...text,
     role: label(role), type: type && label(type), ancestry: label(ancestry), pronouns: label(pronouns), age: label(age), origin: label(origin), trade: label(trade), power: label(power),
     mood: { ...label(mood), text: render(mood.text, pronouns.words) },
     // Ready to read out.
-    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${text.clothes}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
-    statblock: trade.blocks[people.powers.indexOf(power)],
+    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${worn}.${armed} ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
+    statblock,
   };
   return { npc, raw };
 }

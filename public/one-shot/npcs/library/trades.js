@@ -1,5 +1,5 @@
-// What somebody does for a living. It decides what they are busy with, carry, wear and smell of, and `blocks` has their stat block
-// for harmless, capable and dangerous. Anybody can have any of the `occupations`.
+// What somebody does for a living. It decides what they are busy with, carry, wear and smell of, and `blocks` has the stat blocks
+// of a villain: harmless, capable and dangerous. Everybody else's are in gear.js. Anybody can have any of the `occupations`.
 export default [
   { id: 'craft', name: 'A craft or shop', blocks: ['Commoner', 'Guard', 'Veteran'],
     occupations: ['blacksmith', 'clockmaker', 'innkeeper', 'travelling merchant', 'cobbler', 'candlemaker', 'locksmith', 'toymaker', 'wig maker', 'baker', 'wheelwright', 'tailor', 'pie seller', 'royal pastry cook', 'cheese maker', 'cider maker', 'brewer', 'tinker', 'knife grinder', 'stonemason', 'spell-component seller', 'glassblower', 'spice trader', 'bookbinder', 'cook', 'ship\'s cook', 'travelling salesperson', 'wrongly convicted baker'],

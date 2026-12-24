@@ -78,7 +78,7 @@ Everything is in `public/npcs/library/`. Add an entry and reload. Restart the se
 - `trades.js`: kinds of work. Each decides what somebody is busy with, carries and can offer, and their three stat blocks.
 - `drives.js`: a want, a secret and a fear that make one story.
 - `looks.js`: height, build, years, face, eyes, hair, clothes, cleanliness, smell and what stands out. Heights and lifespans are set for each ancestry, and some clothes and smells for each trade.
-- `details.js`: voices, habits and the rest. `ages` limits an entry to those ages.
+- `details.js`: what anybody might be doing, voices, habits and the rest. `ages` limits an entry to those ages.
 - `villains.js`: kinds of villain, and what they do and offer.
 
 Write `{{they}}`, `{{their}}` and so on for whoever it is about. After giving a trade a new stat block, run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).

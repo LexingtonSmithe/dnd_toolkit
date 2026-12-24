@@ -39,6 +39,7 @@ test('the library is consistent', () => {
   }
   for (const { id } of ancestries) assert.ok(looks.bodies[id], id);
   for (const { id } of trades) assert.ok(looks.workClothes[id] && looks.workSmells[id], id);
+  for (const { doing } of trades) assert.equal(new Set([...doing, ...details.doing]).size, doing.length + details.doing.length);
   for (const { want } of Object.values(drives).flat()) assert.match(want, /^to /);
   const names = [...ancestries, villainNames].flatMap((a) => [a.she, a.he, a.any].flatMap((list) => list ?? []));
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) < i), []);

@@ -1,6 +1,6 @@
 // The page draws who the generator makes. The rules are all in npcs/, which the API runs too.
 import {
-  bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, say, section, setupMenu, setupMode, setupShortcuts, store, titleField,
+  bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts, store, titleField,
 } from './kit/kit.js';
 import { rollNpc, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
@@ -9,7 +9,7 @@ import { ATTRIBUTION } from './statblocks.js';
 import { blockFor } from './equip.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
-import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
 import { printBoxes, ROWS as PRINT_ROWS } from './layout.js';
 
 // The rows beside the name. What they work in follows from their profession.
@@ -228,9 +228,8 @@ function render() {
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
 
-function showPrint() {
-  openPrint({ boxes: printBoxes(sheet, notes()), rows: PRINT_ROWS, key: 'print-layout' });
-}
+const toPrint = () => ({ boxes: printBoxes(sheet, notes()), rows: PRINT_ROWS, key: 'print-layout' });
+const showPrint = () => openPrint(toPrint());
 
 function startPrint() {
   history.pushState(null, '', `${location.search}${PRINT_HASH}`);
@@ -259,6 +258,7 @@ setupMode(document.getElementById('mode'), document.getElementById('other-mode')
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify({ ...npc, statblock: blockFor(npc), attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
+  png: () => savePicture(() => printPicture(toPrint()), npc.name),
   markdown: () => saveFile(toMarkdown(npc, blockFor(npc), ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));

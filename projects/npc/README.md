@@ -20,8 +20,8 @@ npm test
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
-- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. The layout is used for everybody until the browser tab is closed.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
+- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side. The layout is used for everybody until the browser tab is closed.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
 Links and saved people store a seed and your changes, so changing the library can change who an old link shows. Locked lines don't change.
 

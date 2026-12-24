@@ -9,7 +9,7 @@
 .party select { width: 5.5rem; }
 
 /* The numbers under the title */
-.boxes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+.boxes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 .boxes .box { align-content: space-between; gap: 0.2rem; }
 .boxes dd { width: 100%; font-size: 1.6rem; }
 
@@ -19,7 +19,6 @@
 .stack { display: grid; gap: 0.7rem; align-content: start; }
 .swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; }
 .swap select { flex: 1; min-width: 12rem; max-width: 34rem; }
-.swap p:first-of-type { margin-left: auto; }
 .read u { text-underline-offset: 0.2em; }
 .read p + p { margin-top: 0.7rem; }
 .rule { border: 2px solid var(--fore); padding: 0.4rem 0.6rem; }
@@ -55,7 +54,6 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .person { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 700px) {
-  .swap p:first-of-type { margin-left: 0; }
   .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
@@ -63,6 +61,7 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .title { flex-wrap: wrap; }
   .naming { flex-basis: 100%; }
   .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .boxes .box:nth-child(2) { grid-column: 1 / -1; order: 1; } /* the threat has the longest names */
   .person { grid-template-columns: minmax(0, 1fr); }
 }
 @media print {

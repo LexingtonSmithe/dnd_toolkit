@@ -33,7 +33,7 @@ const fight = ({ encounter: e, villainRole }) => [
 ];
 
 // What to say, what happens, then who is there.
-const room = (r, ...parts) => [`## ${r.number}. ${r.name}`, `*About ${r.minutes} minutes.*`, ...parts.flat(), ...(r.hazards ?? []).map((h) => lead(`${h.trap ? 'Trap' : 'Hazard'}, ${h.name}`, capital(h.effect))), ...(r.scene ? [`### ${r.scene.name}`, r.scene.text] : [])];
+const room = (r, ...parts) => [`## ${r.number}. ${r.name}`, ...parts.flat(), ...(r.hazards ?? []).map((h) => lead(`${h.trap ? 'Trap' : 'Hazard'}, ${h.name}`, capital(h.effect))), ...(r.scene ? [`### ${r.scene.name}`, r.scene.text] : [])];
 
 export function toMarkdown(o) {
   const [entrance, challenge, setback, climax, ending] = o.rooms;
@@ -43,7 +43,7 @@ export function toMarkdown(o) {
   const { tactic, specialRule, threat } = climax.encounter;
   return `${[
     `# ${o.title}`,
-    `Level ${settings.level}, ${settings.partySize} players. ${setup.setting.name}. ${setup.faction.name}. ${setup.tone.name}. ${setup.hazard.id === 'none' ? 'No hazard' : setup.hazard.name}. Usual DC ${difficulty.dc}.`,
+    `Level ${settings.level}, ${settings.partySize} players. ${setup.setting.name}. ${setup.faction.name}. ${setup.hazard.id === 'none' ? 'No hazard' : setup.hazard.name}. Usual DC ${difficulty.dc}.`,
     '## Script', '### Intro script', read(scripts.intro),
       '### The premise', lead('The plot', setup.premise.plot), lead('How it starts', setup.premise.start), lead('Where', setup.premise.route), lead('The reward', setup.premise.reward),
       '### Outro if they win', read(scripts.outro.success), '### Outro if they lose', read(scripts.outro.failure),

@@ -11,7 +11,7 @@ import { statBlock } from './statblock.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
-  Story: ['goal', 'setting', 'faction', 'villain', 'tone', 'hazard', 'hook', 'time'],
+  Story: ['goal', 'setting', 'faction', 'villain', 'hazard', 'hook', 'time'],
   Rooms: ['challenge', 'reward'],
 };
 const FIELDS = Object.values(GROUPS).flat();
@@ -100,6 +100,7 @@ const begins = () => `${shot.title} begins. The party is ${shot.setup.patron.nam
 
 function openAddress() {
   const query = Object.fromEntries(new URLSearchParams(location.search));
+  delete query.tone; // older links can still have one
   setForm(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -191,7 +192,6 @@ function header() {
       lock('Goal', 'goal', setup.goal.name, setup.goal.id),
       lock('Setting', 'setting', setup.setting.name, setup.setting.id),
       lock('Enemies', 'faction', setup.faction.name, setup.faction.id),
-      lock('Tone', 'tone', setup.tone.name, setup.tone.id),
       lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id),
       lock('Hazard', 'hazard', setup.hazard.name, setup.hazard.id)),
     numbers());
@@ -199,11 +199,10 @@ function header() {
 
 // The numbers behind every room. The first two can be changed on the spot.
 function numbers() {
-  const { settings, difficulty, rooms } = shot;
-  const minutes = rooms.reduce((total, room) => total + room.minutes, 20); // with time for the scripts
+  const { settings, difficulty } = shot;
   const change = (label, name, value) => el('div', { className: 'box' }, el('dt', { textContent: label }), el('dd', {}, quickSelect(label, name, value)));
   return el('dl', { className: 'boxes' }, change('Danger', 'danger', settings.danger),
-    change('Threat', 'threat', settings.threat.id), box('Usual DC', difficulty.dc), box('Hours', Math.ceil(minutes / 30) / 2));
+    change('Threat', 'threat', settings.threat.id), box('Usual DC', difficulty.dc));
 }
 
 function premiseBox() {
@@ -236,7 +235,7 @@ function swap(room) {
     }
   });
   another.dataset.new = room.key;
-  return el('div', { className: 'swap' }, select, another, el('p', { textContent: `About ${room.minutes} minutes` }));
+  return el('div', { className: 'swap' }, select, another);
 }
 
 // What to say goes on the left, and everything else about the room on the right.

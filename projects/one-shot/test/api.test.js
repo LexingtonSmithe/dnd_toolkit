@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, traps, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, traps, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
@@ -34,7 +34,7 @@ test('data tables are consistent', () => {
       assert.ok(CR_XP[block.cr], `${m.name} CR ${block.cr}`);
     }
   }
-  for (const list of [factions, goals, hooks, settings, tones, challenges, npcs.villains, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
+  for (const list of [factions, goals, hooks, settings, challenges, npcs.villains, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
   for (const { items, allyBlock } of Object.values(levels)) {
     assert.ok(statblock(allyBlock));
     for (const [rarity, count] of Object.entries(items)) assert.ok(treasure[rarity].items.length > count);
@@ -54,7 +54,7 @@ test('every stat block is complete', () => {
 test('every placeholder in the library is filled in', () => {
   const shots = [];
   const each = (key, list, extra) => { for (const { id } of list) shots.push(oneShot({ [key]: id, ...extra })); };
-  each('setting', settings); each('goal', goals); each('hook', hooks); each('tone', tones); each('faction', factions);
+  each('setting', settings); each('goal', goals); each('hook', hooks); each('faction', factions);
   each('guardianPick', rooms.guardianTactics); each('challengePick', challenges); each('setbackPick', rooms.setbacks);
   each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', npcs.villains);
   for (let i = 0; i < 40; i++) shots.push(oneShot({ seed: `fill${i}`, rerolls: { villain: i, title: i } }));
@@ -134,7 +134,7 @@ test('locking what was rolled changes nothing', () => {
     const extra = { seed: `lock${i}`, rerolls: { hazard: i % 7, challenge: i % 13, reward: i % 11 } };
     const rolled = oneShot(extra);
     const pins = {
-      ...Object.fromEntries(['setting', 'faction', 'goal', 'tone'].map((k) => [k, rolled.setup[k].id])),
+      ...Object.fromEntries(['setting', 'faction', 'goal'].map((k) => [k, rolled.setup[k].id])),
       villain: rolled.setup.villain.type.id, hook: rolled.rooms[0].hook.id,
       time: rolled.rooms[0].time.id, hazard: rolled.setup.hazard.id,
       challenge: rolled.rooms[1].type, reward: rolled.rooms[4].type,
@@ -482,4 +482,15 @@ test('the room says how many enemies there are', () => {
     const { group, enemies } = generateEncounter({ seed: 'n', level: 5, partySize: 4, danger: 'moderate', threat: 'balanced', faction: id, role });
     for (const { name, count } of enemies) assert.ok(group.includes(count > 1 ? `${count} ` : name), group);
   }
+});
+
+test('every goal has its own outros', () => {
+  for (const { id, win, lose, fate } of goals) for (const setting of ['harbour-ship', 'prison']) {
+    const { scripts: { outro }, setup } = oneShot({ goal: id, setting });
+    const filled = (text) => text.replaceAll('{{villain}}', setup.villain.name).replaceAll('{{patron}}', setup.patron.name);
+    assert.ok(Object.keys(scripts.outro.failure).includes(fate), id);
+    assert.ok(outro.success.includes(filled(win)) && outro.failure.includes(filled(lose)), id);
+    assert.doesNotMatch(outro.success + outro.failure, /\{\{|undefined/, id);
+  }
+  for (const fate of Object.keys(scripts.outro.failure)) assert.ok(goals.some((g) => g.fate === fate), fate);
 });

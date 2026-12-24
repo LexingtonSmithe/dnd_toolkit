@@ -13,10 +13,9 @@ import statblocks from './library/statblocks.js';
 import descriptions from './library/descriptions.js';
 import threats from './library/threats.js';
 import times from './library/times.js';
-import tones from './library/tones.js';
 import treasure from './library/treasure.js';
 
-export { factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, tones, traps, treasure };
+export { factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, traps, treasure };
 
 const blocks = new Map(statblocks.map((block) => [block.name, block]));
 export const statblock = (name) => blocks.get(name);

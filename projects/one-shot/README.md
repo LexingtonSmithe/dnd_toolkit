@@ -16,7 +16,7 @@ npm test
 ## The site
 
 - **Generate** makes a new one. Anything picked under Choices, or locked, is kept.
-- **Lock** keeps the goal, setting, enemies, tone, villain or hazard when you generate again. The hook, the time of day and the type of room 2 or 5 can be fixed under Choices.
+- **Lock** keeps the goal, setting, enemies, villain or hazard when you generate again. The hook, the time of day and the type of room 2 or 5 can be fixed under Choices.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
 - **Tabs**: the first is the script, with the intro, both outros, the premise and the quest giver. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
@@ -76,6 +76,7 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 - Nobody wants or hides anything that isn't in the story. `stakes.js` has the quest giver's side: a line for the intro, a want, a secret and the room where it turns up. Each social challenge in `rooms.js` has a `person` with their own, and `npcs.js` has the villain's.
 - `trap: true` on a setback means somebody set it, so it always comes with one from `traps.js`. Those have to work in every setting.
 - One hazard runs through the whole one-shot. In `hazards.js`, `seen` has a line for each of rooms 1 to 4. Weather is only felt in the rooms listed under a setting's `outdoors`, and only heard in the others. With `traps`, room 3 and one or two others each get a different trap. `none` leaves it out and is never rolled. Setbacks that mention `{{hazard}}` have `calm` wording for that.
+- Each goal in `goals.js` has its own `win` and `lose` for the outros. `fate` says what losing does to the party (`die`, `watch` or `live`), and `scripts.js` has an outro for each.
 - `not` on a challenge or setback lists the settings where it couldn't happen.
 - `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it.
 - For a new enemy, add a line about it to `descriptions.js`, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.

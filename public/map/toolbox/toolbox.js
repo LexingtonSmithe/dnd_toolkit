@@ -376,9 +376,12 @@ function setLook({ pattern, ...distances }) {
 
 const NOW_KEY = 'toolbox-map'; // the map on the page, so that it is still there next time
 const SAVED_KEY = 'toolbox-saved';
-let savedMaps = recall(SAVED_KEY); // as { id, name, summary, map }, newest first, with each map as the text of a file
-if (!Array.isArray(savedMaps)) savedMaps = [];
-savedMaps = savedMaps.filter((one) => typeof one?.id === 'string' && typeof one.map === 'string');
+/** What is saved, as { id, name, summary, map }, newest first, with each map as the text of a file. Leaves out anything damaged. */
+function readSaved() {
+  const saved = recall(SAVED_KEY);
+  return Array.isArray(saved) ? saved.filter((one) => typeof one?.id === 'string' && typeof one.map === 'string') : [];
+}
+let savedMaps = readSaved();
 let isWarned = false;
 
 const shownTitle = () => title || 'Untitled map';
@@ -411,8 +414,7 @@ function save() {
   const id = savedAs ?? newSeed();
   const entry = { id, name: shownTitle(), summary: `${state.width} by ${state.height}, ${count} ${count === 1 ? 'room' : 'rooms'}`, map: asText() };
   // The latest is first, as another tab may have saved something since.
-  const others = recall(SAVED_KEY);
-  if (Array.isArray(others)) savedMaps = others;
+  savedMaps = readSaved();
   if (!writeSaved([entry, ...savedMaps.filter((other) => other.id !== id)])) return;
   savedAs = id;
   remember();

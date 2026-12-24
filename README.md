@@ -16,11 +16,20 @@ npm test
 `public/one-shot/`, `encounter/`, `npc/`, `map/`, `character/` and `kit/` are copies. **Don't change them here.** Change the tool in its own project, then:
 
 ```
+npm run sync           # copies everything that has changed, and runs every project's tests
+```
+
+The projects have to be in the folder beside this one. It copies the encounter, NPC and map makers into the one-shot maker, then every tool into here. It never pulls, commits or pushes, and it stops before copying anything if:
+
+- a project is missing commits from its branch on GitHub or the main one, as an old copy would replace a newer one. Pull or merge first.
+- `public/kit/` isn't the same in the one-shot, encounter and NPC makers. Copy the right version across. The map maker's has changes of its own, so it isn't checked.
+
+For only the last step, without the checks:
+
+```
 npm run update-tools   # copies what has changed
 npm run check-tools    # only says what would change
 ```
-
-The projects have to be in the folder beside this one. Nothing in them is changed. The one-shot maker has copies of its own of the encounter, NPC and map makers, so after changing one of those, run its `update-encounters`, `update-npcs` or `update-maps` before this.
 
 ## Adding a tool
 

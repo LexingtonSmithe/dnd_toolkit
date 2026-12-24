@@ -8,13 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOOLS } from '../public/toolkit/tools.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const KIT_FROM = 'rapid_one_shot_maker'; // the front page has the same look as the tools
+export const KIT_FROM = 'rapid_one_shot_maker'; // the front page has the same look as the tools
 const RESERVED = ['kit', 'toolkit'];
 const TEXT = /\.(html|js|css|svg|txt|json)$/;
 const SKIP = ['_headers']; // for a whole site, so the toolkit has its own
 
 /** Beside this folder or any above it, as a git worktree sits inside the project it belongs to. */
-function findProject(name) {
+export function findProject(name) {
   for (let folder = resolve(ROOT); folder !== dirname(folder); folder = dirname(folder)) {
     const project = join(dirname(folder), name);
     if (existsSync(project)) return project;
@@ -27,7 +27,7 @@ const list = (folder) => (existsSync(folder)
   : []);
 
 /** A folder's files, as { name: contents }. */
-const readAll = (folder) => new Map(list(folder).map((name) => {
+export const readAll = (folder) => new Map(list(folder).map((name) => {
   const body = readFileSync(join(folder, name));
   return [name, TEXT.test(name) ? Buffer.from(body.toString('utf8').replaceAll('\r\n', '\n')) : body];
 }));

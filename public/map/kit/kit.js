@@ -217,11 +217,14 @@ export function recall(key) {
   }
 }
 
+/** Whether something kept in this browser can be listed. A damaged entry would stop the whole page. */
+const isSaved = (entry) => typeof entry?.name === 'string' && Boolean(entry.query) && typeof entry.query === 'object';
+
 /** Saved links, as { name, summary, query }, listed in #saved. */
 export function createSaved(key) {
   const read = () => {
     const saved = recall(key);
-    return Array.isArray(saved) ? saved : [];
+    return Array.isArray(saved) ? saved.filter(isSaved) : [];
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const write = (saved) => {
@@ -238,7 +241,7 @@ export function createSaved(key) {
         if (write(read().filter((other) => !same(other.query, entry.query)))) draw();
       });
       return el('li', {},
-        el('a', { href: `?${new URLSearchParams(entry.query)}` }, el('b', { textContent: entry.name }), el('span', { textContent: entry.summary })),
+        el('a', { href: `?${new URLSearchParams(entry.query)}` }, el('b', { textContent: entry.name }), el('span', { textContent: entry.summary ?? '' })),
         remove);
     }));
   };

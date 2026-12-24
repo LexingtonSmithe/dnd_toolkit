@@ -49,7 +49,7 @@ export const TOOLS = [
     id: 'character',
     name: 'Character',
     summary: 'Roll a character, keep the parts you like and level them up.',
-    project: 'random_char_generator',
+    project: 'rapid_char_maker',
     saved: [{ key: 'saved-characters' }],
     // The others keep this in another format under the same name, so each would lose the other's choice.
     replace: [['print.js', "'print-borders';", "'print-borders-character';"]],

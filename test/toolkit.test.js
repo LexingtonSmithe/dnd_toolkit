@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TOOLS } from '../public/toolkit/tools.js';
 import { adapt, adaptPage, checkTools, modulesOf } from '../scripts/update-tools.js';
+import { behind, differences } from '../scripts/sync.js';
 import { createServer } from '../src/server.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -102,4 +105,35 @@ test('the server has every page, adds a missing slash, and has nothing else', as
   assert.deepEqual([moved.status, moved.headers.get('location')], [307, '/npc/?seed=a']);
   for (const path of ['/nope', '/_headers', '/..%2fpackage.json', '//example.com']) assert.equal((await fetch(site + path, { redirect: 'manual' })).status, 404, path);
   assert.equal((await fetch(site, { method: 'POST' })).status, 405);
+});
+
+test('files that were added, removed or changed are all differences', () => {
+  const folder = (entries) => new Map(Object.entries(entries).map(([name, text]) => [name, Buffer.from(text)]));
+  assert.deepEqual(differences(folder({ same: 'a', changed: 'a', removed: '' }), folder({ same: 'a', changed: 'b', added: '' })), ['added', 'changed', 'removed']);
+  assert.deepEqual(differences(folder({ same: 'a' }), folder({ same: 'a' })), []);
+});
+
+test('a project that is missing commits is noticed, on its own branch and behind the main one', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'toolkit-'));
+  try {
+    const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'pipe' });
+    const [hub, mine, theirs] = ['hub', 'mine', 'theirs'].map((name) => join(folder, name));
+    git(folder, 'init', '--bare', '-b', 'main', hub);
+    git(folder, 'clone', hub, theirs);
+    git(theirs, 'checkout', '-B', 'main');
+    git(theirs, 'commit', '--allow-empty', '-m', 'one');
+    git(theirs, 'push', 'origin', 'main');
+    git(folder, 'clone', hub, mine);
+    assert.deepEqual(await behind(mine), { missing: [], isChecked: true });
+    git(theirs, 'commit', '--allow-empty', '-m', 'two');
+    git(theirs, 'push', 'origin', 'main');
+    assert.deepEqual((await behind(mine)).missing, ['1 behind its branch on GitHub', '1 behind origin/main']);
+    git(mine, 'checkout', '-b', 'feature');
+    assert.deepEqual((await behind(mine)).missing, ['1 behind origin/main']);
+    git(mine, 'merge', 'origin/main');
+    git(mine, 'commit', '--allow-empty', '-m', 'three');
+    assert.deepEqual((await behind(mine)).missing, []); // being ahead is fine
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
 });

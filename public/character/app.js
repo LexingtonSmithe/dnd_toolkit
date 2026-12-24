@@ -891,10 +891,13 @@ function render() {
 
 // ---------- Saved characters ----------
 
+// Leaves out anything damaged, which would stop the whole page.
+const isSaved = (entry) => typeof entry?.name === 'string' && Boolean(entry.query) && typeof entry.query === 'object';
+
 function readSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY));
-    return Array.isArray(saved) ? saved : [];
+    return Array.isArray(saved) ? saved.filter(isSaved) : [];
   } catch {
     return [];
   }
@@ -915,7 +918,7 @@ function renderSaved() {
   document.getElementById('saved').hidden = !saved.length;
   document.getElementById('saved-list').replaceChildren(...saved.map((entry) => {
     const link = el('a', { href: `?${new URLSearchParams(entry.query)}` },
-      el('b', { textContent: entry.name }), el('span', { textContent: entry.summary }));
+      el('b', { textContent: entry.name }), el('span', { textContent: entry.summary ?? '' }));
     const remove = el('button', { type: 'button', textContent: 'Remove', 'aria-label': `Remove ${entry.name}` });
     remove.addEventListener('click', () => {
       const key = JSON.stringify(entry.query);

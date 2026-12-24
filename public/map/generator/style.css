@@ -1,4 +1,0 @@
-/* Only what is particular to this page. The shared look is in kit/kit.css. */
-.commands a { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.25rem 1.25rem; color: var(--back); text-decoration: none; }
-.commands a:is(:hover, :focus-visible) { background: var(--back); color: var(--fore); }
-#sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }

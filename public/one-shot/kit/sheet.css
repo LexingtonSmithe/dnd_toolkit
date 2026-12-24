@@ -1,0 +1,34 @@
+/* How a sheet fits different screens, and paper if it is printed with the browser's own command.
+   Turned off while laying out a print, where print.css takes over. */
+@media screen {
+  body { font-weight: 700; }
+  dt { font-weight: 750; }
+}
+@media screen and (max-width: 1300px) { #sheet header { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 850px) {
+  .layout { padding: 1rem 0.75rem 2rem; }
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel, .locks { grid-template-columns: minmax(0, 1fr); }
+  .tabs button { flex: 1; padding-inline: 0.25rem; }
+  .prompt { padding-inline: 0.75rem; }
+  .commands button { padding-inline: 0.6rem; }
+}
+@media screen and (max-width: 600px) {
+  .window, #sheet header { padding-inline: 0.6rem; }
+  section.window > h2, section.window > h3, #choices > summary { left: 0.25rem; padding-inline: 0.35rem; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .commands button { padding-inline: 0.3rem; }
+}
+
+/* Paper: every tab, one after another, always black on white */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root { color-scheme: light; --back: #fff; --fore: #000; font-size: 10px; }
+  form, .menu, .tabs, .lock, .bracketed, #new-name, #saved, .screen-only { display: none !important; }
+  .layout { display: block; max-width: none; padding: 0; }
+  #sheet header, .locks dd { min-height: 0; }
+  .locks dd:not(:has(button)) { padding-right: 0; }
+  .panel, .panel[hidden] { display: grid !important; }
+  .window { break-inside: avoid; }
+  * { print-color-adjust: exact; }
+}

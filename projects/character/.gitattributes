@@ -1,3 +1,0 @@
-# Text files use LF everywhere, on Windows too.
-* text=auto eol=lf
-*.woff2 binary

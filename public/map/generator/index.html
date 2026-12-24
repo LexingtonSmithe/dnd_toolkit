@@ -6,15 +6,33 @@
   <title>Map generator - Rapid Map Maker</title>
   <meta name="description" content="Generate a battle map for D&amp;D, then change it by hand: move walls, add doors, stairs and slopes, and print it.">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/map/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/kit/kit.css">
-  <link rel="stylesheet" href="/maps/maps.css">
-  <link rel="stylesheet" href="/generator/style.css">
+  <link rel="stylesheet" href="/kit/sheet.css">
+  <link rel="stylesheet" href="/map/maps/maps.css">
+  <link rel="stylesheet" href="/map/generator/style.css">
   <script src="/kit/theme.js"></script>
-  <script type="module" blocking="render" src="/generator/app.js"></script>
+  <script type="module" blocking="render" src="/map/generator/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/map/maps/panel.js">
+  <link rel="modulepreload" href="/map/toolbox/paper.js">
+  <link rel="modulepreload" href="/map/maps/map-editor.js">
+  <link rel="modulepreload" href="/map/maps/map-file.js">
+  <link rel="modulepreload" href="/map/maps/map-svg.js">
+  <link rel="modulepreload" href="/map/maps/map.js">
+  <link rel="modulepreload" href="/map/maps/params.js">
+  <link rel="modulepreload" href="/map/maps/random.js">
+  <link rel="modulepreload" href="/map/toolbox/draw.js">
+  <link rel="modulepreload" href="/map/toolbox/floor.js">
+  <link rel="modulepreload" href="/map/maps/map-lines.js">
+  <link rel="modulepreload" href="/map/maps/map-edit.js">
+  <link rel="modulepreload" href="/map/maps/map-kinds.js">
+  <link rel="modulepreload" href="/map/toolbox/things.js">
 </head>
 <body>
+  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/" aria-current="page">Map</a><a href="/character/">Character</a></nav>
   <header class="menu">
     <div class="commands">
       <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
@@ -29,7 +47,7 @@
         </div>
       </div>
       <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
-      <a href="/">Map maker</a>
+      <a href="/map/">Map maker</a>
       <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
     </div>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>

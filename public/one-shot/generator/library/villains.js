@@ -1,4 +1,4 @@
-// Villains. Everything else about them, such as their looks and voice, is from the NPC maker, in public/npcs/, which only makes ordinary people.
+// Villains. Everything else about them, such as their looks and voice, is from the NPC maker, in public/npc/npcs/, which only makes ordinary people.
 export default {
   // The kinds of villain. `why` is why they want what the quest is about. It follows the goal, and has to suit any of them.
   types: [

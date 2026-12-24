@@ -13,7 +13,6 @@ import progression, {
 import officialSpells from './library/spells.js';
 import recipes, { coreRecipes, recipeDuration } from './library/recipes.js';
 
-const MAX_TEXT_LENGTH = 64;
 const SPELL_CHOICES = ['random', 'optimal', 'none'];
 
 // Recipes go in among the 1st-level spells. The official ones stay in the order they were,
@@ -308,41 +307,4 @@ function createSpellList({
   };
 }
 
-// Checks raw query values and turns them into options for createSpellList.
-function readSpellListOptions(query) {
-  const read = (key) => {
-    const value = query[key];
-    if (value === undefined || value === '') return undefined;
-    if (typeof value !== 'string' || value.length > MAX_TEXT_LENGTH) {
-      throw new OptionError(`${key} must be text of ${MAX_TEXT_LENGTH} characters or fewer`);
-    }
-    return value;
-  };
-  const readNumber = (key, min, max) => {
-    const value = read(key);
-    if (value === undefined || !/^[+-]?\d{1,2}$/.test(value.trim()) || Number(value) < min || Number(value) > max) {
-      throw new OptionError(`${key} must be a whole number from ${min} to ${max}`);
-    }
-    return Number(value) || 0; // so that -0 becomes 0
-  };
-
-  const className = read('class');
-  if (!className) throw new OptionError('Choose a class');
-  const charClass = classes.find((entry) => entry.name === className);
-  if (!charClass) throw new OptionError(`Unknown class: ${className}`);
-  const subclass = read('subclass');
-  if (subclass && !charClass.subclasses.includes(subclass)) throw new OptionError(`Unknown ${className} subclass: ${subclass}`);
-  const level = readNumber('level', 1, MAX_LEVEL);
-  if (subclass && level < charClass.subclass_level) {
-    throw new OptionError(`${className}s choose a subclass at level ${charClass.subclass_level}`);
-  }
-  return {
-    class: className,
-    subclass,
-    level,
-    modifier: readNumber('modifier', -5, 10),
-    seed: read('seed'),
-  };
-}
-
-export { SPELL_CHOICES, createSpellList, freeSpellList, learnCantrips, racialSpells, readSpellListOptions };
+export { SPELL_CHOICES, createSpellList, freeSpellList, learnCantrips, racialSpells };

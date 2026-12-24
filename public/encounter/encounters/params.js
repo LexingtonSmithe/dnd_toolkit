@@ -51,7 +51,7 @@ const READ = {
   enemies(_, value) {
     const pairs = readPairs(value, (id) => creatures.has(id), 1, MOST_OF_ONE);
     if (pairs && pairs.length <= MOST_KINDS) return pairs.map(([id, count]) => ({ id, count }));
-    throw new Error(`Use enemy:count pairs, such as goblin:4,bugbear:1. Up to ${MOST_KINDS} kinds, and ${MOST_OF_ONE} of each. The ids are in /api/v1/options.`);
+    throw new Error(`Use enemy:count pairs, such as goblin:4,bugbear:1. Up to ${MOST_KINDS} kinds, and ${MOST_OF_ONE} of each.`);
   },
   text({ max, pattern }, value) {
     if (value.length <= max && (!pattern || pattern.test(value))) return value;
@@ -86,8 +86,3 @@ export function parseEncounter({ faction, ...input }) {
   if (Object.keys(fields).length) throw new ParamError(fields);
   return out;
 }
-
-export const describeEncounter = () => Object.fromEntries(Object.entries(SCHEMA).map(([key, { pattern: _pattern, fallback, ...rule }]) => [key, {
-  ...rule, default: fallback ?? null,
-  ...(rule.type === 'enemies' && { options: [...creatures.values()].map(({ id, name, cr }) => ({ id, name, cr })) }),
-}]));

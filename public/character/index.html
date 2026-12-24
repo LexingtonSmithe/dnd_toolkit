@@ -6,15 +6,64 @@
   <title>Rapid Character Maker</title>
   <meta name="description" content="Roll a random D&amp;D character, keep the parts you like, reroll the rest and level them up.">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="sheet.css" id="sheet-styles">
-  <link rel="stylesheet" href="print.css" id="print-styles" media="not all">
-  <script src="theme.js"></script>
-  <script type="module" blocking="render" src="app.js"></script>
+  <link rel="icon" href="/character/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/character/style.css">
+  <link rel="stylesheet" href="/character/sheet.css" id="sheet-styles">
+  <link rel="stylesheet" href="/character/print.css" id="print-styles" media="not all">
+  <script src="/kit/theme.js"></script>
+  <script type="module" blocking="render" src="/character/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="modulepreload" href="/character/generator/builder.js">
+  <link rel="modulepreload" href="/character/generator/utils.js">
+  <link rel="modulepreload" href="/character/dice.js">
+  <link rel="modulepreload" href="/character/generator/character.js">
+  <link rel="modulepreload" href="/character/generator/levelup.js">
+  <link rel="modulepreload" href="/character/generator/library/titles.js">
+  <link rel="modulepreload" href="/character/generator/spellsummary.js">
+  <link rel="modulepreload" href="/character/glossary.js">
+  <link rel="modulepreload" href="/character/format.js">
+  <link rel="modulepreload" href="/character/markdown.js">
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/character/outstanding.js">
+  <link rel="modulepreload" href="/character/print.js">
+  <link rel="modulepreload" href="/character/generator/equipment.js">
+  <link rel="modulepreload" href="/character/generator/spellcasting.js">
+  <link rel="modulepreload" href="/character/generator/spelllist.js">
+  <link rel="modulepreload" href="/character/generator/choices.js">
+  <link rel="modulepreload" href="/character/generator/improvements.js">
+  <link rel="modulepreload" href="/character/generator/library/steps.js">
+  <link rel="modulepreload" href="/character/generator/library/advancement.js">
+  <link rel="modulepreload" href="/character/generator/library/names.js">
+  <link rel="modulepreload" href="/character/generator/library/spellcasting.js">
+  <link rel="modulepreload" href="/character/generator/library/races.js">
+  <link rel="modulepreload" href="/character/generator/library/subraces.js">
+  <link rel="modulepreload" href="/character/generator/library/classes.js">
+  <link rel="modulepreload" href="/character/generator/library/subclasses.js">
+  <link rel="modulepreload" href="/character/generator/library/backgrounds.js">
+  <link rel="modulepreload" href="/character/generator/library/alignments.js">
+  <link rel="modulepreload" href="/character/generator/library/appearances.js">
+  <link rel="modulepreload" href="/character/generator/spelltext.js">
+  <link rel="modulepreload" href="/character/generator/library/spellshorthand.js">
+  <link rel="modulepreload" href="/character/generator/library/spells.js">
+  <link rel="modulepreload" href="/character/generator/library/recipes.js">
+  <link rel="modulepreload" href="/kit/picture.js">
+  <link rel="modulepreload" href="/character/generator/library/equipment.js">
+  <link rel="modulepreload" href="/character/generator/library/corespells.js">
+  <link rel="modulepreload" href="/character/generator/library/choices.js">
+  <link rel="modulepreload" href="/character/generator/library/options.js">
+  <link rel="modulepreload" href="/character/generator/library/feats.js">
+  <link rel="modulepreload" href="/character/generator/library/expansions/index.js">
+  <link rel="modulepreload" href="/character/generator/library/exotic.js">
+  <link rel="modulepreload" href="/character/generator/library/shared.js">
+  <link rel="modulepreload" href="/character/generator/library/expansions/arcane.js">
+  <link rel="modulepreload" href="/character/generator/library/expansions/divine.js">
+  <link rel="modulepreload" href="/character/generator/library/expansions/martial.js">
+  <link rel="modulepreload" href="/character/generator/library/expansions/nature.js">
 </head>
 <body>
+  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/">Map</a><a href="/character/" aria-current="page">Character</a></nav>
   <header class="menu">
     <div class="commands" id="sheet-commands">
       <button type="submit" form="options" id="roll" aria-keyshortcuts="r"><u>R</u>oll</button>

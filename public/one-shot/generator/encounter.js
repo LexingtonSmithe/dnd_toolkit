@@ -1,7 +1,7 @@
-// The fights in a one-shot. How hard they are, and who is in them, comes from Rapid Encounter Maker.
+// The fights in a one-shot. How hard they are, and who is in them, comes from the encounter maker, in public/encounter/.
 import { byId, dangers, factions, groupBy, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
-import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf as everybodyIn } from '../encounters/encounter.js';
-import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../encounters/balance.js';
+import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf as everybodyIn } from '../../encounter/encounters/encounter.js';
+import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../../encounter/encounters/balance.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render } from './template.js';
 

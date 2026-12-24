@@ -1,7 +1,7 @@
-// The page draws who the generator makes. The rules are all in npcs/, which the API runs too.
+// The page draws who the generator makes. The rules are all in npcs/.
 import {
   bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts, store, titleField,
-} from './kit/kit.js';
+} from '../kit/kit.js';
 import { rollNpc, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
 import { capital, summary, WINDOWS } from './sheet.js';
@@ -9,7 +9,7 @@ import { ATTRIBUTION } from './statblocks.js';
 import { blockFor } from './equip.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
-import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { printBoxes, ROWS as PRINT_ROWS } from './layout.js';
 
 // The rows beside the name. What they work in follows from their profession.

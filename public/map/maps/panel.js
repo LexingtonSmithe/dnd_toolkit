@@ -1,5 +1,5 @@
 // The map maker as one part of a page. The page it is in looks after the address, and gives it a title to name files after.
-import { bracketButton, el, recall, saveFile, say, section, store } from '../kit/kit.js';
+import { bracketButton, el, recall, saveFile, say, section, store } from '../../kit/kit.js';
 import { makeEditable } from './map-editor.js';
 import { MapFileError } from './map-file.js';
 import { mapKey, toSvg } from './map-svg.js';

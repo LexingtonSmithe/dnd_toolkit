@@ -5,8 +5,8 @@
 //
 // print.css makes text the same size here as on paper, and the pages are then scaled up to fill the
 // screen. Measurements are all in pixels before scaling, so what is shown is what gets printed.
-import { el } from './dom.js';
-import { pictureOf, stylesInUse } from './picture.js';
+import { el } from '../kit/kit.js';
+import { pictureOf, stylesInUse } from '../kit/picture.js';
 
 const PAPER = { width: 793, height: 1122, margin: 38 }; // A4 with a 10mm margin
 const COLUMNS = 24;
@@ -738,7 +738,7 @@ document.getElementById('print-now').addEventListener('click', () => {
 });
 
 // The style of the boxes' borders is kept for every character, like the choice of dark or light mode.
-const BORDERS_KEY = 'print-borders';
+const BORDERS_KEY = 'print-borders-character'; // kept in another format than kit/print.js does
 const borders = document.getElementById('print-borders');
 
 function setBorders() {

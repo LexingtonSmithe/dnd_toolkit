@@ -1,14 +1,16 @@
 {
   "name": "dnd-toolkit",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
     "test": "node --test",
-    "sync": "node scripts/sync.js",
-    "update-tools": "node scripts/update-tools.js",
-    "check-tools": "node scripts/update-tools.js --check"
+    "pages": "node scripts/pages.js",
+    "ready-made-maps": "node scripts/ready-made-maps.js",
+    "statblocks:encounter": "node scripts/fetch-encounter-statblocks.js",
+    "statblocks:npc": "node scripts/fetch-npc-statblocks.js"
   }
 }

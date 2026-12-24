@@ -4,8 +4,8 @@ import {
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, savedFight, talks } from './encounter.js';
-import { spokenGroup } from '../encounters/encounter.js';
-import { generateNpc } from '../npcs/npc.js';
+import { spokenGroup } from '../../encounter/encounters/encounter.js';
+import { generateNpc } from '../../npc/npcs/npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 // Everybody in a one-shot, so that no two of them share a name or a look.

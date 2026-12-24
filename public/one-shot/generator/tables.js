@@ -12,7 +12,7 @@ import threats from './library/threats.js';
 import times from './library/times.js';
 import treasure from './library/treasure.js';
 import villains from './library/villains.js';
-import { dangers, factions } from '../encounters/encounter.js';
+import { dangers, factions } from '../../encounter/encounters/encounter.js';
 
 export { dangers, factions, goals, hazards, hooks, levels, scripts, settings, threats, times, traps, treasure, villains };
 

@@ -1,5 +1,5 @@
 // What can be printed, and where it starts. kit/print.js does the arranging.
-import { el } from './kit/kit.js';
+import { el } from '../kit/kit.js';
 
 // Where each kind of box starts. Widths are out of 24 columns.
 const SIZES = {

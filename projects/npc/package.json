@@ -1,8 +1,0 @@
-{
-  "name": "rapid-npc-maker",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=20.12" },
-  "scripts": { "start": "node src/server.js", "dev": "node --watch src/server.js", "test": "node --test", "statblocks": "node tools/fetch-statblocks.js" }
-}

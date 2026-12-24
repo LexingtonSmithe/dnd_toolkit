@@ -64,5 +64,3 @@ export function parseNpc(input) {
   if (Object.keys(fields).length) throw new ParamError(fields);
   return out;
 }
-
-export const describeNpc = () => Object.fromEntries(Object.entries(SCHEMA).map(([key, { pattern: _pattern, ...rule }]) => [key, rule]));

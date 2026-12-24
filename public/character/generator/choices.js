@@ -12,7 +12,7 @@ import {
 const numbered = (name, count) => Array.from({ length: count }, (_, i) => `${name}_${i + 1}`);
 const IMPROVEMENT_LEVELS = [4, 6, 8, 10, 12, 14, 16, 19]; // for any class
 
-// Every choice a caller can make, by the name used in links and the API. A choice
+// Every choice a caller can make, by the name used in links. A choice
 // comes after any other that decides its options.
 const CHOICE_NAMES = [
   'fighting_style', 'high_elf_cantrip', 'dragon_ancestor', 'favoured_terrain',

@@ -1,8 +1,0 @@
-{
-  "name": "rapid-one-shot-maker",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=20.12" },
-  "scripts": { "start": "node src/server.js", "dev": "node --watch src/server.js", "test": "node --test", "update-maps": "node scripts/update-maps.js", "update-npcs": "node scripts/update-npcs.js", "update-encounters": "node scripts/update-encounters.js" }
-}

@@ -1,7 +1,7 @@
 import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, settings, threats, times, villains } from './tables.js';
-import { parseNpc } from '../npcs/params.js';
-import { parseEncounter } from '../encounters/params.js';
-import { describeMap, MAP_SCHEMA, ParamError, parseMap } from '../maps/params.js';
+import { parseNpc } from '../../npc/npcs/params.js';
+import { parseEncounter } from '../../encounter/encounters/params.js';
+import { describeMap, MAP_SCHEMA, ParamError, parseMap } from '../../map/maps/params.js';
 
 const choice = (label, entries, fallback) => ({
   type: 'choice', label, fallback,

@@ -1,4 +1,4 @@
-// Lays out boxes on sheets of A4, to arrange before printing. Taken from Rapid Character Maker.
+// Lays out boxes on sheets of A4, to arrange before printing.
 // Nothing here knows what is being printed: the app gives the boxes, and which of them start side by side.
 //
 // Boxes sit in columns across the page and always move up as far as they can, so they never overlap.

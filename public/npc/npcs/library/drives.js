@@ -39,6 +39,14 @@ export default {
     { want: 'to go along as well', secret: '{{they}} {{have}} never been outside the walls, and {{have}} packed a picnic', fear: 'being told to wait behind, again' },
     { want: 'to find out who can be trusted', secret: 'the job is a test. The real one is much worse', fear: 'the party being as good as they say' },
   ],
+  goon: [
+    { want: 'to move up in the gang', secret: '{{they}} {{have}} never actually hit anybody, and the stories are all borrowed', fear: 'being asked to do it in front of people' },
+    { want: 'to get out, and open a small bakery', secret: '{{they}} already {{have}} the oven, hidden at a cousin\'s house', fear: 'the boss getting a taste for cake' },
+    { want: 'to stay on the right side of the boss', secret: '{{they}} let the last prisoner go, and blamed the lock', fear: 'that prisoner coming back to say thank you' },
+    { want: 'to be paid for the last three jobs', secret: '{{they}} {{have}} been listening to better offers', fear: 'the boss, who never forgets and never pays' },
+    { want: 'to keep {{their}} family from finding out what the job is', secret: '{{they}} told them it was the postal service, and now they have questions about parcels', fear: 'being recognised at work' },
+    { want: 'to find whoever robbed the hideout', secret: 'it was {{them}}, and it was only meant to be a loan', fear: 'somebody counting the silver' },
+  ],
   rival: [
     { want: 'to finish the job before the party does', secret: '{{they}} {{have}} already failed at it once, and told nobody', fear: 'somebody mentioning last time' },
     { want: 'to be paid by both sides', secret: '{{they}} {{have}} been, twice, and the money is gone', fear: 'the two sides comparing notes' },

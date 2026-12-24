@@ -15,7 +15,8 @@ npm test
 
 - **Generate** makes somebody new. Anything locked is kept. **Unlock all** lets everything go.
 - **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. In the windows, click the text to write your own, which locks it. Clear it to go back to what was rolled.
-- **A villain's** work, occupation, past and reason for being here come with the villain or the place, so they have no **New**.
+- **New role** changes only the role. Rolling the mood, motive, profession, strength or reason again after that suits the new role.
+- **Villains** never come up at random, as they belong to a story. Links, the API and other projects can still ask for one with `role=villain`.
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
@@ -63,6 +64,7 @@ For example, `/api/v1/npcs?role=rival&ancestry=gnome&place=harbour-ship`. Anythi
 | `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `knows`, `offers`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
+| `rolledFor` | `mood:ally,drive:ally` keeps those parts as they were for another role. For `mood`, `power`, `drive`, `occupation` and `reason` |
 
 The result also has `short` (what to call them), `impression` (ready to read out) and `statblock`.
 
@@ -70,7 +72,7 @@ The result also has `short` (what to call them), `impression` (ready to read out
 
 Everything is in `public/npcs/library/`. Add an entry and reload. Restart the server for the API.
 
-- `people.js`: roles, pronouns, ages and moods. A role lists the moods that suit it.
+- `people.js`: roles, pronouns, ages and moods. A role lists the moods that suit it, and `asked` keeps it from coming up at random.
 - `names.js`: names for each ancestry. No name can be in two lists.
 - `places.js`: where people are met, who works there and why they are there. The one-shot maker's settings use the same ids.
 - `trades.js`: kinds of work. Each decides what somebody is busy with, carries and can offer, and their three stat blocks.

@@ -1,7 +1,7 @@
 /* Only what is particular to NPCs. The shared look is in kit/kit.css. */
 .locks { align-content: center; }
 #sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-.locks:not(.villain) > :first-child { grid-column: auto; } /* an odd one out only for villains */
+.locks > :first-child { grid-column: auto; }
 .naming .bracketed { margin: 0 0 0 1rem; }
 .title { margin-bottom: 0.5rem; }
 .group { font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
@@ -52,7 +52,7 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
-  .locks div { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .locks div { grid-template-columns: 6.25rem minmax(0, 1fr); }
   .locks .lock { width: auto; padding-inline: 0.25rem; }
   .line { grid-template-columns: minmax(0, 1fr) auto; }
   .line dd:not(:last-child) { grid-row: 2; grid-column: 1 / -1; }

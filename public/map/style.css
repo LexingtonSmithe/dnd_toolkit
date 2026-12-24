@@ -1,0 +1,2 @@
+/* Only what is particular to this page. The shared look is in kit/kit.css. */
+#sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }

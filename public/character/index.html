@@ -7,11 +7,12 @@
   <meta name="description" content="Roll a random D&amp;D character, keep the parts you like, reroll the rest and level them up.">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="sheet.css" id="sheet-styles">
   <link rel="stylesheet" href="print.css" id="print-styles" media="not all">
   <script src="theme.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" blocking="render" src="app.js"></script>
 </head>
 <body>
   <header class="menu">

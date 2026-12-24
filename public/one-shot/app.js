@@ -5,6 +5,7 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
+import { groupBy } from './generator/tables.js';
 import { generatedMap, readyMap } from './shot-map.js';
 import { toSvg } from './toolbox/draw.js';
 import { writeLink } from './toolbox/map-file.js';
@@ -343,7 +344,7 @@ const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enem
 // The dropdown swaps in one particular entry. The button rolls another.
 function swap(room) {
   const { name, value, options: list } = room.choice;
-  const select = el('select', { name, 'aria-label': `Room ${room.number}: choose` }, ...Object.entries(Object.groupBy(list, (entry) => entry.type)).map(([type, entries]) =>
+  const select = el('select', { name, 'aria-label': `Room ${room.number}: choose` }, ...Object.entries(groupBy(list, (entry) => entry.type)).map(([type, entries]) =>
     el('optgroup', { label: optionName(room.key, type) }, ...entries.map((entry) => new Option(entry.name, entry.id)))));
   select.value = value;
   select.addEventListener('change', () => {

@@ -1,15 +1,46 @@
 # The DnD Toolkit
 
-One-shots, encounters, NPCs, maps and characters under one roof. Each tool is still a project of its own. This one copies them in, puts a bar across the top to move between them, and has a front page that lists everything saved in any of them.
+Five tools for D&D under one roof, with a bar across the top to move between them and a front page that lists everything saved in any of them. Plain HTML, CSS and JavaScript: no build step, no server and no dependencies. Everything is made in the browser.
+
+| Tool | Address | What it does |
+| --- | --- | --- |
+| [One-Shot](docs/one-shot.md) | `/one-shot/` | A five-room adventure, with its fights, people and map |
+| [Encounter](docs/encounter.md) | `/encounter/` | A balanced fight for any party, with stat blocks |
+| [NPC](docs/npc.md) | `/npc/` | Somebody to meet: how to play them, what they want and what they hide |
+| [Map](docs/map.md) | `/map/` | Battle maps to draw, generate, print and show on a screen |
+| [Character](docs/character.md) | `/character/` | Characters to roll, change and level up |
+
+Each page above says how to use the tool, and how to change what it makes.
 
 ## Run it locally
 
-Needs Node 20.12 or later and has no dependencies.
+Needs Node 20.12 or later.
 
 ```
 npm start     # http://localhost:4178 (set PORT or HOST to change)
 npm test
 ```
+
+## Where things are
+
+- `public/` is the whole site. Each tool has a folder, which is also its address.
+- `public/kit/` is what they share: the look, dark mode, shortcuts, saved lists, dice, print pages and PNG pictures.
+- `public/toolkit/` is the front page, the bar and backups. `tools.js` lists the tools.
+- `test/` has a folder for each tool, and `toolkit.test.js` for what is about all of them.
+- `scripts/` writes the files that are made from others. The server in `src/` is only for running it locally.
+
+The tools use each other's code directly. The one-shot maker makes its enemies with `public/encounter/encounters/`, its people with `public/npc/npcs/` and older maps with `public/map/maps/`. **So a change to one of those can change what an old one-shot link makes**, as well as the tool's own links: they store a seed and choices, not the result.
+
+The character maker has its own print page and dice, from before the kit had them.
+
+| After changing | Run |
+| --- | --- |
+| `tools.js`, or what a page's JavaScript imports | `npm run pages`, which puts the bar on each page and lists its modules, so that nothing jumps |
+| A map in `ready-made-maps/` | `npm run ready-made-maps` |
+| Which creatures the encounter maker uses | `npm run statblocks:encounter` (needs the internet) |
+| Which stat blocks NPCs use | `npm run statblocks:npc` (needs the internet) |
+
+The tests fail if one of the first two was forgotten.
 
 ## Backups
 
@@ -20,29 +51,16 @@ Everything the tools save is only in the browser it was saved in. On the front p
 
 The code is `public/toolkit/backup.js`.
 
-## Changing a tool
-
-`public/one-shot/`, `encounter/`, `npc/`, `map/`, `character/` and `kit/` are copies. **Don't change them here.** Change the tool in its own project, then:
-
-```
-npm run sync           # copies everything that has changed, and runs every project's tests
-```
-
-The projects have to be in the folder beside this one. It copies the encounter, NPC and map makers into the one-shot maker, then every tool into here. It never pulls, commits or pushes, and it stops before copying anything if:
-
-- a project is missing commits from its branch on GitHub or the main one, as an old copy would replace a newer one. Pull or merge first.
-- `public/kit/` isn't the same in the one-shot, encounter and NPC makers. Copy the right version across. The map maker's has changes of its own, so it isn't checked.
-
-For only the last step, without the checks:
-
-```
-npm run update-tools   # copies what has changed
-npm run check-tools    # only says what would change
-```
-
 ## Adding a tool
 
-1. Make it as a static site: a project beside this one with `public/index.html` and `public/favicon.svg`. "Making another app like this" in the README of Rapid One-Shot Maker says how to start one with the same look.
+1. Make `public/<id>/` with an `index.html` and a `favicon.svg`. Start from the encounter maker's page: keep the ids, and put anything particular to the new tool in its own `style.css` and `app.js`. From the kit it can use:
+
+   - `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs and dark mode.
+   - `sheet.css`: how that fits smaller screens, and paper if it is printed with the browser's own command.
+   - `print.js` and `print.css`: the page for laying out a print. The tool's own `layout.js` lists what can go on it.
+   - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.
+   - `dice.js`: dice to click in any text.
+   - `theme.js`: load it in the head, so dark mode doesn't flash white.
 2. Add it to `public/toolkit/tools.js`, which explains each field:
 
    ```js
@@ -50,32 +68,36 @@ npm run check-tools    # only says what would change
      id: 'loot',
      name: 'Loot',
      summary: 'What is in the chest.',
-     project: 'rapid_loot_maker',
      saved: [{ key: 'saved-loot' }], // the name it gives createSaved, if it saves anything
      keeps: [{ key: 'loot-notes', kind: 'notes' }], // anything else to back up
    },
    ```
-3. Run `npm run update-tools`, then `npm test`. It is now on the bar in every tool, and on the front page.
+3. Run `npm run pages`, then `npm test`. It is now on the bar in every tool, and on the front page.
 
 What a tool has to do to fit:
 
-- Links in its HTML can start with `/`, as they are moved to its folder. In its JavaScript and CSS they have to be relative. If one can't be, list it under `replace`.
+- Links in its HTML start with `/<id>/`, or `/kit/` for what is shared. In its JavaScript they are relative.
 - All the tools share one address, and so one `localStorage`. Anything a tool keeps needs a name that no other tool uses. `theme` is shared on purpose, so dark mode follows you around.
-- `public/_headers` only allows scripts, styles and fonts from this site.
-
-## How it fits together
-
-- Each tool is a normal page at its own address, such as `/npc/?seed=…`, and not a frame. So links, the Back button, printing and full screen all work as they do in the tool by itself.
-- `scripts/update-tools.js` makes the copies and adds the bar to their HTML, so there is no build step when deploying. It also swaps each tool’s copy of the font for the one in `public/kit/`, and lists each page’s modules, so that changing tool is quick and nothing jumps.
-- A one-shot can use saved NPCs, encounters and maps, from dropdowns on its tabs. That is part of Rapid One-Shot Maker (`public/saved.js` there), and only has anything to offer here, where the tools share storage.
-- `public/toolkit/home.js` reads what each tool has saved. It only changes it to restore a backup.
+- `public/_headers` only allows scripts, styles and fonts from this site, and nothing inline.
 
 ## Hosting
 
-Set up for Cloudflare Workers, like the tools, in `wrangler.jsonc`. Only `public/` is uploaded. It has not been deployed yet.
+Set up for Cloudflare Workers in `wrangler.jsonc`. Only `public/` is uploaded, and changes only go live when deployed. **It has not been deployed yet.** From this folder:
 
-What was saved on the tools' own sites stays there, as browsers keep each site's storage apart. To bring something over, open its link and change the start of the address to the toolkit's, then save it again. For a map from the toolbox, download the map file and open it here.
+```powershell
+npx wrangler@4.40.0 deploy
+```
 
-The tools' JSON APIs are not part of this. Run a tool's own project for its API.
+That version of wrangler works with Node 20. The newest needs Node 22. If it isn't signed in to Cloudflare, it opens the browser to ask. Add `--dry-run` to check everything without deploying.
 
-Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). Each tool has its own SRD credit, which has to stay there.
+## Where it came from
+
+Each tool was a project of its own, with its own site: Rapid One-Shot Maker, Rapid Encounter Maker, Rapid NPC Maker, Rapid Map Maker and Rapid Character Maker. Their whole histories are in this one. **Make changes here, not there.**
+
+What was saved on those sites stays there, as browsers keep each site's storage apart. To bring something over, open its link and change the start of the address to the toolkit's, then save it again. For a map from the toolbox, download the map file and open it here.
+
+## Licences
+
+- Rules text and stat blocks are from the System Reference Document 5.1, and the XP budgets from 5.2.1, by Wizards of the Coast LLC, under CC BY 4.0. The credits at the foot of the tools that use them, and in their downloads, have to stay there.
+- The chef's rules follow a page on D&D Wiki, as [the character maker's page](docs/character.md#credits) says.
+- Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`).

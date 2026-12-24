@@ -1,5 +1,5 @@
 // The page: the toolbox, what the mouse does with each tool, and keeping maps. What each tool does to a map is in floor.js.
-import { bracketButton, el, recall, saveFile, say, setupMenu, setupMode, setupShortcuts, store, titleField } from '../kit/kit.js';
+import { bracketButton, el, recall, saveFile, say, setupMenu, setupMode, setupShortcuts, store, titleField } from '../../kit/kit.js';
 import { newSeed } from '../maps/random.js';
 import { forPlayersOnly, PATTERNS, REACH, toSvg } from './draw.js';
 import { FILE_MOST, isLink, LABEL_MOST, MapFileError, readLink, readMapText, TITLE_MOST, writeLink, writeMap } from './map-file.js';
@@ -1104,7 +1104,7 @@ setupMenu(document.getElementById('download'), document.getElementById('download
 });
 setupMenu(document.getElementById('print'), document.getElementById('print-menu'), { page: () => print(false), full: () => print(true) });
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
-setupShortcuts({ g: 'generate', b: 'blank', s: 'save', o: 'open', c: 'copy', d: 'download', p: 'print', v: 'view', f: 'full', m: 'mode' });
+setupShortcuts(() => ({ g: 'generate', b: 'blank', s: 'save', o: 'open', c: 'copy', d: 'download', p: 'print', v: 'view', f: 'full', m: 'mode' }));
 
 // The generator had this address first, so its links and saved maps still come here.
 if (['seed', 'file', 'edits'].some((name) => new URLSearchParams(location.search).has(name))) location.replace(`/map/generator/${location.search}`);

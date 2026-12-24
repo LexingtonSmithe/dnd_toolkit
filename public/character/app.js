@@ -8,7 +8,7 @@ import { summariseSpells } from './generator/spellsummary.js';
 import { GLOSSARY } from './glossary.js';
 import { signed, isSet, weaponProperties, spellDetails } from './format.js';
 import { toMarkdown } from './markdown.js';
-import { el } from './dom.js';
+import { el } from '../kit/kit.js';
 import { outstanding, spellProgress } from './outstanding.js';
 import { closePrint, isPrinting, openPrint, printPicture, ready } from './print.js';
 

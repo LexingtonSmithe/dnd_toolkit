@@ -1,6 +1,6 @@
 // Draws a stat block.
-import { el, section } from './kit/kit.js';
-import { rich, rollD20 } from './dice.js';
+import { el, section } from '../kit/kit.js';
+import { rich, rollD20 } from '../kit/dice.js';
 import { abilities, details, signed, vitals } from './stats.js';
 
 export function statBlock(block, name, description) {

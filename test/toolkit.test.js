@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BackupError, mergeBackup, readBackup, writeBackup } from '../public/toolkit/backup.js';
 import { TOOLS } from '../public/toolkit/tools.js';
-import { adapt, adaptPage, checkTools, modulesOf } from '../scripts/update-tools.js';
-import { behind, differences } from '../scripts/sync.js';
+import { checkTools, finish, modulesOf, outOfDate } from '../scripts/pages.js';
 import { createServer } from '../src/server.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -60,19 +57,22 @@ test('what tools save has a name of its own, and its link maker exists', async (
   }
 });
 
-test('a page is moved to its own folder, and links to other sites are left alone', () => {
-  const html = adaptPage(page('<a href="/">a</a><img src="/x.svg"><a href="//cdn.test/y">b</a><a href="https://a.test/">c</a><a href="z">d</a>'), 'new', [{ id: 'new', name: 'A & B' }]);
-  for (const part of ['href="/new/">a', 'src="/new/x.svg"', 'href="//cdn.test/y"', 'href="https://a.test/"', 'href="z"', 'aria-current="page">A &amp; B<']) assert.ok(html.includes(part), part);
+test('every page has the bar and the list of modules it should', () => {
+  assert.deepEqual(outOfDate().map(([name]) => name), [], 'Run npm run pages');
+  const tools = [{ id: 'new', name: 'A & B' }];
+  const html = page('<p>text</p>').replace('</head>', '  <script type="module" src="/new/app.js"></script>\n</head>');
+  const code = (name) => (name === 'new/app.js' ? "import '../kit/kit.js';\n" : '');
+  const once = finish(html, 'new', tools, code);
+  for (const part of ['aria-current="page">A &amp; B<', '<link rel="modulepreload" href="/kit/kit.js">', '<p>text</p>']) assert.equal(once.split(part).length, 2, part);
+  assert.equal(finish(once, 'new', tools, code), once);
 });
 
-test('a listed change that no longer fits stops the update', () => {
-  const tool = { id: 'new', name: 'New', replace: [['a.js', 'old', 'new']] };
-  const from = (code) => new Map([['index.html', Buffer.from(page())], ['_headers', Buffer.from('')], ['a.js', Buffer.from(code)]]);
-  const adapted = adapt(from('is old'), tool, [tool]);
-  assert.equal(adapted.get('a.js').toString(), 'is new');
-  assert.ok(!adapted.has('_headers'));
-  assert.throws(() => adapt(from('gone'), tool, [tool]), /found it 0 times/);
-  assert.throws(() => adapt(from('old old'), tool, [tool]), /found it 2 times/);
+test('nothing the site loads needs Node, or another site', () => {
+  for (const file of files.filter((name) => name.endsWith('.js'))) {
+    assert.doesNotMatch(read(file), /from 'node:|\bprocess\./, file);
+    // A PNG has the site's own styles and font inside it, so that one file loads them.
+    if (file !== 'kit/picture.js') assert.doesNotMatch(read(file), /\bfetch\(/, file);
+  }
 });
 
 test('every page waits until it can be drawn, with the one font they share', () => {
@@ -85,7 +85,7 @@ test('every page waits until it can be drawn, with the one font they share', () 
 
 test('a page lists every module it needs, once', () => {
   const code = new Map([['app.js', "import { a } from './a/one.js';\nimport './two.js';"], ['a/one.js', "export { b } from '../two.js';\nimport c from './three.js';"], ['two.js', "import './app.js';"], ['a/three.js', '']]);
-  assert.deepEqual(modulesOf(code, 'app.js').sort(), ['a/one.js', 'a/three.js', 'two.js']);
+  assert.deepEqual(modulesOf('app.js', (name) => code.get(name)).sort(), ['a/one.js', 'a/three.js', 'two.js']);
   for (const { id } of TOOLS) assert.ok(read(`${id}/index.html`).match(/rel="modulepreload"/g).length > 3, id);
 });
 
@@ -106,37 +106,6 @@ test('the server has every page, adds a missing slash, and has nothing else', as
   assert.deepEqual([moved.status, moved.headers.get('location')], [307, '/npc/?seed=a']);
   for (const path of ['/nope', '/_headers', '/..%2fpackage.json', '//example.com']) assert.equal((await fetch(site + path, { redirect: 'manual' })).status, 404, path);
   assert.equal((await fetch(site, { method: 'POST' })).status, 405);
-});
-
-test('files that were added, removed or changed are all differences', () => {
-  const folder = (entries) => new Map(Object.entries(entries).map(([name, text]) => [name, Buffer.from(text)]));
-  assert.deepEqual(differences(folder({ same: 'a', changed: 'a', removed: '' }), folder({ same: 'a', changed: 'b', added: '' })), ['added', 'changed', 'removed']);
-  assert.deepEqual(differences(folder({ same: 'a' }), folder({ same: 'a' })), []);
-});
-
-test('a project that is missing commits is noticed, on its own branch and behind the main one', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'toolkit-'));
-  try {
-    const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'pipe' });
-    const [hub, mine, theirs] = ['hub', 'mine', 'theirs'].map((name) => join(folder, name));
-    git(folder, 'init', '--bare', '-b', 'main', hub);
-    git(folder, 'clone', hub, theirs);
-    git(theirs, 'checkout', '-B', 'main');
-    git(theirs, 'commit', '--allow-empty', '-m', 'one');
-    git(theirs, 'push', 'origin', 'main');
-    git(folder, 'clone', hub, mine);
-    assert.deepEqual(await behind(mine), { missing: [], isChecked: true });
-    git(theirs, 'commit', '--allow-empty', '-m', 'two');
-    git(theirs, 'push', 'origin', 'main');
-    assert.deepEqual((await behind(mine)).missing, ['1 behind its branch on GitHub', '1 behind origin/main']);
-    git(mine, 'checkout', '-b', 'feature');
-    assert.deepEqual((await behind(mine)).missing, ['1 behind origin/main']);
-    git(mine, 'merge', 'origin/main');
-    git(mine, 'commit', '--allow-empty', '-m', 'three');
-    assert.deepEqual((await behind(mine)).missing, []); // being ahead is fine
-  } finally {
-    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
-  }
 });
 
 // ---------- Backups ----------

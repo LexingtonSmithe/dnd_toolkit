@@ -1,5 +1,5 @@
 // The page round the map generator: its address, title and commands. The generator itself is in maps/, which other projects use too.
-import { copyLink, createSaved, el, saveFile, say, setupMenu, setupMode, setupShortcuts, titleField } from '../kit/kit.js';
+import { copyLink, createSaved, el, saveFile, say, setupMenu, setupMode, setupShortcuts, titleField } from '../../kit/kit.js';
 import { createMapPanel, ParamError } from '../maps/panel.js';
 import { asPng } from '../toolbox/paper.js';
 
@@ -89,7 +89,7 @@ async function savePng() {
   }
 }
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), { file: maps.saveMap, picture: maps.savePicture, png: savePng });
-setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
+setupShortcuts(() => ({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' }));
 const saved = createSaved('saved-maps');
 document.getElementById('save').addEventListener('click', () => saved.add({ name: shownTitle(), summary: maps.summary(), query: address() }));
 window.addEventListener('popstate', openAddress);

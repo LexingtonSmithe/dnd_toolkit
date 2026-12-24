@@ -1,5 +1,5 @@
 // What can be printed, and where it starts. kit/print.js does the arranging.
-import { el, section } from './kit/kit.js';
+import { el, section } from '../kit/kit.js';
 import { ATTRIBUTION } from './statblocks.js';
 
 // By the title of each window on the sheet, in order down the page. Widths are out of 24 columns.

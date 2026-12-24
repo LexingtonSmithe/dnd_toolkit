@@ -1,5 +1,5 @@
 // The Markdown download.
-import { abilities, details, signed, vitals } from './stats.js';
+import { abilities, details, signed, vitals } from '../encounter/stats.js';
 
 const read = (text) => text.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n');
 const lead = (label, text) => `**${label}${label.endsWith('?') ? '' : ':'}** ${text}`;

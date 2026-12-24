@@ -1,18 +1,18 @@
-// The page draws what the generator makes. The rules are all in generator/, which the API runs too.
+// The page draws what the generator makes. The rules are all in generator/.
 import {
   bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, savePicture, say, section,
   setupMenu, setupMode, setupShortcuts, store, titleField,
-} from './kit/kit.js';
+} from '../kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { groupBy } from './generator/tables.js';
 import { countMaps, generatedMap, readyMap } from './shot-map.js';
-import { toSvg } from './toolbox/draw.js';
-import { writeLink } from './toolbox/map-file.js';
+import { toSvg } from '../map/toolbox/draw.js';
+import { writeLink } from '../map/toolbox/map-file.js';
 import { toMarkdown } from './markdown.js';
-import { rich } from './dice.js';
-import { statBlock } from './statblock.js';
-import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
+import { rich } from '../kit/dice.js';
+import { statBlock } from '../encounter/statblock.js';
+import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { printLayout } from './layout.js';
 import { findFile, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 

@@ -1,8 +1,8 @@
 // What has been saved in the other tools. They only share this browser's storage when they are at the same address,
 // as in The DnD Toolkit. Anywhere else, these lists are empty.
-import { recall } from './kit/kit.js';
+import { recall } from '../kit/kit.js';
 import { parse } from './generator/params.js';
-import { readMap } from './maps/map.js';
+import { readMap } from '../map/maps/map.js';
 import { readText } from './shot-map.js';
 
 const text = (value) => (typeof value === 'string' ? value : '');

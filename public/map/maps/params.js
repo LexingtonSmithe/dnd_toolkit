@@ -1,4 +1,4 @@
-// The choices a map is made from, and checks for them. They can come from a link, a form or the API.
+// The choices a map is made from, and checks for them. They can come from a link or a form.
 import { environments, maxRooms, origins, REACH } from './map.js';
 import { EDITS } from './map-edit.js';
 
@@ -61,5 +61,5 @@ export function parseMap(input) {
   return out;
 }
 
-/** Every option and its allowed values, for a form or the API. */
+/** Every option and its allowed values, for a form. */
 export const describeMap = () => Object.fromEntries(Object.entries(MAP_SCHEMA).map(([key, { pattern, fallback, hint, ...rule }]) => [key, { ...rule, default: fallback ?? null }]));

@@ -1,13 +1,13 @@
-// The page draws the fight that the generator makes. The rules are all in encounters/, which the API runs too.
+// The page draws the fight that the generator makes. The rules are all in encounters/.
 import {
   bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts,
-} from './kit/kit.js';
+} from '../kit/kit.js';
 import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
-import { rich } from './dice.js';
+import { rich } from '../kit/dice.js';
 import { statBlock } from './statblock.js';
 import { balanceText, fightLines, partyText, toMarkdown, xpText } from './markdown.js';
-import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { printLayout } from './layout.js';
 
 const MIXED = 'mixed'; // in the list of levels, for a party that isn't all the same

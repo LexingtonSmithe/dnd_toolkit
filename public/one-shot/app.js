@@ -347,7 +347,6 @@ function premiseBox() {
 
 const twist = ({ encounter: { tactic } }) => lead(tactic.name, tactic.text);
 const fightNotes = ({ encounter: { notes } }) => (notes.length ? el('p', { textContent: notes.join(' ') }) : null);
-const extras = ({ encounter }) => (encounter?.extras ?? []).map((extra) => lead(extra.name, extra.text));
 const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description));
 
 // The dropdown swaps in one particular entry. The button rolls another.
@@ -386,7 +385,7 @@ const waysThrough = ({ name, text, ways, costLabel, cost }) => [lead(name, text)
 
 function entranceBoxes(room) {
   const { area, hidden, encounter, entrance } = room;
-  const guards = encounter ? [twist(room), ...extras(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room)] : waysThrough(entrance);
+  const guards = encounter ? [twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room)] : waysThrough(entrance);
   return pair(script(room), section(encounter ? 'The area' : 'Getting in', stack(...guards,
     el('p', { textContent: area.text }), lead('Search the area', area.search), ...dangersIn(room), scene(room))));
 }
@@ -398,7 +397,7 @@ function challengeBoxes(room) {
 function setbackBoxes(room) {
   const { setback } = room;
   return pair(script(room), section('The setback', stack(lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost),
-    ...extras(room), room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
+    room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
 }
 
 function climaxBoxes(room) {
@@ -407,7 +406,7 @@ function climaxBoxes(room) {
   return pair(script(room), section(contest ? 'How it ends' : 'The fight', stack(...how,
     specialRule && !contest ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
     contest?.ifFight ? lead('If it comes to a fight', contest.ifFight) : null,
-    lead('The villain', room.villainRole), ...extras(room), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
+    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
 }
 
 function endingBoxes(room) {

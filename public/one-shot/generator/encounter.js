@@ -57,19 +57,13 @@ function chooseEnemies({ seed, faction, setting, level, partySize, danger, share
   return { groups: chooseGroup(seed, byMix[mix], { upTo, turn, key: `encounter:${role}` }), upTo };
 }
 
-/** A fight from Rapid Encounter Maker, for this party. The enemies stay as they were, and the numbers in its aim and twist are for this level. */
-export function savedFight(params, { level, partySize }) {
-  const { title, enemies, faction, place, start, aim, twist, hazard } = makeEncounter(params);
-  const same = makeEncounter({
-    ...params, level: Number(level), partySize, enemies, faction: faction.id, place: place.id, start: start.id, aim: aim.id, twist: twist.id, hazard: hazard.id,
-  });
+/** The enemies in a fight from Rapid Encounter Maker, strongest first. The room decides everything else about it. */
+export function savedFight(params) {
+  const { title, enemies, faction } = makeEncounter(params);
   const strength = (e) => totalXp([{ ...e, count: 1 }]);
   const groups = enemies.map(({ id, count }) => ({ ...creatures.get(id), count })).sort((a, b) => strength(b) - strength(a));
   const group = byId(factions, faction.id);
-  return {
-    title, groups, faction: { ...group, mindless: Boolean(group.mindless) || !groups.some(talks) },
-    aim: { name: 'What they want', text: same.aim.text }, twist: twist.id === 'none' ? null : { name: twist.name, text: same.twist.text },
-  };
+  return { title, groups, faction: { ...group, mindless: Boolean(group.mindless) || !groups.some(talks) } };
 }
 
 export function generateEncounter(params) {
@@ -118,7 +112,5 @@ export function generateEncounter(params) {
     hazard: hazard && { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,
-    // The villain decides what the last fight is about.
-    ...(saved && { extras: [role !== 'climax' && saved.aim, saved.twist].filter(Boolean) }),
   };
 }

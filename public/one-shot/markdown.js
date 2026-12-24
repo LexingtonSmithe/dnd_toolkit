@@ -31,7 +31,7 @@ function statBlock({ name: title, description, statblock: b }) {
 const fight = ({ encounter: e, villainRole }) => [
   '### Enemies', `${e.group}.`,
   ...(villainRole ? [lead('The villain', villainRole)] : []),
-  ...e.notes, ...leads(e.extras ?? []),
+  ...e.notes,
   ...e.enemies.flatMap((m) => statBlock(m)),
 ];
 

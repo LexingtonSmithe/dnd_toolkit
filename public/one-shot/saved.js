@@ -24,7 +24,8 @@ const links = (key, option) => entries(key).filter(({ query }) => isObject(query
   });
 
 export const savedPeople = () => links('saved-npcs', 'patronNpc');
-export const savedFights = () => links('saved-encounters', 'climaxFight');
+// Without its enemies in the link, an older one would now come out as a different fight from the one that was saved.
+export const savedFights = () => links('saved-encounters', 'climaxFight').filter(({ value }) => new URLSearchParams(value).has('enemies'));
 
 const drawn = () => entries('toolbox-saved').filter(({ id, map }) => text(id) && text(map));
 

@@ -10,12 +10,3 @@ export const CR_XP = {
   '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900,
   8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000,
 };
-
-// DCs and damage for the place, from the first level they suit. Each has one for an easy, a medium and a hard or deadly fight.
-export const CHECKS = [
-  { from: 15, dc: [15, 17, 19], damage: ['4d10', '6d10', '10d10'] },
-  { from: 10, dc: [13, 15, 17], damage: ['2d10', '4d10', '6d10'] },
-  { from: 5, dc: [12, 14, 15], damage: ['1d10', '2d10', '4d10'] },
-  { from: 3, dc: [11, 13, 14], damage: ['1d6', '1d10', '2d10'] },
-  { from: 1, dc: [10, 12, 13], damage: ['1d4', '1d6', '1d10'] },
-];

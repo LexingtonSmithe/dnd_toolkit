@@ -4,13 +4,14 @@ import { challenges, entrances, factions, settings } from '../public/generator/t
 import { ParamError, parse } from '../public/generator/params.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { generateNpc } from '../public/npcs/npc.js';
-import { generateEncounter } from '../public/encounters/encounter.js';
+import { generateEncounter, membersOf } from '../public/encounters/encounter.js';
 import { parseEncounter } from '../public/encounters/params.js';
 import { toMarkdown } from '../public/markdown.js';
 
 const make = (query) => generateOneShot(parse('oneshots', { seed: 's', ...query }));
 const link = (query) => `${new URLSearchParams(query)}`;
 const counts = (enemies) => Object.fromEntries(enemies.map(({ name, count }) => [name, count]));
+const enemiesFrom = (faction) => membersOf(factions.find(({ id }) => id === faction)).slice(0, 2).map(({ id, unique }) => `${id}:${unique ? 1 : 2}`).join(',');
 const refused = (query, field) => assert.throws(() => parse('oneshots', query), (error) => error instanceof ParamError && field in error.fields);
 
 test('somebody saved can be the quest giver, the villain or who they meet', () => {
@@ -46,7 +47,8 @@ test('typed lines do not end up with two full stops', () => {
 
 test('a saved fight keeps its enemies in every room, group and place, at any level', () => {
   for (const [i, { id: faction }] of factions.entries()) for (const [j, level] of ['1', '5', '15'].entries()) {
-    const query = { seed: `f${i}`, faction, level: '4' };
+    // As Rapid Encounter Maker saves it, sometimes with a level for each player.
+    const query = { seed: `f${i}`, ...(j === 1 ? { levels: '2,3,3,9' } : { level: '4' }), enemies: enemiesFrom(faction) };
     const fight = generateEncounter(parseEncounter(query));
     for (const room of ['guardian', 'setback', 'climax']) {
       const shot = make({ seed: `g${i}${j}`, level, partySize: 1 + ((i + j) % 8), setting: settings[(i + j) % settings.length].id, [`${room}Fight`]: link(query) });
@@ -55,7 +57,6 @@ test('a saved fight keeps its enemies in every room, group and place, at any lev
       assert.deepEqual(counts(encounter.enemies), counts(fight.enemies));
       assert.deepEqual(encounter.enemies.map((e) => e.leader), encounter.enemies.map((_, n) => n === 0));
       assert.ok(encounter.notes.at(-1).includes(fight.title));
-      assert.equal(encounter.extras.some(({ name }) => name === 'What they want'), room !== 'climax');
       assert.doesNotMatch(JSON.stringify(shot), /\{\{|\[\w+\](?!\()|\[\[|undefined|\bXP\b/);
       assert.doesNotMatch(toMarkdown(shot), /undefined|null/);
     }
@@ -70,6 +71,11 @@ test('enemies of your own that cannot talk are never given anything to say', () 
     assert.ok(!wits.has(shot.rooms[0].choice.value));
     assert.doesNotMatch(shot.rooms[0].readAloud, /password|"/i);
   }
+});
+
+test('a link from before the encounter maker was cut back still works', () => {
+  const old = link({ seed: 'o', faction: 'undead', place: 'crypt', aim: 'x', rerolls: 'twist:2', enemies: 'skeleton:3' });
+  assert.deepEqual(counts(make({ climaxFight: old }).rooms[3].encounter.enemies), { Skeleton: 3 });
 });
 
 test('links that would not work are refused', () => {

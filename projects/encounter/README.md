@@ -4,7 +4,7 @@ Makes one balanced fight for D&D, for a party of any size from level 1 to 20. Sa
 
 ## Run it locally
 
-Needs Node 22 or later and has no dependencies.
+Needs Node 20.12 or later and has no dependencies.
 
 ```
 npm start     # http://localhost:4177 (set PORT or HOST to change)

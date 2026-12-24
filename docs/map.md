@@ -1,15 +1,6 @@
-# Rapid Map Maker
+# The map maker
 
-Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stairs, traps, furniture and open ground, in black line art that prints well. It can start you off with a dungeon, cave, town or forest. It looks and works like Rapid Character Maker.
-
-## Run it locally
-
-Needs Node 20.12 or later and has no dependencies.
-
-```
-npm start     # http://localhost:4174 (set PORT or HOST to change)
-npm test
-```
+Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stairs, traps, furniture and open ground, in black line art that prints well. It can start you off with a dungeon, cave, town or forest.
 
 ## The site
 
@@ -26,15 +17,15 @@ npm test
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `B` blank map, `S` save, `O` open, `C` copy link, `D` download, `P` print, `V` player view, `F` full screen, `M` dark or light mode. `R` turns an object, and `Delete` removes what is selected with Move.
 
-The code is in `public/toolbox/`: `floor.js` has the rules, `draw.js` and `things.js` the drawing, `map-file.js` the files and links, `paper.js` prints and pictures, and `toolbox.js` the page.
+The code is in `public/map/toolbox/`: `floor.js` has the rules, `draw.js` and `things.js` the drawing, `map-file.js` the files and links, `paper.js` prints and pictures, and `toolbox.js` the page.
 
 ### The generator
 
-`/generator/` is the earlier page. Download a map file there and open it in the map maker to go on with it. Links and saved maps from before the toolbox open there, and store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change. The rest of this file is about the generator, but for map files.
+`/map/generator/` is the earlier page. Download a map file there and open it in the map maker to go on with it. Links and saved maps from before the toolbox open there, and store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change.
 
-## Use it in another project
+## Use the generator elsewhere
 
-`public/maps/` is the whole generator, and other projects keep a copy of it. The toolbox isn’t part of that yet. **Change it here, then update the copies**: Rapid One-Shot Maker has `npm run update-maps` for that. It needs `public/kit/` beside it, and the page needs `kit.css` and `maps.css`.
+`public/map/maps/` is the whole generator, without the toolbox. The one-shot maker uses it for older links. The panel imports `public/kit/kit.js` from where it is here, and its page needs `kit.css` and `maps.css`.
 
 ```js
 import { createMapPanel } from './maps/panel.js';
@@ -46,30 +37,7 @@ document.body.append(maps.element);
 
 `changed` is called after each change, so that the page can put `maps.query()` in its address. `map.js`, `map-svg.js` and `params.js` work without a page, in Node too.
 
-Other sites can't show this page in a frame yet, as `public/_headers` doesn't allow it.
-
-## Hosting
-
-Live at **https://rapid-map-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder:
-
-```powershell
-npx wrangler@4.40.0 deploy
-```
-
-That version of wrangler works with Node 20. The newest needs Node 22. If it isn't signed in to Cloudflare, it opens the browser to ask. Add `--dry-run` to check everything without deploying.
-
-Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
-
-## Local JSON API
-
-| Endpoint | Returns |
-| --- | --- |
-| `GET` or `POST /api/v1/maps` | One battle map, as rows of squares with a legend, its rooms and the way in |
-| `GET` or `POST /api/v1/maps/svg` | The same map as an SVG picture |
-| `GET /api/v1/options` | Every option and its allowed values |
-| `GET /api/v1/openapi.json` | OpenAPI 3 description |
-
-For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=construct&rooms=6`
+## What the generator makes
 
 | Option | Values | Left out |
 | --- | --- | --- |
@@ -87,11 +55,11 @@ For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=constru
 
 `rows` has one character for each square, explained by `legend`. Walls are lines between squares: each of `walls` and `doors` is on the `west` or `north` side of the square it names. The edge of solid rock isn't listed as a wall. `stairs`, `slopes`, `bridges` and `houses` give the squares each one covers. A slope's `direction` is downhill.
 
-Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit returns a 400 error. Room 1 is always nearest the way in.
+Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for 12. Asking for more than fit is an error. Room 1 is always nearest the way in.
 
 ### Changing a map by hand
 
-On the page, drag a wall or a room's number to move it, click a dotted line for a wall and then a door, or click a square for a pillar and then a boulder. Indoors, the Stairs and Slope tools lay one where you drag, going downhill, and a click on one turns it round and then removes it. Walls that close off part of a room leave a void, which is solid rock indoors and has no number. A door into it makes it a numbered room. Closing off a space in solid rock digs out a new room. A wall stops one square from the edge of the map, and at the next room or house. Anything left outside the rooms is deleted, and passages are dug on to reach a room that has got smaller.
+On the generator’s page, drag a wall or a room's number to move it, click a dotted line for a wall and then a door, or click a square for a pillar and then a boulder. Indoors, the Stairs and Slope tools lay one where you drag, going downhill, and a click on one turns it round and then removes it. Walls that close off part of a room leave a void, which is solid rock indoors and has no number. A door into it makes it a numbered room. Closing off a space in solid rock digs out a new room. A wall stops one square from the edge of the map, and at the next room or house. Anything left outside the rooms is deleted, and passages are dug on to reach a room that has got smaller.
 
 Each change is one step in `edits`, joined with underscores and taken in order, up to 6,000 characters:
 
@@ -109,8 +77,8 @@ Squares are counted from 0 at the top left. A step that doesn't fit the map does
 
 ### Map files
 
-A link holds a map as its seed and changes, so a later version of the generator could draw it differently. **Download**, then **Map file**, keeps the finished map instead, as JSON, and **Open map file** brings it back, ready for more changes. Its `version` is 1. The file has `format` (`rapid-map`), `version`, an optional `title`, the squares in `rows`, and the rooms, walls, doors, stairs and slopes. `map-file.js` in `public/maps/` writes and checks it. If the format has to change, raise `VERSION` there and convert older files as they are opened.
+A link holds a map as its seed and changes, so a later version of the generator could draw it differently. **Download**, then **Map file**, keeps the finished map instead, as JSON, and **Open map file** brings it back, ready for more changes. Its `version` is 1. The file has `format` (`rapid-map`), `version`, an optional `title`, the squares in `rows`, and the rooms, walls, doors, stairs and slopes. `map-file.js` in `public/map/maps/` writes and checks it. If the format has to change, raise `VERSION` there and convert older files as they are opened.
 
-The map maker writes version 2, which has the `spaces` (rooms, passages and open ground), the `owner`, `ground` and `rough` of each square, and the `walls`, `opens` (gaps), `fittings` (doors and windows) and `things` on them. `map-file.js` in `public/toolbox/` checks it, and converts version 1 as it is opened. The generator can't open version 2.
+The map maker writes version 2, which has the `spaces` (rooms, passages and open ground), the `owner`, `ground` and `rough` of each square, and the `walls`, `opens` (gaps), `fittings` (doors and windows) and `things` on them. `map-file.js` in `public/map/toolbox/` checks it, and converts version 1 as it is opened. The generator can't open version 2.
 
 A map opened in the generator is kept in that browser, the last 20 of them, so a link to one doesn't work anywhere else. Send the file as well.

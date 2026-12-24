@@ -1,17 +1,8 @@
-# Rapid Encounter Maker
+# The encounter maker
 
 Makes one balanced group of enemies for D&D, for up to 8 players from level 1 to 20. Say how many players there are, their levels, how hard it should be, what the enemies are like and what mix of them you want. Then add or remove enemies while it tells you what that does.
 
-It only does the enemies. Where the fight is, how it starts and what goes wrong are for Rapid One-Shot Maker.
-
-## Run it locally
-
-Needs Node 20.12 or later and has no dependencies.
-
-```
-npm start     # http://localhost:4177 (set PORT or HOST to change)
-npm test
-```
+It only does the enemies. Where the fight is, how it starts and what goes wrong are for the [one-shot maker](one-shot.md).
 
 ## The site
 
@@ -39,11 +30,11 @@ The numbers are checked by tests. They haven't been playtested.
 
 ## Adding a theme or an enemy
 
-Themes are in `public/encounters/library/themes.js` and groups of creatures in `factions.js` beside it. A new enemy needs a line in `descriptions.js`, and then `npm run statblocks` fetches its stat block from the open rules. `npm test` says if a theme can't make a fight for four players at some level.
+Themes are in `public/encounter/encounters/library/themes.js` and groups of creatures in `factions.js` beside it. A new enemy needs a line in `descriptions.js`, and then `npm run statblocks:encounter` fetches its stat block from the open rules. `npm test` says if a theme can't make a fight for four players at some level.
 
-## Use it in another project
+## Use the generator elsewhere
 
-`public/encounters/` is the whole generator. It needs nothing outside the folder, and runs in a browser or in Node.
+`public/encounter/encounters/` is the whole generator. It needs nothing outside the folder, and runs in a browser or in Node.
 
 ```js
 import { generateEncounter } from './encounters/encounter.js';
@@ -51,30 +42,8 @@ import { generateEncounter } from './encounters/encounter.js';
 const fight = generateEncounter({ levels: [5, 5, 4, 6], danger: 'high', theme: 'winter', mix: 'leader' });
 ```
 
-Rapid One-Shot Maker is where this started. It keeps a copy of `public/encounters/` for its enemies and balancing: run `npm run update-encounters` there after changing anything here.
-
-## Hosting
-
-Live at **https://rapid-encounter-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder:
-
-```powershell
-npx wrangler@4.40.0 deploy
-```
-
-That version of wrangler works with Node 20. The newest needs Node 22. If it isn't signed in to Cloudflare, it opens the browser to ask. Add `--dry-run` to check everything without deploying.
-
-Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
-
-## Local JSON API
-
-| Endpoint | Returns |
-| --- | --- |
-| `GET` or `POST /api/v1/encounters` | One fight, with stat blocks |
-| `GET /api/v1/options` | Every option and its allowed values, with every enemy |
-| `GET /api/v1/openapi.json` | OpenAPI 3 description |
-
-For example, `/api/v1/encounters?levels=5,5,4,6&danger=high&theme=winter`, or `/api/v1/encounters?level=3&enemies=goblin:4,ogre:1` to rate a fight of your own. Anything left out is rolled, and unknown values return a 400 error.
+The one-shot maker uses this same code for its enemies and balancing, so a change here can change what an old one-shot link makes. A new enemy in one of the single groups has to be listed in `SAVED_ONLY`, as [its page](one-shot.md#the-enemies) says.
 
 ## Licences
 
-Stat blocks are from the System Reference Document 5.1, and the XP budgets from 5.2.1, by Wizards of the Coast LLC. Both are under CC BY 4.0. The font is Handjet, under the SIL Open Font License in `public/kit/fonts/`.
+Stat blocks are from the System Reference Document 5.1, and the XP budgets from 5.2.1, by Wizards of the Coast LLC. Both are under CC BY 4.0.

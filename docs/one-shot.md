@@ -1,17 +1,8 @@
-# Rapid One-Shot Maker
+# The one-shot maker
 
-Generates five-room D&D one-shots: an entrance with something guarding it, a challenge, a trick or setback, a climax, and a reward or twist. Any of them can be more than one kind of thing, so the way in might be a fight, a person, a puzzle or a ring of fire. Keep the parts you like and change the rest. It looks and works like Rapid Character Maker.
+Generates five-room D&D one-shots: an entrance with something guarding it, a challenge, a trick or setback, a climax, and a reward or twist. Any of them can be more than one kind of thing, so the way in might be a fight, a person, a puzzle or a ring of fire. Keep the parts you like and change the rest.
 
-The generator is in `public/generator/`. The site runs it in the browser, so it needs no build step and no server, and the JSON API runs the same code.
-
-## Run it locally
-
-Needs Node 20.12 or later and has no dependencies.
-
-```
-npm start     # http://localhost:4173 (set PORT or HOST to change)
-npm test
-```
+The generator is in `public/one-shot/generator/`.
 
 ## The site
 
@@ -21,7 +12,7 @@ npm test
 - **Tabs**: the first is the setup, with the intro, the premise and the quest giver. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Both outros are with the ending.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
-- **Saved in the other tools**: in The DnD Toolkit, where the tools share one address, there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4, whatever its theme. A map can be on the Map tab. Generate keeps them. On this site by itself there is nothing saved to choose from, but links that use them still work.
+- **Saved in the other tools**: there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4, whatever its theme. A map can be on the Map tab. Generate keeps them.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Map**: a battle map for the setting, on a grid of 5 ft squares, with rooms 1 to 5 to match the tabs. **Another map** swaps it for the setting’s other one. **Change it in Rapid Map Maker** opens a copy there, to redraw, save or download. Older links that made a map with the map generator still show it.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
@@ -30,49 +21,6 @@ npm test
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
 Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
-
-## Hosting
-
-Live at **https://rapid-one-shot-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder:
-
-```powershell
-npx wrangler@4.40.0 deploy
-```
-
-That version of wrangler works with Node 20. The newest needs Node 22. If it isn't signed in to Cloudflare, it opens the browser to ask. Add `--dry-run` to check everything without deploying.
-
-Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
-
-## Local JSON API
-
-`npm start` also serves the generator as an API.
-
-| Endpoint | Returns |
-| --- | --- |
-| `GET` or `POST /api/v1/oneshots` | A full one-shot |
-| `GET` or `POST /api/v1/encounters` | One fight, from party level, size, danger and setting |
-| `GET` or `POST /api/v1/maps` | One battle map, as rows of squares with a legend, its rooms and the way in |
-| `GET` or `POST /api/v1/maps/svg` | The same map as an SVG picture |
-| `GET /api/v1/options` | Every option and its allowed values |
-| `GET /api/v1/scripts` | The intro and outro templates |
-| `GET /api/v1/openapi.json` | OpenAPI 3 description |
-
-For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-caves`. Leave an option out, blank or `random` and it is rolled. Unknown values return a 400 error.
-
-- `rerolls=guardian:1,reward:2` rolls single parts again and leaves the rest alone.
-- `guardianPick`, `challengePick`, `setbackPick`, `climaxPick` and `rewardPick` swap in one entry. Each room lists its own under `choice`.
-- `patronNpc`, `villainNpc` and `personNpc` use somebody from Rapid NPC Maker, and `guardianFight`, `setbackFight` and `climaxFight` the enemies from Rapid Encounter Maker. Each is what comes after the `?` in a link from there, encoded, such as `patronNpc=seed%3Dabc123`.
-- `introTemplate` and `outroTemplate` replace the scripts.
-
-### Maps
-
-For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=construct&rooms=6`. The README of Rapid Map Maker explains the options, what comes back, the steps in `edits` and map files.
-
-## The map maker
-
-`public/maps/` is a copy of the map generator from the Rapid Map Maker project, for the API and older links. `public/toolbox/` has the parts of its toolbox that read and draw a map. **Don’t change them here**: change them there, then run `npm run update-maps`, which finds that project if it is in the folder beside this one.
-
-`public/ready-made-maps.js` has the maps for each setting, and comes from `ready-made-maps/` there in the same way. The files are called `<setting>-<number>.json`, after the ids in `settings.js`. To add or change one, draw it in the toolbox, save the map file into that folder under its name, and run `npm run update-maps`. If a setting has several, the seed picks one, and **Another map** goes through the rest. **A new setting needs a map**, with rooms numbered 1 to 5 and a way in, or the tests fail.
 
 ## How threat scales
 
@@ -86,11 +34,11 @@ For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=constru
 | `environment` | 70% | Stronger hazards, and the climax room hurts two characters every round |
 | `risk` | 70% | Five-round countdown |
 
-Who is in a fight and how hard it is come from Rapid Encounter Maker, as below. XP is never shown. A fight before the climax is one danger step easier, and the climax has a leader with followers wherever the numbers allow it. Hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/generator/library/`.
+Who is in a fight and how hard it is come from the encounter maker, as below. XP is never shown. A fight before the climax is one danger step easier, and the climax has a leader with followers wherever the numbers allow it. Hazard damage, DCs, gold and the threat split are house numbers, in `levels.js` and `threats.js` in `public/one-shot/generator/library/`.
 
 ## Changing the content
 
-Everything but the enemies and people is in `public/generator/library/`. Add an entry and reload, and it appears on the site. Restart the server for the API. For a new level preset, add it to `levels.js`.
+Everything but the enemies and people is in `public/one-shot/generator/library/`. Add an entry and reload, and it appears on the page. For a new level preset, add it to `levels.js`.
 
 - Each room has several kinds:
 
@@ -113,36 +61,32 @@ Everything but the enemies and people is in `public/generator/library/`. Add an 
 - `outside` on a scene has the wording for when that room is in the open air, and `places` has wording for particular settings. `{{alone}}` goes after a door in room 2, and explains why nobody can walk round it outdoors.
 - The time of day can be anything, so a scene can't count on daylight or darkness.
 - `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it, and nor do groups with nobody who can talk at that level. `only` on a faction lists the settings it lives in, and an enemy that `swims` needs deep water.
-- New enemies go in Rapid Encounter Maker, as below.
+- New enemies go in the encounter maker, as below.
 
 ## The enemies
 
-`public/encounters/` is a copy of the generator from Rapid Encounter Maker, which is a project of its own. **Change it there, then run `npm run update-encounters`.** It looks for `rapid_encounter_maker` beside this project, or give it the path: `npm run update-encounters -- path/to/rapid_encounter_maker`.
-
-Enemies, stat blocks and balancing come from there. Themes are only for fights saved there: a one-shot’s own fights use the groups of creatures. A new enemy in one of those groups would change what older links make, so list it in `SAVED_ONLY` in `public/generator/encounter.js`. Rooms, tactics, hazards and villains are from here: `public/generator/encounter.js` fits a fight to its room.
+Enemies, stat blocks and balancing come from the [encounter maker](encounter.md), in `public/encounter/encounters/`. Themes are only for fights saved there: a one-shot’s own fights use the groups of creatures. A new enemy in one of those groups would change what older links make, so list it in `SAVED_ONLY` in `public/one-shot/generator/encounter.js`. Rooms, tactics, hazards and villains are from here: `public/one-shot/generator/encounter.js` fits a fight to its room.
 
 ## The people
 
-`public/npcs/` is a copy of the generator from Rapid NPC Maker, which is a project of its own. **Change it there, then run `npm run update-npcs`.** It looks for `rapid_npc_maker` beside this project, or give it the path: `npm run update-npcs -- path/to/rapid_npc_maker`.
+People come from the [NPC maker](npc.md), in `public/npc/npcs/`. It only makes ordinary people. `npc` in `oneshot.js` picks out the fields to keep and adds a role, and wants and secrets are always from the story here. Villains also get their kind, name and mood from `villains.js`. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`.
 
-It only makes ordinary people. `npc` in `oneshot.js` picks out the fields to keep and adds a role, and wants and secrets are always from the story here. Villains also get their kind, name and mood from `villains.js`. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`.
+## The maps
+
+`public/one-shot/ready-made-maps.js` has the maps for each setting. It is made from the map files in `ready-made-maps/`, called `<setting>-<number>.json` after the ids in `settings.js`. To add or change one, draw it in the map maker, download the map file into that folder under its name, and run `npm run ready-made-maps`. If a setting has several, the seed picks one, and **Another map** goes through the rest. **A new setting needs a map**, with rooms numbered 1 to 5 and a way in, or the tests fail.
+
+Links from before those maps use the map generator, in `public/map/maps/`.
 
 ## What comes from the other tools
 
-`public/saved.js` lists what the other tools have saved in this browser. People and fights go in the address as their own links do, and are made again from that by `public/npcs/` and `public/encounters/`, so keep those up to date. A map drawn in the toolbox is too big for that, so the address only has its id, and it only works in the browser it is saved in.
+`public/one-shot/saved.js` lists what the other tools have saved in this browser. People and fights go in the address as their own links do, and are made again from that by the same code. A map drawn in the toolbox is too big for that, so the address only has its id, and it only works in the browser it is saved in.
 
 The story still decides what a saved NPC wants and hides here, with their own underneath. A saved fight brings its enemies, what they want and its twist. How it starts, where it is and its hazard are from the one-shot.
 
-## Making another app like this
+## Scripts and links
 
-Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js`, `public/stats.js` and `public/statblock.js` can go too, if it needs them.
+- `rerolls=guardian:1,reward:2` in a link rolls single parts again and leaves the rest alone.
+- `guardianPick`, `challengePick`, `setbackPick`, `climaxPick` and `rewardPick` swap in one entry.
+- `patronNpc`, `villainNpc` and `personNpc` use somebody from the NPC maker, and `guardianFight`, `setbackFight` and `climaxFight` the enemies from the encounter maker. Each is what comes after the `?` in a link from there, encoded, such as `patronNpc=seed%3Dabc123`.
 
-- `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs and dark mode.
-- `sheet.css`: how that fits smaller screens, and paper if it is printed with the browser's own command.
-- `print.js` and `print.css`: the page for laying out a print. `layout.js` is this app's list of what can go on it. Anything new on a tab is picked up by itself.
-- `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.
-- `theme.js`: load in the head, so dark mode doesn't flash white.
-
-Start from this app's `index.html`, keep the ids, and put anything particular to the new app in its own `style.css` and `app.js`.
-
-Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site, and in the downloads, has to stay there.
+The SRD credit at the foot of the page, and in the downloads, has to stay there.

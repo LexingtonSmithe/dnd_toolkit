@@ -5,7 +5,6 @@ import { createServer } from '../src/server.js';
 import { CR_XP, dangers, factions, goals, hazards, levels, npcs, settings, threats } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget } from '../public/generator/encounter.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
-import { generateMap } from '../public/generator/map.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
 
@@ -195,58 +194,16 @@ test('no two people in a one-shot are alike', () => {
   }
 });
 
-test('each kind of map has what it should', () => {
-  const maps = (environment, origin) => Array.from({ length: 60 }, (_, i) => generateMap({ seed: `k${i}`, width: 36, height: 26, rooms: 5, environment, origin }));
-  const share = (list, has) => list.filter(has).length / list.length;
-  const tile = (wanted) => (map) => map.rows.join('').includes(wanted);
-  const dungeons = maps('indoors', 'construct');
-  assert.ok(dungeons.every((map) => map.doors.length));
-  for (const count of [0, 1, 2]) assert.ok(share(dungeons, (map) => map.stairs.length === count) > 0.1);
-  for (const leads of ['up', 'down']) assert.ok(share(dungeons, (map) => map.stairs.some((flight) => flight.leads === leads)) > 0.2);
-  assert.ok(share(dungeons, tile('o')) > 0.7);
-  assert.ok(share(dungeons, (map) => map.rooms.some((room) => room.shape === 'round')) > 0.5);
-  const caves = maps('indoors', 'natural');
-  for (const has of [(map) => map.slopes.length, (map) => !map.slopes.length]) assert.ok(share(caves, has) > 0.15);
-  const towns = maps('outdoors', 'construct');
-  assert.ok(towns.every((map) => map.doors.length === 5 && tile(':')(map) && tile('T')(map)));
-  assert.ok(share(towns, (map) => map.houses.length >= 5) > 0.9);
-  const forests = maps('outdoors', 'natural');
-  assert.ok(forests.every((map) => tile('T')(map) && (map.bridges.length || map.walls.length || tile('~')(map) || tile(':')(map))));
-  for (const has of [(map) => map.bridges.length, (map) => map.walls.length, tile(':')]) assert.ok(share(forests, has) > 0.2);
-});
-
+// The maps themselves are tested in Rapid Map Maker, where public/maps/ comes from.
 test('map endpoints', async () => {
   const path = '/api/v1/maps?seed=abc&width=40&height=25&environment=indoors&origin=construct&rooms=6';
   const { status, body } = await get(path);
-  assert.equal(status, 200);
-  assert.deepEqual(body.settings, { width: 40, height: 25, environment: 'indoors', origin: 'construct', rooms: 6, hatching: 0.8, shadow: 0.9 });
-  assert.deepEqual((await get(path)).body, body);
+  assert.deepEqual([status, body.rooms.length, body.rows.length], [200, 6, 25]);
   assert.deepEqual((await post('/api/v1/maps', { seed: 'abc', ...body.settings })).body, body);
   const picture = await fetch(`${base}${path.replace('maps?', 'maps/svg?')}`);
   assert.equal(picture.headers.get('content-type'), 'image/svg+xml');
   assert.match(await picture.text(), /^<svg [^>]+>.*<\/svg>$/s);
-  // How it is drawn changes the picture and nothing else.
-  const plain = await get(`${path}&hatching=0&shadow=0`);
-  assert.deepEqual({ ...plain.body, settings: body.settings }, body);
-  const drawn = async (extra) => (await fetch(`${base}${path.replace('maps?', 'maps/svg?')}${extra}`)).text();
-  assert.match(await drawn(''), /<mask/);
-  assert.doesNotMatch(await drawn('&hatching=0'), /<mask/);
-  assert.doesNotMatch(await drawn('&shadow=0'), /stroke-opacity="0\.\d{3}"/);
-  const full = await drawn('&hatching=3&shadow=3');
-  assert.match(full, /fill="#666"/);
-  assert.doesNotMatch(full, /<mask|stroke-opacity/);
-  assert.deepEqual(Object.keys((await get('/api/v1/maps?hatching=4&shadow=x')).body.error.fields), ['hatching', 'shadow']);
-  // Changes made by hand
-  const edited = await get(`${path}&edits=l0.0.n_s0.0`);
-  assert.deepEqual([edited.status, edited.body.rows], [200, body.rows]);
-  assert.deepEqual(Object.keys((await get('/api/v1/maps?edits=nonsense')).body.error.fields), ['edits']);
-  // Choosing what would have been rolled gives the same map.
-  const rolled = (await get('/api/v1/maps?seed=abc')).body;
-  const { environment, origin } = rolled.settings;
-  assert.deepEqual((await get(`/api/v1/maps?seed=abc&environment=${environment}&origin=${origin}`)).body, rolled);
-  assert.equal((await get('/api/v1/maps?width=10&height=10')).body.rooms.length, 1);
-  assert.deepEqual(Object.keys((await get('/api/v1/maps?width=10&height=10&rooms=5')).body.error.fields), ['rooms']);
-  assert.deepEqual(Object.keys((await get('/api/v1/maps/svg?width=9&origin=x&nope=1')).body.error.fields).sort(), ['nope', 'origin', 'width']);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps?edits=nonsense&hatching=4')).body.error.fields).sort(), ['edits', 'hatching']);
   assert.equal((await get('/api/v1/options')).body.maps.width.max, 60);
 });
 
@@ -276,7 +233,7 @@ test('nothing the site loads needs Node', () => {
 });
 
 test('the page and its files are served, and nothing else', async () => {
-  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
+  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/maps/panel.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.ok(r.headers.get('content-type').startsWith(type), path);

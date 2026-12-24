@@ -2,6 +2,7 @@
 // Walls are lines between squares, not squares of their own.
 import { newSeed, pick, stream } from './random.js';
 import { createEditor } from './map-edit.js';
+import { readMapFile, restoreMap, writeMapFile } from './map-file.js';
 import { buildCave, buildDungeon, buildForest, buildTown } from './map-kinds.js';
 
 export const environments = [{ id: 'indoors', name: 'Indoors' }, { id: 'outdoors', name: 'Outdoors' }];
@@ -129,10 +130,13 @@ function createBoard(width, height, fill) {
   return board;
 }
 
-/** Makes a map, along with the rules for changing it by hand and how far the last change went. */
-export function openMap(params) {
+/** Checks the text of a map file, for `openMap` to open. Throws a MapFileError if it can't be used. */
+export const readMap = (text) => readMapFile(text, KINDS);
+
+/** Lays out a new map from a seed. */
+function generate(params) {
   const seed = params.seed ?? newSeed();
-  const { width, height, edits, rooms: count, hatching = REACH.hatching, shadow = REACH.shadow } = params;
+  const { width, height, rooms: count } = params;
   const environment = params.environment ?? pick(seed, 'map:environment', environments).id;
   const origin = params.origin ?? pick(seed, 'map:origin', origins).id;
   const kind = KINDS[`${environment}-${origin}`];
@@ -160,14 +164,34 @@ export function openMap(params) {
   }));
   const pairs = rooms.flatMap((room) => room.connects.filter((n) => n > room.number).map((n) => [room, rooms[n - 1]]));
 
-  const entrance = kind.build({ board, rooms, pairs, edge, next: stream(seed, 'map:build') });
-  const editor = createEditor({ board, rooms, kind: `${environment}-${origin}`, entrance });
+  const [x, y] = kind.build({ board, rooms, pairs, edge, next: stream(seed, 'map:build') });
+  return { seed, environment, origin, board, rooms, count, entrance: { x, y, side: edge.side } };
+}
+
+/** Puts a map from a file back as it was. */
+function restore(file) {
+  const { seed, environment, origin, width, height, entrance } = file;
+  const board = createBoard(width, height, '.');
+  return { seed, environment, origin, board, entrance, ...restoreMap(file, board) };
+}
+
+/**
+ * Makes a map, or opens the one in `file`, along with the rules for changing it by hand and how far the last change went.
+ * `save` gives what to put in a file.
+ */
+export function openMap({ file, edits, ...params }) {
+  const { seed, environment, origin, board, rooms, count, entrance, turned = new Set() } = file ? restore(file) : generate(params);
+  const { width, height } = board;
+  const { hatching = file?.hatching ?? REACH.hatching, shadow = file?.shadow ?? REACH.shadow } = params;
+  const title = params.title ?? file?.title;
+  const kind = KINDS[`${environment}-${origin}`];
+  const editor = createEditor({ board, rooms, kind: `${environment}-${origin}`, entrance: [entrance.x, entrance.y], turned });
   let last = 0;
   let done = { rooms, solid: new Set(), voids: 0, cutOff: 0 };
-  if (edits) {
-    for (const step of edits.split('_')) last = editor.apply(step);
-    done = editor.finish();
-  }
+  for (const step of edits?.split('_') ?? []) last = editor.apply(step);
+  if (edits || file) done = editor.finish();
+  // Until something changes, a map from a file joins its rooms the way it says.
+  if (file && !edits) rooms.forEach((room, i) => { room.connects = [...file.rooms[i].connects]; });
 
   const isRock = (x, y) => done.solid.has(`${x},${y}`);
   const rows = board.grid.map((row, y) => row.map((tile, x) => (isRock(x, y) ? '#' : tile)).join(''));
@@ -177,11 +201,11 @@ export function openMap(params) {
   const map = {
     seed,
     name: kind.name,
-    settings: { width, height, environment, origin, rooms: count, hatching, shadow, ...(edits && { edits }) },
+    settings: { width, height, environment, origin, rooms: count ?? done.rooms.length, hatching, shadow, ...(edits && { edits }) },
     feetPerSquare: FEET,
     legend: Object.fromEntries(Object.entries(kind.tiles).filter(([tile]) => rows.some((row) => row.includes(tile)))),
     rows,
-    entrance: { x: entrance[0], y: entrance[1], side: edge.side },
+    entrance: { ...entrance },
     walls: [...board.walls].map(readEdge).filter(clearEdge),
     doors: [...board.doors].map(readEdge).filter(clearEdge),
     stairs: board.stairs.filter(clear),
@@ -191,7 +215,8 @@ export function openMap(params) {
     rooms: done.rooms.map(({ number, shape, drawn = shape, x, y, width: w, height: h, label, squares, connects }) => (
       { number, shape: drawn, x, y, width: w, height: h, squares: squares.filter(([sx, sy]) => board.isOpen(sx, sy)).length, label, connects })),
   };
-  return { map, editor, last, voids: done.voids, cutOff: done.cutOff };
+  const save = () => writeMapFile({ board, rooms, turned, seed, environment, origin, entrance, hatching, shadow, title });
+  return { map, editor, last, voids: done.voids, cutOff: done.cutOff, save };
 }
 
 export const generateMap = (params) => openMap(params).map;

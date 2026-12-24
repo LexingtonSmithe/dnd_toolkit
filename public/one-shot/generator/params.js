@@ -1,5 +1,4 @@
-import { environments, maxRooms, origins, REACH } from './map.js';
-import { EDITS } from './map-edit.js';
+import { describeMap, MAP_SCHEMA, ParamError, parseMap } from '../maps/params.js';
 import { challenges, dangers, factions, goals, hazards, levels, npcs, rooms, settings, threats, times } from './tables.js';
 
 const choice = (label, entries, fallback) => ({
@@ -50,25 +49,10 @@ export const SCHEMAS = {
     mood: choice('Mood', npcs.moods),
     level, faction, seed,
   },
-  maps: {
-    width: { type: 'integer', label: 'Width (squares)', min: 10, max: 60, fallback: 30 },
-    height: { type: 'integer', label: 'Height (squares)', min: 10, max: 60, fallback: 20 },
-    environment: choice('Indoors or outdoors', environments),
-    origin: choice('Natural or construct', origins),
-    rooms: { type: 'integer', label: 'Rooms', min: 1, max: 20, fallback: 5 },
-    hatching: { type: 'number', label: 'Hatching distance', min: 0, max: REACH.most, fallback: REACH.hatching },
-    shadow: { type: 'number', label: 'Shadow distance', min: 0, max: REACH.most, fallback: REACH.shadow },
-    seed,
-    edits: { type: 'text', label: 'Changes made by hand', max: 6000, pattern: EDITS, hint: 'Steps such as m4.5.w.-3, l4.5.n, s4.5, n4.5.7.8, t4.5.6.5.e, g4.5.6.5.e or c4.5, joined with underscores.' },
-  },
+  maps: MAP_SCHEMA,
 };
 
-export class ParamError extends Error {
-  constructor(fields) {
-    super('Some options are not valid.');
-    this.fields = fields;
-  }
-}
+export { ParamError };
 
 function parseRerolls(raw) {
   const result = {};
@@ -82,6 +66,7 @@ function parseRerolls(raw) {
 
 /** Validates input. Blank or "random" means the generator picks. */
 export function parse(kind, input) {
+  if (kind === 'maps') return parseMap(input);
   const schema = SCHEMAS[kind];
   const fields = {};
   const out = {};
@@ -104,16 +89,12 @@ export function parse(kind, input) {
       const n = Number(value);
       if (Number.isInteger(n) && n >= rule.min && n <= rule.max) out[key] = n;
       else fields[key] = `Must be a whole number from ${rule.min} to ${rule.max}.`;
-    } else if (rule.type === 'number') {
-      const n = Number(value);
-      if (n >= rule.min && n <= rule.max) out[key] = Math.round(n * 100) / 100;
-      else fields[key] = `Must be a number from ${rule.min} to ${rule.max}.`;
     } else if (rule.type === 'rerolls') {
       const parsed = parseRerolls(value);
       if (parsed) out[key] = parsed;
       else fields[key] = `Use section:count pairs, e.g. guardian:1,reward:2. Sections: ${REROLLABLE.join(', ')}.`;
     } else if (value.length > rule.max || (rule.pattern && !rule.pattern.test(value))) {
-      fields[key] = rule.hint ?? (rule.pattern ? `Up to ${rule.max} letters, numbers, dashes or underscores.` : `Up to ${rule.max} characters.`);
+      fields[key] = `Up to ${rule.max} ${rule.pattern ? 'letters, numbers, dashes or underscores' : 'characters'}.`;
     } else {
       out[key] = value;
     }
@@ -122,17 +103,15 @@ export function parse(kind, input) {
     const entry = list.find((e) => e.id === out[pick]);
     if (entry && out[type] && entry.type !== out[type]) fields[pick] = `Not a ${out[type]}. Leave ${type} out, or pick one that matches.`;
   }
-  if (kind === 'maps' && !fields.width && !fields.height && !fields.rooms) {
-    const most = maxRooms(out.width, out.height);
-    // The usual number shrinks to fit a small map. A number that was asked for doesn't, without saying so.
-    if (out.rooms > most && [undefined, null, '', 'random'].includes(input.rooms)) out.rooms = most;
-    else if (out.rooms > most) fields.rooms = `A ${out.width} by ${out.height} map has space for ${most} at most.`;
-  }
   if (Object.keys(fields).length) throw new ParamError(fields);
   return out;
 }
 
 export function describeOptions() {
-  return Object.fromEntries(Object.entries(SCHEMAS).map(([kind, schema]) => [kind,
-    Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, hint, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))]));
+  const { maps, ...schemas } = SCHEMAS;
+  return {
+    ...Object.fromEntries(Object.entries(schemas).map(([kind, schema]) => [kind,
+      Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))])),
+    maps: describeMap(),
+  };
 }

@@ -1,0 +1,28 @@
+/* The map maker. The shared look is in kit/kit.css. */
+.map-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.map-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; }
+.map-tools { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.6rem; }
+.map-tools [aria-pressed="true"] { background: var(--fore); color: var(--back); }
+.map > svg { display: block; width: 100%; height: auto; max-height: 85vh; }
+.map { user-select: none; }
+.map + p { margin-top: 0.6rem; }
+/* What a click or drag would change */
+.map-mark { fill: none; stroke: var(--fore); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+.map-mark.wall { stroke-width: 6; }
+.map-mark:is(.square, .lay, .flight) { stroke-width: 1.6; }
+.key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; margin-top: 0.8rem; list-style: none; }
+.key li { display: flex; align-items: center; gap: 0.5rem; }
+.key svg { flex: none; width: 1.5rem; height: 1.5rem; }
+
+/* A slider: a line with a block to drag */
+input[type="range"] { display: block; width: 100%; height: 2.25rem; margin: 0; appearance: none; background: linear-gradient(var(--fore), var(--fore)) center / 100% 2px no-repeat; cursor: pointer; }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 0.9rem; height: 1.6rem; border: 2px solid var(--fore); background: var(--back); }
+input[type="range"]::-moz-range-thumb { width: 0.9rem; height: 1.6rem; border: 2px solid var(--fore); background: var(--back); }
+input[type="range"]:hover::-webkit-slider-thumb, input[type="range"]:focus-visible::-webkit-slider-thumb { background: var(--fore); }
+input[type="range"]:hover::-moz-range-thumb, input[type="range"]:focus-visible::-moz-range-thumb { background: var(--fore); }
+input[type="range"]:focus-visible { outline: 2px solid var(--fore); outline-offset: 2px; }
+
+@media print {
+  .map-mark { display: none; }
+  .map > svg { max-height: 220mm; }
+}

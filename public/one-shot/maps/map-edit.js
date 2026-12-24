@@ -34,7 +34,7 @@ function resize(box, side, low, by) {
 const squaresIn = ({ x, y, width, height }) => Array.from({ length: width * height }, (_, i) => [x + (i % width), y + Math.floor(i / width)]);
 const footprint = (room) => squaresIn(room).filter(([x, y]) => room.shape !== 'round' || inRound(room, x, y));
 
-export function createEditor({ board, rooms, kind, entrance }) {
+export function createEditor({ board, rooms, kind, entrance, turned = new Set() }) {
   const { grid, owner, walls, doors, inner, sides } = board;
   const [dungeon, town, forest] = ['indoors-construct', 'outdoors-construct', 'outdoors-natural'].map((name) => name === kind);
   const indoors = !town && !forest;
@@ -713,8 +713,7 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return true;
   }
 
-  const turned = new Set(); // stairs and slopes that have been turned round once
-
+  /** Turns stairs or a slope round, or takes them away if they are in `turned` already. */
   function turn(x, y) {
     const thing = flightAt(x, y);
     if (!thing) return false;
@@ -805,5 +804,6 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return result;
   }
 
+  if (indoors) voids = new Set(rooms.filter(isVoid)); // a map from a file can have some already
   return { apply, finish, wallAt, spaceAt: (x, y) => space([x, y]), isDrawn, canDraw, canPlace, canLay, flightAt, numberAt, nearestIn, isDoor: (line) => doors.has(keyOf(line)), isWall: (line) => walls.has(keyOf(line)) };
 }

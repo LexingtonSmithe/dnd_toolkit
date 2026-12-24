@@ -9,6 +9,7 @@ import details from '../public/npcs/library/details.js';
 import looks from '../public/npcs/library/looks.js';
 import gear from '../public/npcs/library/gear.js';
 import { CHOICES } from '../public/npcs/params.js';
+import { armourClass, attack, equip } from '../public/equip.js';
 import { ATTRIBUTION, statblock } from '../public/statblocks.js';
 import { toMarkdown } from '../public/markdown.js';
 
@@ -140,7 +141,9 @@ test('rolling a part again leaves the rest alone', () => {
     const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);
   }
-  assert.deepEqual([0, 1, 2, 3].map((power) => generateNpc({ seed: 'r', role: 'ally', rerolls: { power } }).power.id), ['capable', 'dangerous', 'harmless', 'capable']);
+  const powers = (occupation) => [0, 1, 2, 3].map((power) => generateNpc({ occupation, rerolls: { power } }).power.id);
+  assert.deepEqual(powers('baker'), ['harmless', 'capable', 'dangerous', 'harmless']);
+  assert.deepEqual(powers('city guard'), ['capable', 'dangerous', 'harmless', 'capable']);
   // Everything that can be chosen can be rolled again. What they work in goes with their occupation.
   assert.deepEqual(Object.keys(CHOICES).filter((key) => !REROLLABLE.includes(key)), ['trade']);
   assert.ok(REROLLABLE.every((key) => /^[a-z]+$/.test(key)));
@@ -162,28 +165,67 @@ test('anybody can have any profession', () => {
   }
 });
 
-test('gear matches the stat block', () => {
-  const names = new Set(trades.flatMap((trade) => trade.blocks));
-  assert.deepEqual(Object.keys(gear.blocks).sort(), [...names].sort());
-  for (const [name, kit] of Object.entries(gear.blocks)) {
-    const { actions, armour, languages } = statblock(name);
-    const attacks = actions.filter(({ text }) => /Weapon Attack/.test(text)).map((a) => a.name.toLowerCase().replace(' bash', ''));
-    const [protection = ''] = /(?<=\().*(?=\))/.exec(armour) ?? [];
-    const parts = protection.replace('with ', '').split(', ').filter(Boolean);
-    for (const text of kit.weapons) for (const part of [...attacks, ...parts.filter((p) => p === 'shield')]) assert.match(text, new RegExp(`\\b${part}\\b`), name);
-    for (const text of kit.armour) {
-      for (const part of parts.filter((p) => p !== 'shield')) assert.ok(text.includes(part), `${name}: ${part}`);
-      assert.equal(/^none\b/.test(text), !parts.length || /mage armour|barkskin/.test(protection), name);
-    }
-    assert.equal(kit.languages, { one: 1, two: 2, four: 4, six: 6 }[/any (\w+)/.exec(languages)[1]], name);
-    assert.equal(!!kit.tongue, / plus /.test(languages), name);
+test('gear comes from the profession', () => {
+  const blocks = new Set(trades.flatMap((trade) => trade.blocks));
+  assert.deepEqual(Object.keys(gear.blocks).sort(), [...blocks].sort());
+  assert.deepEqual(Object.keys(gear.work).sort(), trades.map(({ id }) => id).sort());
+  const jobs = trades.flatMap((trade) => trade.occupations.map(textOf));
+  const fighting = gear.fighters.flatMap((fighter) => fighter.jobs);
+  assert.equal(new Set(fighting).size, fighting.length);
+  for (const job of fighting) assert.ok(jobs.includes(job), job);
+  for (const { blocks: ladder } of [...gear.fighters, { blocks: gear.civilian }]) assert.ok(ladder.length === 3 && ladder.every((name) => blocks.has(name)));
+
+  // Whatever their role, and however well they fight, a cheese maker has no spear.
+  for (const { id: role } of people.roles.filter((one) => !one.asked)) for (const { id: power } of people.powers) for (const npc of many(20, { occupation: 'cheese maker', role, power })) {
+    assert.match(npc.weapons, /fists|dagger|club|quarterstaff/);
+    assert.match(npc.armour, /^none|leather/);
   }
-  for (const npc of many(1500)) {
-    const { hidden, weapons, languages } = gear.blocks[npc.statblock];
-    assert.ok(weapons.includes(npc.weapons));
-    assert.equal(npc.impression.includes(npc.weapons), !hidden);
+  const everybody = many(2000);
+  const share = (test) => everybody.filter(test).length / everybody.length;
+  assert.ok(share((npc) => npc.statblock === 'Commoner') > 0.7);
+  assert.ok(share((npc) => /^none|leather/.test(npc.armour)) > 0.9);
+  assert.ok(share((npc) => /fists|dagger|club|quarterstaff/.test(npc.weapons)) > 0.75);
+  for (const npc of everybody) {
+    const { hidden, languages } = gear.blocks[npc.statblock];
+    assert.equal(npc.impression.includes(npc.weapons), !hidden && !npc.weapons.startsWith('none'));
     assert.ok(npc.languages.startsWith('Common') && npc.languages.match(/[A-Z]\w+/g).length >= Math.max(2, languages), npc.languages);
   }
+});
+
+test('attacks and AC come from the gear', () => {
+  const isAttack = ({ name, text }) => /Weapon Attack/.test(text) && name !== 'Shield Bash';
+  const names = (block) => block.actions.filter(isAttack).map(({ name }) => name);
+  // The sums give what the rules do for every weapon and armour in the stat blocks.
+  const sums = (text) => text.match(/[+−]\d+ to hit|\d+ \(\d+d\d+[^)]*\)/g);
+  for (const name of Object.keys(gear.blocks)) {
+    const block = statblock(name);
+    for (const action of block.actions.filter(isAttack)) {
+      const made = sums(attack(action.name.toLowerCase(), block).text);
+      assert.deepEqual(made.slice(0, 2), sums(action.text.replace(' (+4 to hit with shillelagh)', '')).slice(0, 2), `${name} ${action.name}`);
+    }
+    const [worn = ''] = /(?<=\().*(?=\))/.exec(block.armour) ?? [];
+    const parts = worn.split(', ').filter((part) => part && !/^with|shield/.test(part));
+    assert.equal(armourClass(parts, worn.includes('shield'), block).ac, block.ac, name);
+  }
+  // Nothing is left unread: every line names a weapon, and armour changes the AC.
+  for (const text of [...gear.simple, ...Object.values(gear.work).flat(), ...Object.values(gear.blocks).flatMap((kit) => kit.weapons ?? [])]) {
+    assert.ok(!names(equip(statblock('Commoner'), { weapons: text, armour: 'none' })).includes('Improvised Weapon'), text);
+  }
+  for (const text of [...gear.simpleArmour, ...Object.values(gear.blocks).flatMap((kit) => kit.armour ?? [])]) {
+    assert.equal(equip(statblock('Commoner'), { weapons: 'a club', armour: text }).ac === 10, text.startsWith('none'), text);
+  }
+  const commoner = (weapons, armour = 'none') => equip(statblock('Commoner'), { weapons, armour });
+  assert.match(commoner('none, just fists').actions[0].text, /\+2 to hit.* 2 \(1d4\) bludgeoning/);
+  assert.deepEqual(names(commoner('none, just fists')), ['Punch']);
+  assert.deepEqual(names(commoner('two daggers and a heavy crossbow')), ['Dagger', 'Heavy Crossbow']);
+  assert.deepEqual(names(commoner('an angry goose')), ['Improvised Weapon']);
+  assert.equal(commoner('a spear and a shield', 'a chain shirt').armour, '15 (chain shirt, shield)');
+  // A stat block's own gear leaves it as it is.
+  const guard = statblock('Guard');
+  assert.deepEqual(equip(guard, { weapons: 'a spear and a shield', armour: 'a chain shirt' }), guard);
+  const assassin = equip(statblock('Assassin'), { weapons: 'a shortsword', armour: 'studded leather armour' });
+  assert.match(assassin.actions[0].text, /makes two attacks/);
+  assert.match(assassin.actions[1].text, /poison/);
 });
 
 test('a new role can leave everything else alone', () => {

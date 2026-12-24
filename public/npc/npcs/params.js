@@ -40,7 +40,7 @@ function parseRerolls(raw) {
 }
 
 function parseRolledFor(raw) {
-  const pairs = raw.split(',').map((part) => part.split(':')).filter(([part]) => !['occupation', 'reason'].includes(part)); // in some older links
+  const pairs = raw.split(',').map((part) => part.split(':')).filter(([part]) => !['occupation', 'reason', 'power'].includes(part)); // in some older links
   const valid = pairs.every((pair) => pair.length === 2 && ROLE_PARTS.includes(pair[0]) && people.roles.some(({ id }) => id === pair[1]));
   return valid ? Object.fromEntries(pairs) : null;
 }

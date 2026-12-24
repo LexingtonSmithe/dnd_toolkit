@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { generateNpc, REROLLABLE } from '../public/npcs/npc.js';
 import { describeNpc, ParamError, parseNpc } from '../public/npcs/params.js';
-import { ATTRIBUTION, statblock } from '../public/statblocks.js';
+import { ATTRIBUTION } from '../public/statblocks.js';
+import { blockFor } from '../public/equip.js';
 import { openapi } from './openapi.js';
 
 const MAX_BODY = 32 * 1024;
@@ -61,7 +62,7 @@ async function api(req, url) {
   if (name === 'npcs') {
     allow(req, 'GET', 'POST');
     const npc = generateNpc(parseNpc(req.method === 'POST' ? await readJson(req) : Object.fromEntries(url.searchParams)));
-    return { ...npc, statblock: statblock(npc.statblock), attribution: ATTRIBUTION };
+    return { ...npc, statblock: blockFor(npc), attribution: ATTRIBUTION };
   }
   allow(req, 'GET');
   if (name === '') return { name: 'NPC Maker API', endpoints: Object.keys(openapi.paths) };

@@ -21,7 +21,7 @@ export const TEXTS = {
   reason: 'Why here', carries: 'Carries',
 };
 /** The parts that depend on the role. `rolledFor` keeps them as they were for another role, so that changing the role changes nothing else. */
-export const ROLE_PARTS = ['mood', 'power', 'drive'];
+export const ROLE_PARTS = ['mood', 'drive'];
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
 export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
@@ -80,8 +80,9 @@ export function rollNpc(params = {}) {
   const job = type ? { name: type.name.toLowerCase(), trade: byId(trades, params.trade ?? type.trade) }
     : choose('occupation', jobs, wanted);
   const trade = byId(trades, params.trade) ?? known?.trade ?? job.trade;
-  // Decided by the role, until it is rolled again.
-  const usual = people.powers.findIndex(({ id }) => id === roleFor('power').power);
+  // Their profession decides how well they fight, until it is rolled again.
+  const fighter = type ? { blocks: trade.blocks, usual: 'dangerous' } : gear.fighters.find(({ jobs: names }) => names.includes(params.occupation ?? job.name));
+  const usual = people.powers.findIndex(({ id }) => id === (fighter?.usual ?? 'harmless'));
   const power = byId(people.powers, params.power) ?? people.powers[(usual + (rerolls.power ?? 0)) % people.powers.length];
 
   const named = (lists, key) => (pronouns.id === 'they' ? ['she', 'he', 'any'] : [pronouns.id, 'any']).flatMap((who) => share(`${key}:${who}`, lists[who]));
@@ -102,8 +103,9 @@ export function rollNpc(params = {}) {
     return `${Math.floor(inches / 12)} ft ${inches % 12} in, ${tallness(roll)} for ${article(ancestry.name)} ${ancestry.name.toLowerCase()}`;
   };
   const yearsOf = (roll) => `${between(looks.spans[age.id].map((part) => part * body.lifespan), roll)} years old, ${choose('years', looks.years, suits).text}`;
-  const statblock = trade.blocks[people.powers.indexOf(power)];
-  const kit = gear.blocks[statblock];
+  const statblock = (fighter?.blocks ?? gear.civilian)[people.powers.indexOf(power)];
+  const simple = { weapons: [...gear.work[trade.id], ...gear.simple], armour: gear.simpleArmour };
+  const kit = { ...gear.blocks[statblock], ...(!fighter || statblock === 'Commoner' ? simple : {}) };
   const languagesOf = () => {
     const mix = (key, list) => shuffle(seed, `${slot}:${key}:${turn('languages')}`, list);
     const first = gear.spoken[ancestry.id] ?? mix('neighbours', gear.neighbours)[0];

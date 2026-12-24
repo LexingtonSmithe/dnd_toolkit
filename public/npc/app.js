@@ -5,14 +5,14 @@ import {
 import { rollNpc, ROLE_PARTS, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
 import { capital, summary, WINDOWS } from './sheet.js';
-import { ATTRIBUTION, statblock } from './statblocks.js';
+import { ATTRIBUTION } from './statblocks.js';
+import { blockFor } from './equip.js';
 import { statBlock } from './statblock.js';
 import { toMarkdown } from './markdown.js';
 
 // The rows beside the name. What they work in follows from their profession, and a villain's profession is the kind of villain.
 const rows = () => (npc.type ? ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power'] : ['role', 'ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power']);
 const NOTES_KEY = 'npc-notes';
-const GEAR = ['weapons', 'armour'];
 const DRIVE = ['want', 'secret', 'fear'];
 
 const sheet = document.getElementById('sheet');
@@ -40,18 +40,10 @@ function setKept({ seed: _seed, rerolls: again = '', rolledFor: roles = '', ...r
 function unlock(key) {
   delete kept[key];
   if (key === 'occupation') delete kept.trade; // only from an old link
-  if (['occupation', 'power', 'type'].includes(key)) GEAR.forEach((part) => delete kept[part]); // it goes with the stat block
   if (key !== 'role') return;
-  if (kept.type) unlock('type'); // only a villain has a kind of villain
+  delete kept.type; // only a villain has a kind of villain
   // The rest stays as it was. A villain is too different for that.
   if (!npc.type) rolledFor = { ...Object.fromEntries(ROLE_PARTS.map((part) => [part, npc.role.id])), ...rolledFor };
-}
-
-/** Weapons and armour are only right for one stat block, so keeping them keeps what decides it. */
-function keepText(key, text) {
-  kept[key] = text;
-  if (!GEAR.includes(key)) return;
-  Object.assign(kept, { power: npc.power.id, ...(npc.type ? { role: 'villain', type: npc.type.id } : { occupation: raw.occupation }) });
 }
 
 // ---------- Showing somebody ----------
@@ -165,16 +157,16 @@ function line(key) {
   const text = titleField({
     value: capital(npc[key]), label, max: SCHEMA[key].max,
     onChange: (typed) => {
-      if (typed) keepText(key, typed);
+      if (typed) kept[key] = typed;
       else delete kept[key];
-      update(typed ? `${label} is now your kept.` : `${label}: back to what was rolled.`);
+      update(typed ? `${label} is now your own.` : `${label}: back to what was rolled.`);
     },
   });
   const pin = el('button', { type: 'button', className: 'lock', textContent: locked ? 'Locked' : 'Lock', 'aria-label': `Lock ${label.toLowerCase()}`, 'aria-pressed': locked });
   pin.dataset.line = key;
   pin.addEventListener('click', () => {
     if (locked) delete kept[key];
-    else keepText(key, raw[key]);
+    else kept[key] = raw[key];
     update(`${locked ? 'Unlocked' : 'Locked'} ${label.toLowerCase()}.`, `[data-line="${key}"]`);
   });
   const again = DRIVE.includes(key) || (npc.type && key === 'past') || (key === 'years' && npc.type?.id === 'cursed') ? null
@@ -220,9 +212,9 @@ function render() {
     box.classList.toggle('wide', wide);
     return box;
   });
-  const block = statblock(npc.statblock);
+  const block = blockFor(npc);
   sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows),
-    statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block.`), notesBox());
+    statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block, with ${npc.pronouns.id === 'they' ? 'their' : npc.pronouns.id === 'he' ? 'his' : 'her'} own gear.`), notesBox());
 }
 
 // ---------- Events ----------
@@ -239,9 +231,9 @@ document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', () => window.print());
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
-  json: () => saveFile(JSON.stringify({ ...npc, statblock: statblock(npc.statblock), attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
+  json: () => saveFile(JSON.stringify({ ...npc, statblock: blockFor(npc), attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
   pdf: () => window.print(), // the browser makes the PDF
-  markdown: () => saveFile(toMarkdown(npc, statblock(npc.statblock), ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
+  markdown: () => saveFile(toMarkdown(npc, blockFor(npc), ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
 });
 setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
 

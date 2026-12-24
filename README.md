@@ -98,6 +98,6 @@ What was saved on those sites stays there, as browsers keep each site's storage 
 
 ## Licences
 
-- Rules text and stat blocks are from the System Reference Document 5.1, and the XP budgets from 5.2.1, by Wizards of the Coast LLC, under CC BY 4.0. The credit at the foot of each tool, and in its downloads, has to stay there.
+- Rules text and stat blocks are from the System Reference Document 5.1, and the XP budgets from 5.2.1, by Wizards of the Coast LLC, under CC BY 4.0. The credits at the foot of the tools that use them, and in their downloads, have to stay there.
 - The chef's rules follow a page on D&D Wiki, as [the character maker's page](docs/character.md#credits) says.
 - Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`).

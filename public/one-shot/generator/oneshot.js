@@ -21,9 +21,17 @@ const CHALLENGES = {
   }),
   roleplay: ({ text, ways, cost }) => ({ text, ways: toWays(ways), cost }),
   puzzle: ({ text, solution, hints, skip }) => ({
-    text, ways: toWays([['Solve it', solution], ['Hints', hints.join(' ')], ['Force it', skip]]), cost: 'Each wrong try costs whoever made it {{extraDamage}} force damage.',
+    text: `${text ? `${text} ` : ''}Let them try things, and give a hint whenever they get stuck.`, ways: toWays([['Solve it', solution], ['Hints', hints.join(' ')], ['Force it', skip]]), cost: 'Each wrong try costs whoever made it {{extraDamage}} force damage.',
   }),
 };
+
+/** What to read out, plain and in parts. Anything in [[double brackets]] in the library is marked, as are the values of `keys`. */
+function spoken(template, values, keys = []) {
+  const mark = (value) => (typeof value === 'string' ? value.replaceAll('[[', '\uE000').replaceAll(']]', '\uE001') : value);
+  const { read, hazardSeen } = values;
+  const readAloudParts = renderParts(template, { ...values, read: mark(read), hazardSeen: mark(hazardSeen) }, keys);
+  return { readAloud: readAloudParts.map((part) => part.text).join(''), readAloudParts };
+}
 
 export function generateOneShot(params) {
   const seed = params.seed ?? newSeed();
@@ -64,7 +72,7 @@ export function generateOneShot(params) {
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
     villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
     speechStart: speech.start,
-    hazard: hazard.name, hazardEffect: hazardText(hazard, diff),
+    hazard: hazard.name, hazardEffect: hazardText(hazard, diff), hazardSeen: hazard.seen,
     dc: diff.dc, dcHard: diff.dcHard, damage: diff.damage, extraDamage: diff.extraDamage,
     gold: inGold(gold), level, partySize,
   };
@@ -111,10 +119,9 @@ export function generateOneShot(params) {
   const speaker = chosen.person ? { ...npc('neutral', 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
   const challengeValues = { ...values, npc: speaker?.name, read: chosen.read, npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
   const challenge = { id: chosen.id, name: chosen.name, type: chosen.type, ...renderAll(CHALLENGES[chosen.type](chosen, partySize), challengeValues), ...(speaker && { npc: speaker }) };
-  const challengeScript = render(chosen.read ? scripts.rooms.obstacle : scripts.rooms[chosen.type], challengeValues);
 
   // Room 3
-  const setback = fill(params.setbackPick
+  const { read: setbackRead, ...setback } = fill(params.setbackPick
     ? byId(rooms.setbacks, params.setbackPick)
     : pick(seed, 'setback', suits(rooms.setbacks, faction), turn('setback')));
 
@@ -170,19 +177,19 @@ export function generateOneShot(params) {
     rooms: [
       {
         number: 1, key: 'guardian', name: 'Entrance and guardian', minutes: 30, time: { id: time.id, name: time.name }, hook: { id: hook.id, name: hook.name },
-        readAloud: render(scripts.rooms.guardian, arrival), readAloudParts: renderParts(scripts.rooms.guardian, arrival, ['enemies', 'sign']), hidden, area, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
+        ...spoken(scripts.rooms.guardian, arrival, ['enemies', 'sign']), hidden, area, encounter: guardian, choice: swap('guardianPick', guardian.tactic.id, rooms.guardianTactics),
       },
       {
         number: 2, key: 'challenge', type: chosen.type, name: { obstacle: 'Obstacle', roleplay: 'Social challenge', puzzle: 'Puzzle' }[chosen.type], minutes: 30,
-        readAloud: challengeScript, challenge, choice: swap('challengePick', chosen.id, params.challenge ? challenges.filter((c) => c.type === params.challenge) : challenges),
+        ...spoken(scripts.rooms.challenge, challengeValues, ['npcOccupationA', 'npcLook']), challenge, choice: swap('challengePick', chosen.id, params.challenge ? challenges.filter((c) => c.type === params.challenge) : challenges),
       },
       {
         number: 3, key: 'setback', name: 'Trick or setback', minutes: 20,
         hazard: { id: hazard.category, name: hazard.name, category: byId(hazards, hazard.category).name, effect: values.hazardEffect },
-        readAloud: render(scripts.rooms.setback, values), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
+        ...spoken(scripts.rooms.setback, { ...values, read: setbackRead }), setback, choice: swap('setbackPick', setback.id, rooms.setbacks),
       },
       {
-        number: 4, key: 'climax', name: 'Climax', minutes: 60, readAloud: render(scripts.rooms.climax, showdown), readAloudParts: renderParts(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax,
+        number: 4, key: 'climax', name: 'Climax', minutes: 60, ...spoken(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax,
         features: fill(setting.features),
         choice: swap('climaxPick', climax.tactic.id, rooms.climaxTactics),
       },

@@ -244,36 +244,33 @@ function swap(room) {
   return el('div', { className: 'swap' }, select, another, el('p', { textContent: `About ${room.minutes} minutes` }));
 }
 
-// What to say and what happens.
-function eventBox(title, room, ...rest) {
-  return section(title, stack(room.readAloudParts ? readParts(room.readAloudParts) : readAloud(room.readAloud), ...rest, room.scene ? lead(room.scene.name, room.scene.text) : null));
-}
+// What to say goes on the left, and everything else about the room on the right.
+const script = (room) => section('Read aloud', readParts(room.readAloudParts));
+const scene = (room) => (room.scene ? lead(room.scene.name, room.scene.text) : null);
 
 function entranceBoxes(room) {
   const { area, hidden, encounter } = room;
-  return pair(eventBox('At the entrance', room),
-    section('The area', stack(twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room),
-      el('p', { textContent: area.text }), lead('Search the area', area.search))));
+  return pair(script(room), section('The area', stack(twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room),
+    el('p', { textContent: area.text }), lead('Search the area', area.search), scene(room))));
 }
 
 function challengeBoxes(room) {
   const { name, text, ways, cost } = room.challenge;
-  return pair(eventBox(room.name, room, lead(name, text)),
-    section('Ways through', stack(...ways.map((way) => lead(way.name, way.text)), el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)))));
+  return pair(script(room), section('Ways through', stack(lead(name, text), ...ways.map((way) => lead(way.name, way.text)),
+    el('p', { className: 'rule' }, el('b', { textContent: 'If it goes wrong: ' }), rich(cost)), scene(room))));
 }
 
 function setbackBoxes(room) {
   const { setback, hazard } = room;
-  return pair(eventBox(room.name, room, lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost)),
-    section('Hazard', stack(roomLock('Hazard', 'hazard', hazard.category, hazard.id),
-      lead(capital(hazard.name), capital(hazard.effect)))));
+  return pair(script(room), section('The setback', stack(lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost),
+    roomLock('Hazard', 'hazard', hazard.category, hazard.id), lead(capital(hazard.name), capital(hazard.effect)), scene(room))));
 }
 
 function climaxBoxes(room) {
   const { specialRule, threat } = room.encounter;
-  return pair(eventBox(room.name, room,
-    specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null),
-  section('The fight', stack(twist(room), lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)))));
+  return pair(script(room), section('The fight', stack(twist(room),
+    specialRule ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
+    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), scene(room))));
 }
 
 function endingBoxes(room) {
@@ -283,7 +280,7 @@ function endingBoxes(room) {
     show(readForm(shot.seed), { message: 'New treasure.', focus: '[data-new="treasure"]' });
   });
   another.dataset.new = 'treasure';
-  return pair(eventBox(room.name, room, lead(reward.name, reward.text), lead('Next adventure', reward.hook)),
+  return pair(section(room.name, stack(readAloud(room.readAloud), lead(reward.name, reward.text), lead('Next adventure', reward.hook), scene(room))),
     section('Treasure', stack(lead('Payment', treasure.payment),
       ...treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text)), el('div', {}, another))));
 }

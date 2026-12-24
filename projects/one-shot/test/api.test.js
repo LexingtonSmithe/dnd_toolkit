@@ -358,6 +358,22 @@ test('what is read out at the climax names the villain, the others and the twist
   }
 });
 
+test('challenges and setbacks are worked into what is read out', () => {
+  const check = (room, id) => {
+    assert.equal(room.readAloudParts.map((p) => p.text).join(''), room.readAloud);
+    assert.ok(room.readAloudParts.some((p) => p.fact), id);
+    assert.doesNotMatch(room.readAloud, /[[{\]}\uE000\uE001]|undefined|null/, id);
+  };
+  for (const { id, person } of challenges) {
+    const room = oneShot({ challengePick: id }).rooms[1];
+    check(room, id);
+    if (person) assert.ok(room.readAloud.includes(room.challenge.npc.look) && room.readAloud.includes(room.challenge.npc.occupation), id);
+    assert.doesNotMatch(JSON.stringify(room.challenge), /\[\[|"read"/);
+  }
+  for (const { id } of rooms.setbacks) for (const { id: setting } of settings) check(oneShot({ setbackPick: id, setting }).rooms[2], id);
+  for (const { variants } of hazards) for (const { id, seen } of variants) assert.match(seen, /\[\[.+\]\]/, id);
+});
+
 test('every setting describes the entrance', () => {
   for (const { id, area } of settings) assert.ok(area.length > 200 && area.length < 400, `${id} ${area.length}`);
 });

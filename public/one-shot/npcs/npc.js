@@ -16,7 +16,7 @@ export const TEXTS = {
   height: 'Height', build: 'Build', years: 'Years', face: 'Face', eyes: 'Eyes', hair: 'Hair', clothes: 'Clothes', grooming: 'Cleanliness', smell: 'Smells of', look: 'Stands out',
   voice: 'Voice', habit: 'Habit',
   trait: 'Good side', flaw: 'Bad side', past: 'Past', bond: 'Close to', want: 'Wants', secret: 'Secret', fear: 'Fears',
-  reason: 'Why here', knows: 'Knows', offers: 'Can offer', carries: 'Carries',
+  reason: 'Why here', carries: 'Carries',
 };
 /** The parts that depend on the role. `rolledFor` keeps them as they were for another role, so that changing the role changes nothing else. */
 export const ROLE_PARTS = ['mood', 'power', 'drive'];
@@ -125,8 +125,6 @@ export function rollNpc(params = {}) {
     secret: () => drive.secret,
     fear: () => drive.fear,
     reason: () => choose('reason', from.reasons ?? details.reasons),
-    knows: () => choose('knows', villain ? villains.knows : details.knows),
-    offers: () => choose('offers', from.offers),
     carries: () => choose('carries', from.carries),
   };
   const raw = Object.fromEntries(Object.keys(TEXTS).map((key) => [key, params[key] || textOf(rolled[key]())]));

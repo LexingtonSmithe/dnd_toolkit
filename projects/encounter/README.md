@@ -21,8 +21,8 @@ npm test
 - **Mix** is a leader and followers, a few equals, a crowd, or one big enemy.
 - **Enemies**: use − and + to change how many there are, or add any others. The rating follows, and says what it would take to make the fight easier or harder. **Lock** keeps the enemies while you change the players or their levels, and changing them by hand locks them. **Generate**, or another danger, theme or mix, goes back to rolling.
 - **Dice**: click anything with a dotted underline to roll it.
-- **Print** opens a page for laying out the print, and **Download**, **PDF** goes the same way.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` lay out a print, `M` dark or light mode.
+- **Print** opens a page for laying out the print, and **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode.
 
 Saved fights keep their enemies. Links store a seed, so changing the library can change what an old link shows, unless its enemies are locked. Links from when this also chose a place, a start and a twist still open, without those.
 

@@ -1,13 +1,13 @@
 // The page draws the fight that the generator makes. The rules are all in encounters/, which the API runs too.
 import {
-  bracketButton, copyLink, createSaved, el, saveFile, say, section, setupMenu, setupMode, setupShortcuts, titleField,
+  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts, titleField,
 } from './kit/kit.js';
 import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
 import { balanceText, fightLines, partyText, toMarkdown, xpText } from './markdown.js';
-import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
 import { printLayout } from './layout.js';
 
 const MIXED = 'mixed'; // in the list of levels, for a party that isn't all the same
@@ -216,9 +216,8 @@ function render() {
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
 
-function showPrint() {
-  openPrint({ ...printLayout(sheet, fight.attribution), key: `print-layout:${fight.seed}` });
-}
+const toPrint = () => ({ ...printLayout(sheet, fight.attribution), key: `print-layout:${fight.seed}` });
+const showPrint = () => openPrint(toPrint());
 
 function startPrint() {
   history.pushState(null, '', `${location.search}${PRINT_HASH}`);
@@ -246,6 +245,7 @@ setupMode(document.getElementById('mode'), document.getElementById('other-mode')
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.title, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
+  png: () => savePicture(() => printPicture(toPrint()), fight.title),
   markdown: () => saveFile(toMarkdown(fight), 'text/markdown', fight.title, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));

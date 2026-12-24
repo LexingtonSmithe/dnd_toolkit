@@ -8,14 +8,18 @@
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/kit/sheet.css" data-view="sheet">
   <link rel="stylesheet" href="/maps/maps.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/sheet.css" data-view="sheet">
+  <link rel="stylesheet" href="/kit/print.css" data-view="print" media="not all">
+  <link rel="stylesheet" href="/print.css" data-view="print" media="not all">
   <script src="/kit/theme.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header class="menu">
-    <div class="commands">
+    <div class="commands" id="sheet-commands">
       <button type="submit" form="options" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
       <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
       <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
@@ -29,6 +33,11 @@
       </div>
       <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
       <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <div class="commands" id="print-commands" hidden>
+      <button type="button" id="print-back" aria-keyshortcuts="b"><u>B</u>ack to sheet</button>
+      <button type="button" id="print-reset" aria-keyshortcuts="r"><u>R</u>eset layout</button>
+      <button type="button" id="print-now" aria-keyshortcuts="p"><u>P</u>rint or save as PDF</button>
     </div>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
@@ -52,5 +61,24 @@
       <p>Rooms, characters and scripts are original to this site.</p>
     </footer>
   </div>
+
+  <main id="print-view" hidden>
+    <div id="print-list" class="window">
+      <h2>Print</h2>
+      <p>Tick what to print. Drag a box to move it, or its bottom right corner to resize it.</p>
+      <label>Borders
+        <select id="print-borders">
+          <option value="double">Double</option>
+          <option value="single">Single</option>
+          <option value="dashed">Dashes</option>
+          <option value="dotted">Dots</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <div id="print-groups"></div>
+      <p>With the keyboard, arrow keys move the box in focus, Shift and an arrow resizes it, and Delete removes it.</p>
+    </div>
+    <div id="print-pages"></div>
+  </main>
 </body>
 </html>

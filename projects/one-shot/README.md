@@ -25,14 +25,18 @@ npm test
 - **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. Dungeons and caves also have sliders for how far the hatching and shadow reach. Change it by hand by dragging walls and numbers, clicking lines and squares, or with the Stairs and Slope tools. **New map** rolls another with the same choices, **Save map file** keeps the finished map to open again later, and **Download picture** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
+- **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. The layout is kept for each one-shot until the browser tab is closed.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
 Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
 
-## Host it on Cloudflare Pages
+## Hosting
 
-- Build command: none
-- Build output directory: `public`
+Live at **https://rapid-one-shot-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder, using Rewind TV's copy of wrangler:
+
+```powershell
+& "..\Splunk\web\node_modules\.bin\wrangler.cmd" deploy
+```
 
 Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
 
@@ -115,7 +119,9 @@ It only makes ordinary people. `npc` in `oneshot.js` picks out the fields to kee
 
 Copy `public/kit/` into it. Nothing in there is about one-shots. `public/dice.js`, `public/stats.js` and `public/statblock.js` can go too, if it needs them.
 
-- `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs, dark mode and print.
+- `kit.css`: the look. Black and white, Handjet, framed windows, command bar, locks, tabs and dark mode.
+- `sheet.css`: how that fits smaller screens, and paper if it is printed with the browser's own command.
+- `print.js` and `print.css`: the page for laying out a print. `layout.js` is this app's list of what can go on it. Anything new on a tab is picked up by itself.
 - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.
 - `theme.js`: load in the head, so dark mode doesn't flash white.
 

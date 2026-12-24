@@ -9,6 +9,8 @@ import { createMapPanel, MAP_FIELDS } from './maps/panel.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
+import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { printLayout } from './layout.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
@@ -16,6 +18,9 @@ const GROUPS = {
   Rooms: ['guardian', 'challenge', 'setback', 'climax', 'reward'],
 };
 const FIELDS = Object.values(GROUPS).flat();
+const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
+const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
+const PRINT_HASH = '#print';
 const NOTES_KEY = 'one-shot-notes';
 const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setback: 'New setback', climax: 'New climax', reward: 'New ending' };
 
@@ -119,7 +124,17 @@ function show(query, { message, replace = false, focus } = {}) {
 
 const begins = () => `${shot.title} begins. The party is ${shot.setup.patron.name}’s last hope.`;
 
+/** The address may also be for the print layout. */
 function openAddress() {
+  const printing = location.hash === PRINT_HASH;
+  closePrint();
+  showFromAddress();
+  if (!printing) return;
+  history.replaceState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
+}
+
+function showFromAddress() {
   const query = Object.fromEntries(new URLSearchParams(location.search));
   delete query.tone; // older links can still have one
   setForm(query);
@@ -356,6 +371,25 @@ function render() {
     tabs.panel('map', maps.element));
 }
 
+// ---------- Printing ----------
+// The layout has an address of its own, so the browser's Back button returns to the sheet.
+
+function showPrint() {
+  openPrint({ ...printLayout(sheet, shot.attribution), key: `print-layout:${shot.seed}` });
+}
+
+function startPrint() {
+  history.pushState(null, '', `${location.search}${PRINT_HASH}`);
+  showPrint();
+}
+
+document.getElementById('print-back').addEventListener('click', () => {
+  history.replaceState(null, '', location.search);
+  closePrint();
+  say(`Back to ${shot.title}.`);
+  document.getElementById('print').focus();
+});
+
 // ---------- Events ----------
 
 form.addEventListener('submit', (event) => {
@@ -378,14 +412,14 @@ document.getElementById('copy').addEventListener('click', async () => {
   const status = document.getElementById('status');
   if (maps.query().file && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Save the map file and send that too.');
 });
-document.getElementById('print').addEventListener('click', () => window.print());
+document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify(shot, null, 2), 'application/json', shot.title, 'json'),
-  pdf: () => window.print(), // the browser makes the PDF
+  pdf: startPrint, // the browser makes the PDF, from the same layout as printing
   markdown: () => saveFile(toMarkdown(shot), 'text/markdown', shot.title, 'md'),
 });
-setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
+setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 const saved = createSaved('saved-one-shots');
 document.getElementById('save').addEventListener('click', () => saved.add({

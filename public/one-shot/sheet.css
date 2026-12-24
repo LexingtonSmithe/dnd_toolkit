@@ -1,0 +1,36 @@
+/* The same as kit/sheet.css, for what is particular to one-shots. */
+@media screen and (max-width: 1200px) {
+  #sheet header { grid-template-columns: minmax(0, 1fr); }
+  .party { grid-template-columns: 1fr 1fr 1fr 1.5fr 2.5fr; }
+  .party div:nth-child(n + 4) { grid-column: auto; }
+}
+@media screen and (max-width: 1050px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .person { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 700px) {
+  .columns { columns: 1; }
+}
+@media screen and (max-width: 600px) {
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .party { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .party div, .party div:nth-child(4) { grid-column: span 2; }
+  .party div:nth-child(5) { grid-column: span 4; } /* the threat has the longest names */
+  .person { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  /* The tabs aren't printed, so each room starts with its name. Browsers only keep it with what follows outside a grid. */
+  .panel, .panel[hidden] { display: block !important; margin-top: 1.5rem; }
+  .panel::before { content: attr(data-title); display: block; font-size: 2rem; line-height: 1; border-bottom: 3px dotted var(--fore); break-after: avoid; }
+  .panel > * { margin-top: 1.4rem; }
+  .panel > .swap { margin-top: 0.4rem; break-after: avoid; }
+  .pair { break-inside: avoid; gap: 1.2rem; }
+  .statblock:has(.columns > :nth-child(9)) { break-inside: auto; } /* the long ones can run on to the next page */
+  .entry { break-inside: avoid; }
+  select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
+  .swap select { flex: none; width: auto; min-width: 0; }
+  .fixed { min-height: 0; padding: 0; border: 0; font-weight: 700; }
+  .dice { text-decoration: none; font-weight: inherit; }
+  textarea { min-height: 14rem; border: 0; }
+  textarea::placeholder { color: transparent; }
+}

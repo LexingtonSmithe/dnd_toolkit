@@ -5,6 +5,7 @@ import {
 } from './kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
+import { createMapPanel, MAP_FIELDS } from './maps/panel.js';
 import { toMarkdown } from './markdown.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
@@ -21,9 +22,13 @@ const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setbac
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
 // Each tab has everything needed to run that room.
-const tabs = createTabs({ setup: 'Setup', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending' }, 'Setup and rooms');
+const tabs = createTabs({ setup: 'Setup', guardian: '1 Entrance', challenge: '2 Challenge', setback: '3 Setback', climax: '4 Climax', reward: '5 Ending', map: 'Map' }, 'Setup, rooms and map');
 
-const options = describeOptions().oneshots;
+const { oneshots: options, maps: mapOptions } = describeOptions();
+// The map's own choices, by their names in the address.
+const MAP_NAMES = Object.fromEntries(MAP_FIELDS.map((field) => [`map${field[0].toUpperCase()}${field.slice(1)}`, field]));
+const inAddress = (query) => Object.fromEntries(Object.entries(MAP_NAMES).filter(([, field]) => query[field] !== undefined).map(([name, field]) => [name, query[field]]));
+const maps = createMapPanel({ getTitle: () => shot.title, changed: () => setAddress(readForm(shot.seed)) });
 let shot; // the one-shot on screen
 let title = ''; // the DM's own title, if they have typed one
 let picks = {}; // rooms swapped for a particular entry
@@ -49,12 +54,12 @@ function buildFields() {
     ...Object.entries(GROUPS).flatMap(([name, fields]) => [el('p', { className: 'group', textContent: name }), ...fields.map(field)]), el('div', { className: 'more' },
     el('button', { type: 'button', id: 'clear', textContent: 'Clear options' })));
   document.getElementById('clear').addEventListener('click', () => {
-    setForm({});
+    setForm({}); // the map has options of its own
     show(readForm(shot.seed), { message: 'Options cleared.' });
   });
 }
 
-function readForm(seed) {
+function readForm(seed, forMap = maps.query()) {
   const query = {};
   if (seed) query.seed = seed;
   if (title) query.title = title;
@@ -65,7 +70,7 @@ function readForm(seed) {
   Object.assign(query, picks);
   const again = Object.entries(rerolls).map(([part, count]) => `${part}:${count}`).join(',');
   if (again) query.rerolls = again;
-  return query;
+  return { ...query, ...inAddress(forMap) };
 }
 
 function setForm(query) {
@@ -77,21 +82,37 @@ function setForm(query) {
 
 // ---------- Showing a one-shot ----------
 
-/** The address always describes what is on screen, so it can be shared. Returns false if the choices don't work. */
-function show(query, { message, replace = false, focus } = {}) {
-  try {
-    shot = generateOneShot(parse('oneshots', query));
-  } catch (error) {
-    if (!(error instanceof ParamError)) throw error;
-    // Every allowed value is too much for the status line, so this only names what was wrong.
-    say(`Not valid: ${Object.keys(error.fields).map((name) => (options[name]?.label ?? name).toLowerCase()).join(', ')}.`);
-    return false;
-  }
+/** The address always describes what is on screen, so it can be shared. */
+function setAddress(query, replace) {
   const url = `?${new URLSearchParams({ ...query, seed: shot.seed })}`;
   if (replace) history.replaceState(null, '', url);
   else if (url !== location.search) history.pushState(null, '', url);
+}
+
+/** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
+function show(query, { message, replace = false, focus } = {}) {
+  const [forShot, forMap] = [{}, {}];
+  for (const [name, value] of Object.entries(query)) {
+    const field = MAP_NAMES[name];
+    if (field) forMap[field] = value;
+    else forShot[name] = value;
+  }
+  let lost;
+  try {
+    const nextShot = generateOneShot(parse('oneshots', forShot));
+    // Until it is rolled again by itself, the map comes from the same seed as the one-shot.
+    ({ lost } = maps.open(forMap, nextShot.seed));
+    shot = nextShot;
+  } catch (error) {
+    if (!(error instanceof ParamError)) throw error;
+    // Every allowed value is too much for the status line, so this only names what was wrong.
+    say(`Not valid: ${Object.keys(error.fields).map((name) => ((options[name] ?? mapOptions[name])?.label ?? name).toLowerCase()).join(', ')}.`);
+    return false;
+  }
+  setAddress(lost ? { ...forShot, ...inAddress(maps.query()) } : query, replace);
   render();
-  say(typeof message === 'function' ? message() : message ?? '');
+  if (lost) say('The map in this link came from a file this browser hasn’t opened, so here’s a new one.');
+  else say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
 }
@@ -331,7 +352,8 @@ function render() {
     tabs.panel('climax', swap(climax), climaxBoxes(climax), ...stats(climax),
       personBox('Villain', 'villain', setup.villain, 'New villain')),
     tabs.panel('reward', swap(ending), endingBoxes(ending),
-      pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))), notesBox()));
+      pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))), notesBox()),
+    tabs.panel('map', maps.element));
 }
 
 // ---------- Events ----------
@@ -341,7 +363,7 @@ form.addEventListener('submit', (event) => {
   title = '';
   picks = {};
   rerolls = {};
-  show(readForm(), { message: begins });
+  show(readForm(undefined, maps.choices()), { message: begins });
 });
 
 // Changing a choice adjusts the current one-shot rather than rolling a new one.
@@ -351,7 +373,11 @@ form.addEventListener('change', (event) => {
   show(readForm(shot.seed), { message: 'Updated. Everything else stays as it was.' });
 });
 
-document.getElementById('copy').addEventListener('click', copyLink);
+document.getElementById('copy').addEventListener('click', async () => {
+  await copyLink();
+  const status = document.getElementById('status');
+  if (maps.query().file && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Save the map file and send that too.');
+});
 document.getElementById('print').addEventListener('click', () => window.print());
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {

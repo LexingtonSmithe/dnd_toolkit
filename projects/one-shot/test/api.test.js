@@ -335,6 +335,19 @@ test('villains have plenty of different names, and a new one each time', () => {
   assert.equal(new Set(rerolled).size, 30);
 });
 
+// The maps themselves are tested in Rapid Map Maker, where public/maps/ comes from.
+test('map endpoints', async () => {
+  const path = '/api/v1/maps?seed=abc&width=40&height=25&environment=indoors&origin=construct&rooms=6';
+  const { status, body } = await get(path);
+  assert.deepEqual([status, body.rooms.length, body.rows.length], [200, 6, 25]);
+  assert.deepEqual((await post('/api/v1/maps', { seed: 'abc', ...body.settings })).body, body);
+  const picture = await fetch(`${base}${path.replace('maps?', 'maps/svg?')}`);
+  assert.equal(picture.headers.get('content-type'), 'image/svg+xml');
+  assert.match(await picture.text(), /^<svg [^>]+>.*<\/svg>$/s);
+  assert.deepEqual(Object.keys((await get('/api/v1/maps?edits=nonsense&hatching=4')).body.error.fields).sort(), ['edits', 'hatching']);
+  assert.equal((await get('/api/v1/options')).body.maps.width.max, 60);
+});
+
 test('bad input gives a clear 4xx', async () => {
   const bad = await get('/api/v1/oneshots?level=4&partySize=99&nope=1&rerolls=x&seed=%3Cb%3E');
   assert.equal(bad.status, 400);
@@ -361,7 +374,7 @@ test('nothing the site loads needs Node', () => {
 });
 
 test('the page and its files are served, and nothing else', async () => {
-  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
+  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/maps/panel.js', 'text/javascript'], ['/kit/kit.css', 'text/css'], ['/kit/fonts/handjet.woff2', 'font/woff2']]) {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.ok(r.headers.get('content-type').startsWith(type), path);

@@ -22,6 +22,7 @@ npm test
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
+- **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. Dungeons and caves also have sliders for how far the hatching and shadow reach. Change it by hand by dragging walls and numbers, clicking lines and squares, or with the Stairs and Slope tools. **New map** rolls another with the same choices, **Save map file** keeps the finished map to open again later, and **Download picture** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
@@ -43,6 +44,8 @@ Security headers are set in `public/_headers`. The JSON API is not part of the h
 | --- | --- |
 | `GET` or `POST /api/v1/oneshots` | A full one-shot |
 | `GET` or `POST /api/v1/encounters` | One fight, from party level, size, danger and setting |
+| `GET` or `POST /api/v1/maps` | One battle map, as rows of squares with a legend, its rooms and the way in |
+| `GET` or `POST /api/v1/maps/svg` | The same map as an SVG picture |
 | `GET /api/v1/options` | Every option and its allowed values |
 | `GET /api/v1/scripts` | The intro and outro templates |
 | `GET /api/v1/openapi.json` | OpenAPI 3 description |
@@ -52,6 +55,14 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 - `rerolls=guardian:1,reward:2` rolls single parts again and leaves the rest alone.
 - `guardianPick`, `challengePick`, `setbackPick`, `climaxPick` and `rewardPick` swap in one entry. Each room lists its own under `choice`.
 - `introTemplate` and `outroTemplate` replace the scripts.
+
+### Maps
+
+For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=construct&rooms=6`. The README of Rapid Map Maker explains the options, what comes back, the steps in `edits` and map files.
+
+## The map maker
+
+`public/maps/` is a copy of the map maker from the Rapid Map Maker project. **Don't change it here**: change it there, then run `npm run update-maps`, which finds that project if it is in the folder beside this one.
 
 ## How threat scales
 

@@ -1,4 +1,5 @@
 import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, settings, threats, times } from './tables.js';
+import { describeMap, MAP_SCHEMA, ParamError, parseMap } from '../maps/params.js';
 import { villains } from '../npcs/npc.js';
 
 const choice = (label, entries, fallback) => ({
@@ -47,14 +48,10 @@ export const SCHEMAS = {
     role: choice('Fight type', [{ id: 'guardian', name: 'Guardian' }, { id: 'climax', name: 'Climax' }], 'climax'),
     seed,
   },
+  maps: MAP_SCHEMA,
 };
 
-export class ParamError extends Error {
-  constructor(fields) {
-    super('Some options are not valid.');
-    this.fields = fields;
-  }
-}
+export { ParamError };
 
 function parseRerolls(raw) {
   const result = {};
@@ -68,6 +65,7 @@ function parseRerolls(raw) {
 
 /** Validates input. Blank or "random" means the generator picks. */
 export function parse(kind, input) {
+  if (kind === 'maps') return parseMap(input);
   const schema = SCHEMAS[kind];
   const fields = {};
   const out = {};
@@ -95,7 +93,7 @@ export function parse(kind, input) {
       if (parsed) out[key] = parsed;
       else fields[key] = `Use section:count pairs, e.g. guardian:1,reward:2. Sections: ${REROLLABLE.join(', ')}.`;
     } else if (value.length > rule.max || (rule.pattern && !rule.pattern.test(value))) {
-      fields[key] = rule.pattern ? `Up to ${rule.max} letters, numbers, dashes or underscores.` : `Up to ${rule.max} characters.`;
+      fields[key] = `Up to ${rule.max} ${rule.pattern ? 'letters, numbers, dashes or underscores' : 'characters'}.`;
     } else {
       out[key] = value;
     }
@@ -110,6 +108,10 @@ export function parse(kind, input) {
 }
 
 export function describeOptions() {
-  return Object.fromEntries(Object.entries(SCHEMAS).map(([kind, schema]) => [kind,
-    Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))]));
+  const { maps, ...schemas } = SCHEMAS;
+  return {
+    ...Object.fromEntries(Object.entries(schemas).map(([kind, schema]) => [kind,
+      Object.fromEntries(Object.entries(schema).map(([key, { pattern, fallback, ...rule }]) => [key, { ...rule, default: fallback ?? null }]))])),
+    maps: describeMap(),
+  };
 }

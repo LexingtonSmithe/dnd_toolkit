@@ -10,7 +10,7 @@ import { signed, isSet, weaponProperties, spellDetails } from './format.js';
 import { toMarkdown } from './markdown.js';
 import { el } from './dom.js';
 import { outstanding, spellProgress } from './outstanding.js';
-import { closePrint, isPrinting, openPrint } from './print.js';
+import { closePrint, isPrinting, openPrint, printPicture, ready } from './print.js';
 
 const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
 const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
@@ -1007,12 +1007,16 @@ function goToPrint() {
   showPrint();
 }
 
-function showPrint() {
-  // The layout has its own way to leave out what isn't prepared, so it needs every spell.
+// The layout has its own way to leave out what isn't prepared, so it needs every spell.
+function renderEverySpell() {
   const filtered = onlyPrepared;
   onlyPrepared = false;
   render();
   onlyPrepared = filtered;
+}
+
+function showPrint() {
+  renderEverySpell();
   openPrint({ sheet, seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared, say });
 }
 
@@ -1041,10 +1045,25 @@ function saveFile(text, type, extension) {
   say(`Downloaded ${fileName}.`);
 }
 
+async function savePicture() {
+  say('Making the picture.');
+  try {
+    await ready();
+    renderEverySpell();
+    const picture = printPicture({ sheet, seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared: false, say });
+    render();
+    saveFile(await picture, 'image/png', 'png');
+  } catch (error) {
+    console.error(error);
+    say('This browser couldn’t make the picture. Try PDF instead.');
+  }
+}
+
 const DOWNLOADS = {
   json: () => saveFile(JSON.stringify(character, null, 2), 'application/json', 'json'),
   // The browser makes the PDF, from the same layout as printing.
   pdf: startPrint,
+  png: savePicture,
   markdown: () => saveFile(toMarkdown(character), 'text/markdown', 'md'),
 };
 

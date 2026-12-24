@@ -1,9 +1,9 @@
 /* Only what is particular to encounters. The shared look is in kit/kit.css. */
 .group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
 
-/* The title, and what is asked for below it */
+/* What is asked for */
 #sheet header { grid-template-columns: minmax(0, 1fr); gap: 1rem; min-height: 0; }
-.asked { display: grid; grid-template-columns: 1fr 1fr 1.5fr 3fr; gap: 0.6rem; }
+.asked { display: grid; grid-template-columns: 1fr 1fr 1.4fr 3fr 3fr; gap: 0.6rem; }
 .asked select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .levels { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 

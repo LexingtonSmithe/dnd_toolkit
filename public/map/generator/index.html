@@ -7,12 +7,28 @@
   <meta name="description" content="Generate a battle map for D&amp;D, then change it by hand: move walls, add doors, stairs and slopes, and print it.">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/map/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/map/kit/kit.css">
   <link rel="stylesheet" href="/map/maps/maps.css">
   <link rel="stylesheet" href="/map/generator/style.css">
   <script src="/map/kit/theme.js"></script>
-  <script type="module" src="/map/generator/app.js"></script>
+  <script type="module" blocking="render" src="/map/generator/app.js"></script>
   <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="modulepreload" href="/map/kit/kit.js">
+  <link rel="modulepreload" href="/map/maps/panel.js">
+  <link rel="modulepreload" href="/map/toolbox/paper.js">
+  <link rel="modulepreload" href="/map/maps/map-editor.js">
+  <link rel="modulepreload" href="/map/maps/map-file.js">
+  <link rel="modulepreload" href="/map/maps/map-svg.js">
+  <link rel="modulepreload" href="/map/maps/map.js">
+  <link rel="modulepreload" href="/map/maps/params.js">
+  <link rel="modulepreload" href="/map/maps/random.js">
+  <link rel="modulepreload" href="/map/toolbox/draw.js">
+  <link rel="modulepreload" href="/map/toolbox/floor.js">
+  <link rel="modulepreload" href="/map/maps/map-lines.js">
+  <link rel="modulepreload" href="/map/maps/map-edit.js">
+  <link rel="modulepreload" href="/map/maps/map-kinds.js">
+  <link rel="modulepreload" href="/map/toolbox/things.js">
 </head>
 <body>
   <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/" aria-current="page">Map</a><a href="/character/">Character</a></nav>
@@ -25,7 +41,8 @@
         <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
         <div id="download-menu" role="menu" aria-labelledby="download" hidden>
           <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="picture"><u>P</u>icture</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="picture"><u>P</u>icture (SVG)</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
         </div>
       </div>
       <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>

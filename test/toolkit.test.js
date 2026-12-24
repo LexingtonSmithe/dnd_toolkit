@@ -4,7 +4,7 @@ import { dirname, join, posix } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TOOLS } from '../public/toolkit/tools.js';
-import { adapt, adaptPage, checkTools } from '../scripts/update-tools.js';
+import { adapt, adaptPage, checkTools, modulesOf } from '../scripts/update-tools.js';
 import { createServer } from '../src/server.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -71,6 +71,20 @@ test('a listed change that no longer fits stops the update', () => {
   assert.throws(() => adapt(from('old old'), tool, [tool]), /found it 2 times/);
 });
 
+test('every page waits until it can be drawn, with the one font they share', () => {
+  assert.deepEqual(files.filter((file) => file.endsWith('.woff2')), ['kit/fonts/handjet.woff2']);
+  for (const file of files.filter((name) => name.endsWith('.html'))) {
+    assert.match(read(file), /<link rel="preload" href="\/kit\/fonts\/handjet\.woff2" as="font" type="font\/woff2" crossorigin>/, file);
+    assert.match(read(file), /<script type="module" blocking="render" /, file);
+  }
+});
+
+test('a page lists every module it needs, once', () => {
+  const code = new Map([['app.js', "import { a } from './a/one.js';\nimport './two.js';"], ['a/one.js', "export { b } from '../two.js';\nimport c from './three.js';"], ['two.js', "import './app.js';"], ['a/three.js', '']]);
+  assert.deepEqual(modulesOf(code, 'app.js').sort(), ['a/one.js', 'a/three.js', 'two.js']);
+  for (const { id } of TOOLS) assert.ok(read(`${id}/index.html`).match(/rel="modulepreload"/g).length > 3, id);
+});
+
 test('ids have to be safe and different', () => {
   for (const ids of [['../x'], ['kit'], ['toolkit'], ['A'], ['a', 'a']]) assert.throws(() => checkTools(ids.map((id) => ({ id }))));
   checkTools(TOOLS);
@@ -82,6 +96,8 @@ test('the server has every page, adds a missing slash, and has nothing else', as
     assert.equal(res.status, 200, path);
     assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
   }
+  assert.match((await fetch(`${site}/kit/fonts/handjet.woff2`)).headers.get('cache-control'), /immutable/);
+  assert.equal((await fetch(`${site}/npc/`)).headers.get('cache-control'), 'no-cache');
   const moved = await fetch(`${site}/npc?seed=a`, { redirect: 'manual' });
   assert.deepEqual([moved.status, moved.headers.get('location')], [307, '/npc/?seed=a']);
   for (const path of ['/nope', '/_headers', '/..%2fpackage.json', '//example.com']) assert.equal((await fetch(site + path, { redirect: 'manual' })).status, 404, path);

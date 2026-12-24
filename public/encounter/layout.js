@@ -14,7 +14,7 @@ function plain(original) {
 
 /** Everything on the sheet, as { boxes, rows } for openPrint. Widths are out of 24 columns. */
 export function printLayout(sheet, credit) {
-  const boxes = [{ id: 'box-details', group: 'The fight', title: 'Title and party', node: plain(sheet.querySelector('header')), size: { w: 24, min: 8 } }];
+  const boxes = [{ id: 'box-details', group: 'The fight', title: 'Party', node: plain(sheet.querySelector('header')), size: { w: 24, min: 8 } }];
   const rows = [['box-details']];
   sheet.querySelectorAll('section.window').forEach((original, i) => {
     const node = plain(original);

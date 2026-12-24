@@ -4,6 +4,7 @@
 }
 @media screen and (max-width: 600px) {
   .asked:not(.levels) { grid-template-columns: 1fr 1fr; }
+  .asked:not(.levels) > :nth-child(n + 4) { grid-column: 1 / -1; }
 }
 @media print {
   .entry { break-inside: avoid; }

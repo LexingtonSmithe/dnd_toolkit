@@ -6,6 +6,7 @@
 // print.css makes text the same size here as on paper, and the pages are then scaled up to fill the
 // screen. Measurements are all in pixels before scaling, so what is shown is what gets printed.
 import { el } from './dom.js';
+import { pictureOf, stylesInUse } from './picture.js';
 
 const PAPER = { width: 793, height: 1122, margin: 38 }; // A4 with a 10mm margin
 const COLUMNS = 24;
@@ -778,30 +779,57 @@ function setStyles(printing) {
 export const isPrinting = () => parked !== null;
 
 // Text can only be measured once the styles and font are in.
-async function ready() {
+export async function ready() {
   if (document.readyState !== 'complete') await new Promise((resolve) => { window.addEventListener('load', resolve, { once: true }); });
   await document.fonts.load('600 12px "Handjet"').catch(() => {});
 }
 
 export async function openPrint(options) {
-  ({ sheet, prepares, onlyPrepared, say } = options);
-  storageKey = `print-layout:${options.seed}`;
-  collect(sheet);
-  // Taken off the page meanwhile, so that no id is there twice.
-  const mine = [...sheet.childNodes];
-  parked = mine;
-  sheet.replaceChildren();
-  setStyles(true);
-  slots = new Map();
-  pages.replaceChildren(el('div', { className: 'page new-page' }, el('p', { textContent: 'Drag a box here to start a new page' })));
-  drawList();
-  window.scrollTo(0, 0);
+  begin(options);
+  const mine = parked;
   await ready();
   if (parked !== mine) return; // closed while waiting
   fitScreen();
   restore();
   commit();
   say('Arrange the pages, then print.');
+}
+
+/**
+ * Everything that openPrint would offer, in the starting layout, as one PNG. A layout that was changed is left as it is.
+ * The sheet is back by the time this returns its promise, before the screen is next drawn.
+ */
+export async function printPicture(options) {
+  const [focused, x, y] = [document.activeElement, window.scrollX, window.scrollY];
+  let papers;
+  let styles;
+  try {
+    begin(options);
+    defaults();
+    for (const id of boxes.keys()) if (!items.some((item) => item.id === id)) add(id);
+    draw(arrange(inOrder(items)));
+    papers = [...pages.querySelectorAll('.paper')].map((page) => page.cloneNode(true));
+    styles = stylesInUse();
+  } finally {
+    closePrint();
+    window.scrollTo(x, y);
+    focused?.focus({ preventScroll: true });
+  }
+  return pictureOf(papers, { styles, borders: borders.value });
+}
+
+function begin(options) {
+  ({ sheet, prepares, onlyPrepared, say } = options);
+  storageKey = `print-layout:${options.seed}`;
+  collect(sheet);
+  // Taken off the page meanwhile, so that no id is there twice.
+  parked = [...sheet.childNodes];
+  sheet.replaceChildren();
+  setStyles(true);
+  slots = new Map();
+  pages.replaceChildren(el('div', { className: 'page new-page' }, el('p', { textContent: 'Drag a box here to start a new page' })));
+  drawList();
+  window.scrollTo(0, 0);
 }
 
 export function closePrint() {

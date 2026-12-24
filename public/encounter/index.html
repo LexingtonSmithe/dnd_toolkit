@@ -7,6 +7,7 @@
   <meta name="description" content="Generate a balanced fight for D&amp;D, for any party from level 1 to 20.">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/encounter/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/encounter/kit/kit.css">
   <link rel="stylesheet" href="/encounter/kit/sheet.css" data-view="sheet">
   <link rel="stylesheet" href="/encounter/style.css">
@@ -14,8 +15,25 @@
   <link rel="stylesheet" href="/encounter/kit/print.css" data-view="print" media="not all">
   <link rel="stylesheet" href="/encounter/print.css" data-view="print" media="not all">
   <script src="/encounter/kit/theme.js"></script>
-  <script type="module" src="/encounter/app.js"></script>
+  <script type="module" blocking="render" src="/encounter/app.js"></script>
   <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="modulepreload" href="/encounter/kit/kit.js">
+  <link rel="modulepreload" href="/encounter/encounters/encounter.js">
+  <link rel="modulepreload" href="/encounter/encounters/params.js">
+  <link rel="modulepreload" href="/encounter/dice.js">
+  <link rel="modulepreload" href="/encounter/statblock.js">
+  <link rel="modulepreload" href="/encounter/markdown.js">
+  <link rel="modulepreload" href="/encounter/kit/print.js">
+  <link rel="modulepreload" href="/encounter/layout.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/factions.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/themes.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/statblocks.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/descriptions.js">
+  <link rel="modulepreload" href="/encounter/encounters/balance.js">
+  <link rel="modulepreload" href="/encounter/encounters/random.js">
+  <link rel="modulepreload" href="/encounter/stats.js">
+  <link rel="modulepreload" href="/encounter/kit/picture.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/levels.js">
 </head>
 <body>
   <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/" aria-current="page">Encounter</a><a href="/npc/">NPC</a><a href="/map/">Map</a><a href="/character/">Character</a></nav>
@@ -29,6 +47,7 @@
         <div id="download-menu" role="menu" aria-labelledby="download" hidden>
           <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
           <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
           <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
         </div>
       </div>

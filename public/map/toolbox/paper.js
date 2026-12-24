@@ -63,6 +63,11 @@ export function printed(state, { full, look, forPlayers }) {
 export async function pictureOf(state, { size, look, forPlayers }) {
   const [width, height] = [(state.width + 2) * size, (state.height + 2) * size];
   const svg = toSvg(state, { ...INK, ...look, forPlayers }).replace(/ width="\d+" height="\d+"/, ` width="${width}" height="${height}"`);
+  return asPng(svg, width, height);
+}
+
+/** An SVG as a PNG of this many pixels. */
+export async function asPng(svg, width, height) {
   const image = new Image(width, height);
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();

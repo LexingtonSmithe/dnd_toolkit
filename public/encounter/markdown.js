@@ -12,12 +12,13 @@ export function partyText({ party: { partySize, levels } }) {
 }
 
 /** Everything for the DM, as [label, text]. */
-export function fightLines({ faction, balance, risk, notes }) {
+export function fightLines({ theme, enemies, balance, risk, notes }) {
+  const isAlone = enemies.length === 1 && enemies[0].count === 1; // the tactics are for a group
   const adjust = balance.adjustments.map(({ change, name, danger }) => {
     const n = Math.abs(change);
     return `${n} ${change < 0 ? 'fewer' : 'more'} ${n === 1 ? name : plural(name)} makes it ${danger.name.toLowerCase()}`;
   });
-  return [...(risk ? [['Risky', risk]] : []), ['Tactics', faction.style], ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
+  return [...(risk ? [['Risky', risk]] : []), ...(isAlone ? [] : [['Tactics', theme.style]]), ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
 }
 
 const lead = ([label, text]) => (label ? `**${label}:** ${text}` : text);
@@ -35,9 +36,9 @@ function statBlock({ name: title, description, statblock: b }) {
 
 export function toMarkdown(fight) {
   return `${[
-    `# ${fight.title}`,
+    `# ${fight.group}`,
     `${fight.balance.rating.name} for ${partyText(fight)}. ${xpText(fight)}`,
-    '## Enemies', `${fight.group}.`, ...fightLines(fight).map(lead),
+    ...fightLines(fight).map(lead),
     ...fight.enemies.flatMap(statBlock),
     '---', fight.attribution,
   ].join('\n\n')}\n`;

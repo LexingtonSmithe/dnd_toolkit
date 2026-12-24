@@ -189,6 +189,17 @@ export async function copyLink() {
   }
 }
 
+/** Saves a PNG that takes a moment to make. `make` gives the picture. */
+export async function savePicture(make, name) {
+  say('Making the picture.');
+  try {
+    saveFile(await make(), 'image/png', name, 'png');
+  } catch (error) {
+    console.error(error);
+    say('This browser couldn’t make the picture. Try PDF instead.');
+  }
+}
+
 export function saveFile(text, type, name, extension) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const fileName = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'download'}.${extension}`;

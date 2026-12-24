@@ -3,7 +3,7 @@
 //   npm run update-tools   copies what has changed
 //   npm run check-tools    only says what would change, and fails if anything would
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOOLS } from '../public/toolkit/tools.js';
 
@@ -47,16 +47,43 @@ export function adaptPage(html, id, tools) {
   return page;
 }
 
+// Every tool has its own copy of the font. With one between them, it is there already when somebody changes tool.
+const FONT = /(?<=["(])[^"()\s]*fonts\/handjet\.woff2/g;
+const shareFont = (text) => text.replace(FONT, '/kit/fonts/handjet.woff2');
+
+const IMPORT = /^\s*(?:import|export)\b[^'"`;]*?from\s*'(\.[^']+)'|^\s*import\s*'(\.[^']+)'/gm;
+
+/** Every module that one needs, itself left out. A browser only finds them a layer at a time, so a page lists them. */
+export function modulesOf(files, start) {
+  const found = new Set([start]);
+  for (const name of found) {
+    for (const [, from, alone] of (files.get(name)?.toString('utf8') ?? '').matchAll(IMPORT)) found.add(posix.join(posix.dirname(name), from ?? alone));
+  }
+  found.delete(start);
+  return [...found];
+}
+
+function listModules(html, files, id, page) {
+  const script = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1];
+  if (!script) return html;
+  const start = script.startsWith('/') ? script.slice(id.length + 2) : posix.join(posix.dirname(page), script);
+  const links = modulesOf(files, start).map((name) => `  <link rel="modulepreload" href="/${id}/${name}">\n`).join('');
+  return html.replace('</head>', `${links}</head>`);
+}
+
 /** A tool's files, ready for /<id>/. */
 export function adapt(files, tool, tools) {
-  const adapted = new Map([...files].filter(([name]) => !SKIP.includes(name)));
+  const adapted = new Map([...files].filter(([name]) => !SKIP.includes(name) && !name.endsWith('fonts/handjet.woff2')));
   for (const [name, from, to] of tool.replace ?? []) {
     const parts = adapted.get(name)?.toString('utf8').split(from) ?? [];
     // Its project has moved on, so somebody has to look at whether the change is still needed.
     if (parts.length !== 2) throw new Error(`${tool.id}: expected to find this once in ${name}, but found it ${Math.max(parts.length - 1, 0)} times: ${from}`);
     adapted.set(name, Buffer.from(parts.join(to)));
   }
-  for (const [name, body] of adapted) if (name.endsWith('.html')) adapted.set(name, Buffer.from(adaptPage(body.toString('utf8'), tool.id, tools)));
+  for (const [name, body] of adapted) {
+    if (name.endsWith('.html')) adapted.set(name, Buffer.from(listModules(shareFont(adaptPage(body.toString('utf8'), tool.id, tools)), adapted, tool.id, name)));
+    if (name.endsWith('.css')) adapted.set(name, Buffer.from(shareFont(body.toString('utf8'))));
+  }
   return adapted;
 }
 

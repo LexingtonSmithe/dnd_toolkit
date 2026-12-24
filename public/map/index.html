@@ -7,12 +7,25 @@
   <meta name="description" content="Draw a battle map for D&amp;D: rooms, walls, doors, traps and furniture. Then print it, or download it for a virtual tabletop.">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/map/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/map/kit/kit.css">
   <link rel="stylesheet" href="/map/maps/maps.css">
   <link rel="stylesheet" href="/map/toolbox/toolbox.css">
   <script src="/map/kit/theme.js"></script>
-  <script type="module" src="/map/toolbox/toolbox.js"></script>
+  <script type="module" blocking="render" src="/map/toolbox/toolbox.js"></script>
   <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="modulepreload" href="/map/kit/kit.js">
+  <link rel="modulepreload" href="/map/maps/random.js">
+  <link rel="modulepreload" href="/map/toolbox/draw.js">
+  <link rel="modulepreload" href="/map/toolbox/map-file.js">
+  <link rel="modulepreload" href="/map/toolbox/paper.js">
+  <link rel="modulepreload" href="/map/toolbox/things.js">
+  <link rel="modulepreload" href="/map/toolbox/floor.js">
+  <link rel="modulepreload" href="/map/maps/map-lines.js">
+  <link rel="modulepreload" href="/map/maps/map-file.js">
+  <link rel="modulepreload" href="/map/maps/map.js">
+  <link rel="modulepreload" href="/map/maps/map-edit.js">
+  <link rel="modulepreload" href="/map/maps/map-kinds.js">
 </head>
 <body>
   <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/" aria-current="page">Map</a><a href="/character/">Character</a></nav>
@@ -37,9 +50,9 @@
         <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
         <div id="download-menu" role="menu" aria-labelledby="download" hidden>
           <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file, to open here again</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="small"><u>S</u>mall picture, 70 pixel squares</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="normal"><u>N</u>ormal picture, 100 pixel squares</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="large"><u>L</u>arge picture, 140 pixel squares</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="small"><u>S</u>mall PNG, 70 pixel squares</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="normal"><u>N</u>ormal PNG, 100 pixel squares</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="large"><u>L</u>arge PNG, 140 pixel squares</button>
         </div>
       </div>
       <div class="dropdown">

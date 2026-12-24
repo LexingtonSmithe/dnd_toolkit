@@ -1,13 +1,13 @@
 // The page draws the fight that the generator makes. The rules are all in encounters/, which the API runs too.
 import {
-  bracketButton, copyLink, createSaved, el, saveFile, say, section, setupMenu, setupMode, setupShortcuts, titleField,
+  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts,
 } from './kit/kit.js';
-import { creatures, factions, generateEncounter, membersOf, plural } from './encounters/encounter.js';
+import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
 import { balanceText, fightLines, partyText, toMarkdown, xpText } from './markdown.js';
-import { closePrint, isPrinting, openPrint } from './kit/print.js';
+import { closePrint, isPrinting, openPrint, printPicture } from './kit/print.js';
 import { printLayout } from './layout.js';
 
 const MIXED = 'mixed'; // in the list of levels, for a party that isn't all the same
@@ -63,7 +63,8 @@ function openAddress() {
 }
 
 function showFromAddress() {
-  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)));
+  // A theme used to be called a faction.
+  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)).map(([key, value]) => [key === 'faction' ? 'theme' : key, value]));
   setKept(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -99,13 +100,15 @@ function setLevels(levels) {
 function choices() {
   const { levels, partySize } = fight.party;
   const isMixed = Object.hasOwn(kept, 'levels');
-  // Asking for another danger or mix is asking for other enemies.
+  // Asking for another danger, theme or mix is asking for other enemies.
   const choose = (key) => (value) => {
     unlockEnemies();
     if (value) kept[key] = value;
     else delete kept[key];
   };
   const named = (key) => SCHEMA[key].options.map(({ id, name }) => new Option(name, id));
+  const any = (key) => new Option(kept[key] ? 'Any' : `Any (${fight[key].name})`, '');
+  const group = (label, list) => el('optgroup', { label }, ...list.map(({ id, name }) => new Option(name, id)));
   return [
     el('dl', { className: 'asked' },
       field('party-size', SCHEMA.partySize.label, range(SCHEMA.partySize), partySize, (value) => {
@@ -121,7 +124,8 @@ function choices() {
         }
       }),
       field('danger', SCHEMA.danger.label, named('danger'), fight.danger.id, choose('danger')),
-      field('mix', SCHEMA.mix.label, [new Option(kept.mix ? 'Any' : `Any (${fight.mix.name.toLowerCase()})`, ''), ...named('mix')], kept.mix ?? '', choose('mix'))),
+      field('theme', SCHEMA.theme.label, [any('theme'), group('Themes', themes.filter((theme) => !factions.includes(theme))), group('Creatures', [...factions].sort((a, b) => a.name.localeCompare(b.name)))], kept.theme ?? '', choose('theme')),
+      field('mix', SCHEMA.mix.label, [any('mix'), ...named('mix')], kept.mix ?? '', choose('mix'))),
     isMixed ? el('dl', { className: 'asked levels' }, ...levels.map((level, i) => field(`level-${i + 1}`, `Player ${i + 1} level`, range(SCHEMA.level), level,
       (value) => setLevels(levels.map((one, j) => (j === i ? value : one)))))) : null,
   ];
@@ -129,14 +133,7 @@ function choices() {
 
 function header() {
   return el('header', { className: 'window' },
-    el('div', { className: 'title' }, el('div', { className: 'naming' }, el('h2', {}, titleField({
-      value: fight.title, label: 'Title', max: SCHEMA.title.max,
-      onChange: (typed) => {
-        if (typed) kept.title = typed;
-        else delete kept.title;
-        update(() => `Now called ${fight.title}.`);
-      },
-    })))),
+    el('h2', { className: 'visually-hidden', textContent: 'The party and the fight' }),
     ...choices().filter(Boolean));
 }
 
@@ -172,9 +169,9 @@ function enemyRow(enemy) {
 function addEnemy() {
   const here = new Set(fight.enemies.map((e) => e.id));
   const group = (label, list) => el('optgroup', { label }, ...list.filter((c) => !here.has(c.id)).map(({ id, name, cr }) => new Option(`${name} (CR ${cr})`, id)));
-  const own = membersOf(factions.find((f) => f.id === fight.faction.id));
+  const own = membersOf(themes.find(({ id }) => id === fight.theme.id));
   const others = [...creatures.values()].filter((c) => !own.includes(c)).sort((a, b) => a.name.localeCompare(b.name));
-  const select = el('select', { id: 'add-enemy', 'aria-label': 'Add an enemy', disabled: here.size >= MOST_KINDS }, new Option('Add an enemy', ''), group(fight.faction.name, own), group('Everything else', others));
+  const select = el('select', { id: 'add-enemy', 'aria-label': 'Add an enemy', disabled: here.size >= MOST_KINDS }, new Option('Add an enemy', ''), group(fight.theme.name, own), group('Everything else', others));
   select.addEventListener('change', () => setEnemies([...fight.enemies, { id: select.value, count: 1 }], `Added ${creatures.get(select.value).name}.`, '#add-enemy'));
   return select;
 }
@@ -203,7 +200,7 @@ function enemiesBox() {
 const line = ([label, text]) => el('p', { className: 'lead' }, label ? el('b', { textContent: `${label}: ` }) : null, rich(text));
 
 function render() {
-  document.title = `${fight.title} - Rapid Encounter Maker`;
+  document.title = `${fight.group} - Rapid Encounter Maker`;
   document.getElementById('attribution').textContent = fight.attribution;
   sheet.replaceChildren(header(), enemiesBox(),
     ...fight.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description)));
@@ -212,9 +209,8 @@ function render() {
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
 
-function showPrint() {
-  openPrint({ ...printLayout(sheet, fight.attribution), key: `print-layout:${fight.seed}` });
-}
+const toPrint = () => ({ ...printLayout(sheet, fight.attribution), key: `print-layout:${fight.seed}` });
+const showPrint = () => openPrint(toPrint());
 
 function startPrint() {
   history.pushState(null, '', `${location.search}${PRINT_HASH}`);
@@ -224,14 +220,13 @@ function startPrint() {
 document.getElementById('print-back').addEventListener('click', () => {
   history.replaceState(null, '', location.search);
   closePrint();
-  say(`Back to ${fight.title}.`);
+  say('Back to the fight.');
   document.getElementById('print').focus();
 });
 
 // ---------- Events ----------
 
 document.getElementById('generate').addEventListener('click', () => {
-  delete kept.title;
   unlockEnemies();
   show(readKept(), { message: begins });
 });
@@ -240,16 +235,17 @@ document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
-  json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.title, 'json'),
+  json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.group, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
-  markdown: () => saveFile(toMarkdown(fight), 'text/markdown', fight.title, 'md'),
+  png: () => savePicture(() => printPicture(toPrint()), fight.group),
+  markdown: () => saveFile(toMarkdown(fight), 'text/markdown', fight.group, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 const saved = createSaved('saved-encounters');
 // Saved with its enemies, so that it is still the same fight when the library changes, or in another tool.
 document.getElementById('save').addEventListener('click', () => saved.add({
-  name: fight.title, summary: `${fight.balance.rating.name} for ${partyText(fight)}, ${fight.group}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
+  name: fight.group, summary: `${fight.balance.rating.name} for ${partyText(fight)}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
 }));
 window.addEventListener('popstate', openAddress);
 

@@ -47,7 +47,7 @@ What a tool has to do to fit:
 ## How it fits together
 
 - Each tool is a normal page at its own address, such as `/npc/?seed=…`, and not a frame. So links, the Back button, printing and full screen all work as they do in the tool by itself.
-- `scripts/update-tools.js` makes the copies and adds the bar to their HTML, so there is no build step when deploying.
+- `scripts/update-tools.js` makes the copies and adds the bar to their HTML, so there is no build step when deploying. It also swaps each tool’s copy of the font for the one in `public/kit/`, and lists each page’s modules, so that changing tool is quick and nothing jumps.
 - A one-shot can use saved NPCs, encounters and maps, from dropdowns on its tabs. That is part of Rapid One-Shot Maker (`public/saved.js` there), and only has anything to offer here, where the tools share storage.
 - `public/toolkit/home.js` reads what each tool has saved. It never changes it.
 

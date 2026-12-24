@@ -1,7 +1,7 @@
 /* Black and white only. Inverted means selected or usable; plain facts are marked with a letter in brackets. */
 @font-face {
   font-family: "Handjet";
-  src: url("fonts/handjet.woff2") format("woff2");
+  src: url("/kit/fonts/handjet.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }

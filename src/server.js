@@ -8,8 +8,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 // The same headers as the hosted site, so that anything they block is noticed here first.
-const HEADERS = Object.fromEntries((await readFile(join(PUBLIC, '_headers'), 'utf8')).split(/\r?\n/).filter((line) => /^\s+\S/.test(line))
-  .map((line) => line.trim()).map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]));
+const RULES = (await readFile(join(PUBLIC, '_headers'), 'utf8')).trim().split(/\r?\n(?=\S)/).map((rule) => {
+  const [path, ...lines] = rule.split(/\r?\n/).map((line) => line.trim());
+  return { start: path.replace(/\*$/, ''), headers: Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()])) };
+});
+const headersFor = (path) => Object.assign({}, ...RULES.filter(({ start }) => path.startsWith(start)).map(({ headers }) => headers));
 
 // Listed once at the start, so that no request path ever reaches the disk.
 const STATIC = new Map(readdirSync(PUBLIC, { recursive: true }).map((file) => file.replaceAll('\\', '/'))
@@ -18,7 +21,7 @@ const STATIC = new Map(readdirSync(PUBLIC, { recursive: true }).map((file) => fi
 export function createServer() {
   return http.createServer(async (req, res) => {
     const send = (status, body, headers = {}) => {
-      res.writeHead(status, { ...HEADERS, 'Content-Type': TYPES.txt, 'Cache-Control': 'no-cache', ...headers });
+      res.writeHead(status, { 'Content-Type': TYPES.txt, 'Cache-Control': 'no-cache', ...headersFor(req.url), ...headers });
       res.end(body);
     };
     try {

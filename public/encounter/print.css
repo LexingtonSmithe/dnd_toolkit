@@ -1,11 +1,11 @@
 /* What the boxes hold in print, fitted to the width of each box instead of the screen. The pages are in kit/print.css. */
 #box-details { display: grid; gap: 0.7rem; padding: 1rem; }
-#box-details h2 { font-size: 4rem; line-height: 1; overflow-wrap: anywhere; }
 .slot .entry { break-inside: avoid; }
 /* The rest of a long stat block, on the next page */
 .statblock.continued > :is(p, dl) { display: none; }
 
 @container (max-width: 45rem) {
   #box-details .asked:not(.levels) { grid-template-columns: 1fr 1fr; }
+  #box-details .asked:not(.levels) > :nth-child(n + 4) { grid-column: 1 / -1; }
   .slot .columns { columns: 1; }
 }

@@ -7,6 +7,7 @@
 // print.css makes text the same size here as on paper, and the pages are then scaled up to fill the
 // screen. Measurements are all in pixels before scaling, so what is shown is what gets printed.
 import { el, recall, say, store } from './kit.js';
+import { pictureOf, stylesInUse } from './picture.js';
 
 const PAPER = { width: 793, height: 1122, margin: 38 }; // A4 with a 10mm margin
 const COLUMNS = 24;
@@ -646,12 +647,44 @@ async function ready() {
  * `rows` are the ids of those that start on the page. The layout is kept under `key` until the tab is closed, once it is changed.
  */
 export async function openPrint(options) {
+  begin(options);
+  const mine = boxes;
+  await ready();
+  if (!printing || boxes !== mine) return; // closed while waiting
+  fitScreen();
+  restore();
+  commit(undefined, { keep: false });
+  say('Arrange the pages, then print.');
+}
+
+/** Everything that openPrint would offer, in the starting layout, as one PNG. A layout that was changed is left as it is. */
+export async function printPicture(options) {
+  await ready();
+  // All in one go, so the sheet is back before the screen is next drawn.
+  const [focused, x, y] = [document.activeElement, window.scrollX, window.scrollY];
+  let papers;
+  let styles;
+  try {
+    begin(options);
+    defaults();
+    for (const id of boxes.keys()) if (!items.some((item) => item.id === id)) add(id);
+    draw(arrange(inOrder(items)));
+    papers = [...pages.querySelectorAll('.paper')].map((page) => page.cloneNode(true));
+    styles = stylesInUse();
+  } finally {
+    closePrint();
+    window.scrollTo(x, y);
+    focused?.focus({ preventScroll: true });
+  }
+  return pictureOf(papers, { styles, borders: borders.value });
+}
+
+function begin(options) {
   boxes = new Map(options.boxes.map((box) => {
     box.node.id = box.id;
     return [box.id, { ...box, units: box.flow ? [...box.flow.children] : null }];
   }));
   ({ rows, key: storageKey } = options);
-  const mine = boxes;
   setView(true);
   fitScreen(); // before there is a page, as a phone would stay zoomed out to a wide one
   heights = new Map();
@@ -659,12 +692,6 @@ export async function openPrint(options) {
   pages.replaceChildren(el('div', { className: 'page new-page' }, el('p', { textContent: 'Drag a box here to start a new page' })));
   drawList();
   window.scrollTo(0, 0);
-  await ready();
-  if (!printing || boxes !== mine) return; // closed while waiting
-  fitScreen();
-  restore();
-  commit(undefined, { keep: false });
-  say('Arrange the pages, then print.');
 }
 
 export function closePrint() {

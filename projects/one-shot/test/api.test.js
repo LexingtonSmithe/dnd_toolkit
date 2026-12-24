@@ -12,6 +12,7 @@ import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE, SCHEMAS } from '../public/generator/params.js';
 
 const server = createServer();
+server.keepAliveTimeout = 120000; // Node 20 closes an idle connection after 5 seconds, and some tests take longer
 let base;
 before(() => new Promise((done) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; done(); })));
 after(() => server.close());

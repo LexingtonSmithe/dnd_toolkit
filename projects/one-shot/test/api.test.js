@@ -5,7 +5,7 @@ import { createServer } from '../src/server.js';
 import { challenges, CR_XP, dangers, describe, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, tones, treasure } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
 import { details, vitals } from '../public/stats.js';
-import { generateOneShot } from '../public/generator/oneshot.js';
+import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
 import { REROLLABLE } from '../public/generator/params.js';
 
@@ -358,7 +358,7 @@ test('what is read out at the climax names the villain, the others and the twist
   }
 });
 
-test('challenges and setbacks are worked into what is read out', () => {
+test('challenges, setbacks and endings are worked into what is read out', () => {
   const check = (room, id) => {
     assert.equal(room.readAloudParts.map((p) => p.text).join(''), room.readAloud);
     assert.ok(room.readAloudParts.some((p) => p.fact), id);
@@ -371,6 +371,12 @@ test('challenges and setbacks are worked into what is read out', () => {
     assert.doesNotMatch(JSON.stringify(room.challenge), /\[\[|"read"/);
   }
   for (const { id } of rooms.setbacks) for (const { id: setting } of settings) check(oneShot({ setbackPick: id, setting }).rooms[2], id);
+  for (const { id } of rooms.rewards) for (const level of [1, 15]) {
+    const room = oneShot({ rewardPick: id, level }).rooms[4];
+    check(room, id);
+    for (const { name } of room.treasure.items) assert.ok(room.readAloud.includes(spokenItem(name)), id);
+    assert.doesNotMatch(JSON.stringify(room.reward), /\[\[|"read"/);
+  }
   for (const { variants } of hazards) for (const { id, seen } of variants) assert.match(seen, /\[\[.+\]\]/, id);
 });
 

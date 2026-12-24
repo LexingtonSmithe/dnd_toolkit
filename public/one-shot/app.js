@@ -280,9 +280,9 @@ function endingBoxes(room) {
     show(readForm(shot.seed), { message: 'New treasure.', focus: '[data-new="treasure"]' });
   });
   another.dataset.new = 'treasure';
-  return pair(section(room.name, stack(readAloud(room.readAloud), lead(reward.name, reward.text), lead('Next adventure', reward.hook), scene(room))),
-    section('Treasure', stack(lead('Payment', treasure.payment),
-      ...treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text)), el('div', {}, another))));
+  return pair(script(room), section('What they find', stack(lead(reward.name, reward.text), lead('Next adventure', reward.hook),
+    lead('Payment', treasure.payment), ...treasure.items.map((item) => lead(`${item.name} (${item.rarity.toLowerCase()})`, item.text)),
+    el('div', {}, another), scene(room))));
 }
 
 function personBox(role, part, person, name) {

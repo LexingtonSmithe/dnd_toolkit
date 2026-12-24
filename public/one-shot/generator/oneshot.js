@@ -25,6 +25,15 @@ const CHALLENGES = {
   }),
 };
 
+/** "a", "a and b" or "a, b and c". */
+const inWords = (list) => [list.slice(0, -1).join(', '), list.at(-1)].filter(Boolean).join(' and ');
+
+/** An item as it would be said out loud, such as "a potion of growth" or "a pair of goggles of night". */
+export function spokenItem(name) {
+  const start = /^(Dust|Oil) /.test(name) ? 'some ' : /^(Gauntlets|Boots|Goggles|Slippers) /.test(name) ? 'a pair of ' : '';
+  return start ? start + name.toLowerCase() : withArticle(name.toLowerCase());
+}
+
 /** What to read out, plain and in parts. Anything in [[double brackets]] in the library is marked, as are the values of `keys`. */
 function spoken(template, values, keys = []) {
   const mark = (value) => (typeof value === 'string' ? value.replaceAll('[[', '\uE000').replaceAll(']]', '\uE001') : value);
@@ -142,7 +151,7 @@ export function generateOneShot(params) {
   };
 
   // Room 5
-  const reward = fill(params.rewardPick
+  const { read: rewardRead, ...reward } = fill(params.rewardPick
     ? byId(rooms.rewards, params.rewardPick)
     : pickGrouped(seed, 'reward', Object.groupBy(rooms.rewards, (r) => r.type), { pinned: params.reward, turn: turn('reward') }).entry);
   values.rewardHook = reward.hook;
@@ -195,7 +204,7 @@ export function generateOneShot(params) {
       },
       {
         number: 5, key: 'reward', type: reward.type, name: { treasure: 'Reward', revelation: 'Revelation', twist: 'Plot twist' }[reward.type], minutes: 15,
-        readAloud: scripts.rooms.reward, reward, treasure: { payment: `${values.gold} gold pieces from ${patron.name}, shared between the party.`, items },
+        ...spoken(scripts.rooms.reward, { ...values, read: rewardRead, items: inWords(items.map((item) => spokenItem(item.name))) }, ['items']), reward, treasure: { payment: `${values.gold} gold pieces from ${patron.name}, shared between the party.`, items },
         choice: swap('rewardPick', reward.id, params.reward ? rooms.rewards.filter((r) => r.type === params.reward) : rooms.rewards),
       },
     ].map((room) => (room.number === stake.room ? { ...room, scene } : room)),

@@ -10,7 +10,7 @@ export default {
     challenge: 'The noise of the entrance fades behind you. {{inner}}\n\n{{read}}',
     setback: '{{passage}}\n\nFor a moment, it seems easy. You can hear the {{factionLower}} somewhere ahead, close now.\n\n{{read}}',
     climax: '{{arena}}\n\n{{arrival}}\n\n"{{speechStart}}"',
-    reward: 'The last echo dies away. For the first time tonight, nobody is trying to kill you.\n\nThere is time to catch your breath, and to look around.',
+    reward: 'The last echo dies away. For the first time tonight, nobody is trying to kill you.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
   },
   titles: ['The {{villainShort}} Bargain', 'Five Rooms in the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'The Night {{villainShort}} Fell'],
 };

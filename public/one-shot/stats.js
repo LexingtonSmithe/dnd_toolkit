@@ -6,7 +6,7 @@ export const abilities = (block) => NAMES.map((name, i) => ({ name, short: name.
 
 // What the armour is made of only matters if there is a second number, such as with a shield.
 const armour = ({ ac, armour: text }) => (/, \d/.test(text) ? text.replace(' (natural armour)', '') : String(ac));
-export const vitals = (block) => [['AC', armour(block)], ['HP', `${block.hp} (${block.dice})`], ['Speed', block.speed]];
+export const vitals = (block) => [['AC', armour(block)], ['HP', `${block.hp} (${block.dice})`]];
 
 const list = (parts) => parts.join(parts.some((part) => part.includes(',')) ? '; ' : ', ');
 const split = (text, by) => text?.split(by) ?? [];
@@ -17,6 +17,6 @@ function immunities({ immune, unaffected }) {
 }
 
 export const details = (block) => [
-  ['Saves', block.saves], ['Weak to', block.vulnerable], ['Resists', list(split(block.resists, '; '))], ['Immune to', immunities(block)],
+  ['Speed', block.speed], ['Saves', block.saves], ['Weak to', block.vulnerable], ['Resists', list(split(block.resists, '; '))], ['Immune to', immunities(block)],
   ['Senses', block.senses], ['Languages', block.languages],
 ].filter(([, value]) => value);

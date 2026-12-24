@@ -2,7 +2,7 @@
 import {
   bracketButton, copyLink, createSaved, el, saveFile, say, section, setupMenu, setupMode, setupShortcuts, titleField,
 } from './kit/kit.js';
-import { creatures, factions, generateEncounter, membersOf, plural } from './encounters/encounter.js';
+import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
@@ -63,7 +63,8 @@ function openAddress() {
 }
 
 function showFromAddress() {
-  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)));
+  // A theme used to be called a faction.
+  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)).map(([key, value]) => [key === 'faction' ? 'theme' : key, value]));
   setKept(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -99,13 +100,15 @@ function setLevels(levels) {
 function choices() {
   const { levels, partySize } = fight.party;
   const isMixed = Object.hasOwn(kept, 'levels');
-  // Asking for another danger or mix is asking for other enemies.
+  // Asking for another danger, theme or mix is asking for other enemies.
   const choose = (key) => (value) => {
     unlockEnemies();
     if (value) kept[key] = value;
     else delete kept[key];
   };
   const named = (key) => SCHEMA[key].options.map(({ id, name }) => new Option(name, id));
+  const any = (key) => new Option(kept[key] ? 'Any' : `Any (${fight[key].name})`, '');
+  const group = (label, list) => el('optgroup', { label }, ...list.map(({ id, name }) => new Option(name, id)));
   return [
     el('dl', { className: 'asked' },
       field('party-size', SCHEMA.partySize.label, range(SCHEMA.partySize), partySize, (value) => {
@@ -121,7 +124,8 @@ function choices() {
         }
       }),
       field('danger', SCHEMA.danger.label, named('danger'), fight.danger.id, choose('danger')),
-      field('mix', SCHEMA.mix.label, [new Option(kept.mix ? 'Any' : `Any (${fight.mix.name.toLowerCase()})`, ''), ...named('mix')], kept.mix ?? '', choose('mix'))),
+      field('theme', SCHEMA.theme.label, [any('theme'), group('Themes', themes.filter((theme) => !factions.includes(theme))), group('Creatures', [...factions].sort((a, b) => a.name.localeCompare(b.name)))], kept.theme ?? '', choose('theme')),
+      field('mix', SCHEMA.mix.label, [any('mix'), ...named('mix')], kept.mix ?? '', choose('mix'))),
     isMixed ? el('dl', { className: 'asked levels' }, ...levels.map((level, i) => field(`level-${i + 1}`, `Player ${i + 1} level`, range(SCHEMA.level), level,
       (value) => setLevels(levels.map((one, j) => (j === i ? value : one)))))) : null,
   ];
@@ -172,9 +176,9 @@ function enemyRow(enemy) {
 function addEnemy() {
   const here = new Set(fight.enemies.map((e) => e.id));
   const group = (label, list) => el('optgroup', { label }, ...list.filter((c) => !here.has(c.id)).map(({ id, name, cr }) => new Option(`${name} (CR ${cr})`, id)));
-  const own = membersOf(factions.find((f) => f.id === fight.faction.id));
+  const own = membersOf(themes.find(({ id }) => id === fight.theme.id));
   const others = [...creatures.values()].filter((c) => !own.includes(c)).sort((a, b) => a.name.localeCompare(b.name));
-  const select = el('select', { id: 'add-enemy', 'aria-label': 'Add an enemy', disabled: here.size >= MOST_KINDS }, new Option('Add an enemy', ''), group(fight.faction.name, own), group('Everything else', others));
+  const select = el('select', { id: 'add-enemy', 'aria-label': 'Add an enemy', disabled: here.size >= MOST_KINDS }, new Option('Add an enemy', ''), group(fight.theme.name, own), group('Everything else', others));
   select.addEventListener('change', () => setEnemies([...fight.enemies, { id: select.value, count: 1 }], `Added ${creatures.get(select.value).name}.`, '#add-enemy'));
   return select;
 }

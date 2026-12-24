@@ -1,4 +1,4 @@
-import { creatures, dangers, mixes } from './encounter.js';
+import { creatures, dangers, mixes, themes } from './encounter.js';
 
 const choice = (label, list, fallback) => ({ type: 'choice', label, fallback, options: list.map(({ id, name }) => ({ id, name })) });
 const integer = (label, min, max, fallback) => ({ type: 'integer', label, min, max, fallback });
@@ -8,6 +8,7 @@ export const SCHEMA = {
   partySize: integer('Players', 1, 8, 4),
   levels: { type: 'levels', label: 'Level of each player' }, // instead of the two above, for a party that isn't all the same
   danger: choice('Danger', dangers, 'moderate'),
+  theme: choice('Theme', themes),
   mix: choice('Mix', mixes),
   enemies: { type: 'enemies', label: 'Your own enemies' },
   title: { type: 'text', label: 'Title', max: 64 },
@@ -15,7 +16,7 @@ export const SCHEMA = {
 };
 
 // What this used to choose as well. Links from then still work, without these.
-export const RETIRED = ['faction', 'place', 'start', 'aim', 'twist', 'hazard', 'rerolls'];
+export const RETIRED = ['place', 'start', 'aim', 'twist', 'hazard', 'rerolls'];
 
 export const MOST_KINDS = 8;
 export const MOST_OF_ONE = 30;
@@ -60,7 +61,9 @@ const READ = {
 };
 
 /** Checks what was asked for. Anything blank or "random" is rolled. */
-export function parseEncounter(input) {
+export function parseEncounter({ faction, ...input }) {
+  // What a theme was called when there were only groups of creatures.
+  if (faction && !input.theme) input.theme = faction;
   const fields = {};
   const out = {};
   for (const key of Object.keys(input)) if (!Object.hasOwn(SCHEMA, key) && !RETIRED.includes(key)) fields[key] = 'Unknown option.';

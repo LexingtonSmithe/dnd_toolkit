@@ -7,5 +7,6 @@
 
 @container (max-width: 45rem) {
   #box-details .asked:not(.levels) { grid-template-columns: 1fr 1fr; }
+  #box-details .asked:not(.levels) > :nth-child(n + 4) { grid-column: 1 / -1; }
   .slot .columns { columns: 1; }
 }

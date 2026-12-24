@@ -2,6 +2,7 @@
 // Run it with `npm run statblocks` after adding an enemy. The text is from the System Reference Document 5.1 (CC BY 4.0).
 import { writeFile } from 'node:fs/promises';
 import factions from '../public/encounters/library/factions.js';
+import themes from '../public/encounters/library/themes.js';
 
 const API = 'https://www.dnd5eapi.co/api/2014/monsters';
 const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
@@ -56,9 +57,12 @@ function condense(m) {
   };
 }
 
-const wanted = [...new Set([
-  ...factions.flatMap((f) => f.members.map((m) => m.block ?? m.name)),
-])].sort();
+const inFactions = factions.flatMap((f) => f.members);
+const names = new Set(inFactions.map((m) => m.name));
+// Themes mostly use the names of enemies in the factions, and those have their blocks there.
+const onlyInThemes = themes.flatMap((t) => t.members).filter((m) => !names.has(m.name));
+const blockOf = new Map(onlyInThemes.filter((m) => m.block).map((m) => [m.name, m.block]));
+const wanted = [...new Set([...inFactions.map((m) => m.block ?? m.name), ...onlyInThemes.map((m) => blockOf.get(m.name) ?? m.name)])].sort();
 const known = new Map((await get(API)).results.map((m) => [m.name, m.index]));
 // The rules list a block for each shape. These are the ones that fight.
 for (const name of wanted) {
@@ -70,7 +74,7 @@ if (missing.length) throw new Error(`Not in the open rules: ${missing.join(', ')
 
 // British spelling throughout, except for the names the enemies are looked up by.
 const british = (block) => JSON.parse(JSON.stringify(block)
-  .replace(/\b([Aa])rmor\b/g, '$1rmour').replace(/([Mm])ulticolored/g, '$1ulticoloured').replace(/([Pp])aralyzed/g, '$1aralysed'));
+  .replace(/\b([Aa])rmor\b/g, '$1rmour').replace(/([Mm])ulticolored/g, '$1ulticoloured').replace(/([Pp])aralyz(ed|ing)/g, '$1aralys$2'));
 
 const blocks = [];
 for (let i = 0; i < wanted.length; i += 6) {

@@ -21,7 +21,7 @@ npm test
 - **Tabs**: the first is the setup, with the intro, the premise and the quest giver. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Both outros are with the ending.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
-- **Saved in the other tools**: in The DnD Toolkit, where the tools share one address, there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4. A map can be on the Map tab. Generate keeps them. On this site by itself there is nothing saved to choose from, but links that use them still work.
+- **Saved in the other tools**: in The DnD Toolkit, where the tools share one address, there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4, whatever its theme. A map can be on the Map tab. Generate keeps them. On this site by itself there is nothing saved to choose from, but links that use them still work.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Map**: a battle map for the setting, on a grid of 5 ft squares, with rooms 1 to 5 to match the tabs. **Another map** swaps it for the setting’s other one. **Change it in Rapid Map Maker** opens a copy there, to redraw, save or download. Older links that made a map with the map generator still show it.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
@@ -117,7 +117,7 @@ Everything but the enemies and people is in `public/generator/library/`. Add an 
 
 `public/encounters/` is a copy of the generator from Rapid Encounter Maker, which is a project of its own. **Change it there, then run `npm run update-encounters`.** It looks for `rapid_encounter_maker` beside this project, or give it the path: `npm run update-encounters -- path/to/rapid_encounter_maker`.
 
-Enemies, stat blocks and balancing come from there. Rooms, tactics, hazards and villains are from here: `public/generator/encounter.js` fits a fight to its room.
+Enemies, stat blocks and balancing come from there. Themes are only for fights saved there: a one-shot’s own fights use the groups of creatures. A new enemy in one of those groups would change what older links make, so list it in `SAVED_ONLY` in `public/generator/encounter.js`. Rooms, tactics, hazards and villains are from here: `public/generator/encounter.js` fits a fight to its room.
 
 ## The people
 

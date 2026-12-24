@@ -4,10 +4,11 @@
 export default [
   { id: 'goblins', name: 'Goblins', style: 'Shoot, then hide. They run the moment they are outnumbered, and come back with friends.', members: [
     { name: 'Goblin' }, { name: 'Wolf' }, { name: 'Worg' }, { name: 'Bugbear' }, { name: 'Ogre' },
-    { name: 'Troll' }, { name: 'Hill Giant' }, { name: 'Stone Giant' }, { name: 'Adult White Dragon' }] },
+    { name: 'Troll' }, { name: 'Hill Giant' }, { name: 'Stone Giant' }, { name: 'Adult White Dragon' }, { name: 'Ancient White Dragon' }] },
   { id: 'kobolds', name: 'Kobolds', style: 'Swarm one target for the advantage, and never fight fair ground if a trap is nearby.', members: [
     { name: 'Kobold' }, { name: 'Giant Lizard' }, { name: 'Green Dragon Wyrmling' }, { name: 'Wyvern' },
-    { name: 'Young Green Dragon' }, { name: 'Young Red Dragon' }, { name: 'Adult Green Dragon' }] },
+    { name: 'Young Green Dragon' }, { name: 'Young Red Dragon' }, { name: 'Adult Green Dragon' },
+    { name: 'Ancient Green Dragon' }, { name: 'Ancient Red Dragon' }] },
   { id: 'bandits', name: 'Bandits', style: 'They want money, not a grave. Half of them surrender once the leader is down.', members: [
     { name: 'Bandit' }, { name: 'Thug' }, { name: 'Scout' }, { name: 'Spy' }, { name: 'Bandit Captain' },
     { name: 'Veteran' }, { name: 'Gladiator' }, { name: 'Mage' }, { name: 'Assassin' }, { name: 'Archmage' }] },
@@ -16,10 +17,11 @@ export default [
     { name: 'Chimera' }, { name: 'Vrock' }, { name: 'Glabrezu' }, { name: 'Nalfeshnee' }] },
   { id: 'acolytes', name: 'Acolytes', style: 'The faithful shield their leader and heal each other. Break the faith and you break the line.', members: [
     { name: 'Acolyte' }, { name: 'Guard' }, { name: 'Priest' }, { name: 'Fallen Knight', block: 'Knight' },
-    { name: 'Restless Saint', block: 'Wraith' }, { name: 'Fallen Angel', block: 'Deva' }, { name: 'Guardian Naga' }, { name: 'Mummy Lord' }] },
+    { name: 'Restless Saint', block: 'Wraith' }, { name: 'Fallen Angel', block: 'Deva' }, { name: 'Guardian Naga' }, { name: 'Mummy Lord' },
+    { name: 'Fallen Archangel', block: 'Solar', unique: true }] },
   { id: 'orcs', name: 'Orcs', style: 'They charge the biggest threat first. Backing down in front of the others is unthinkable.', members: [
     { name: 'Orc' }, { name: 'Worg' }, { name: 'Orc Champion', block: 'Berserker' }, { name: 'Ogre' }, { name: 'Ettin' },
-    { name: 'Bulette' }, { name: 'Frost Giant' }, { name: 'Behir' }] },
+    { name: 'Bulette' }, { name: 'Frost Giant' }, { name: 'Behir' }, { name: 'Ancient Blue Dragon' }] },
   { id: 'hobgoblins', name: 'Hobgoblins', style: 'They hold a line, fight in pairs and fall back in good order to the next position.', members: [
     { name: 'Hobgoblin' }, { name: 'Worg' }, { name: 'Hobgoblin Captain', block: 'Veteran' }, { name: 'Bugbear' },
     { name: 'Hell Hound', beast: true }, { name: 'Barbed Devil' }, { name: 'Fire Giant' }, { name: 'Ice Devil' }] },
@@ -31,16 +33,17 @@ export default [
     { name: 'Drider' }, { name: 'Drow Mage', block: 'Mage' }, { name: 'Drow Assassin', block: 'Assassin' }, { name: 'Drow Archmage', block: 'Archmage' }] },
   { id: 'lizardfolk', name: 'Lizardfolk', style: 'Cold and practical. They drag the fallen away rather than finish the fight.', members: [
     { name: 'Lizardfolk' }, { name: 'Crocodile' }, { name: 'Lizardfolk Shaman', block: 'Druid' }, { name: 'Triceratops' },
-    { name: 'Wyvern' }, { name: 'Tyrannosaurus Rex' }, { name: 'Young Black Dragon' }, { name: 'Adult Black Dragon' }] },
+    { name: 'Wyvern' }, { name: 'Tyrannosaurus Rex' }, { name: 'Young Black Dragon' }, { name: 'Adult Black Dragon' }, { name: 'Ancient Black Dragon' }] },
   { id: 'merfolk', only: ['harbour-ship', 'swamp', 'sewers', 'frozen-lake', 'river-crossing', 'beach'], name: 'Merfolk', style: 'They keep their distance, use the water and try to pull people under.', members: [
     { name: 'Merfolk' }, { name: 'Reef Shark', swims: true }, { name: 'Giant Octopus', swims: true }, { name: 'Merrow' }, { name: 'Hunter Shark', swims: true },
-    { name: 'Water Elemental' }, { name: 'Giant Shark', swims: true }, { name: 'Aboleth' }, { name: 'Storm Giant' }] },
+    { name: 'Water Elemental' }, { name: 'Giant Shark', swims: true }, { name: 'Aboleth' }, { name: 'Storm Giant' }, { name: 'Dragon Turtle' }] },
   { id: 'sahuagin', only: ['harbour-ship', 'swamp', 'sewers', 'frozen-lake', 'river-crossing', 'beach'], name: 'Sahuagin', style: 'Blood drives them wild. Once somebody is hurt, all of them turn on that person.', members: [
     { name: 'Sahuagin' }, { name: 'Reef Shark', swims: true }, { name: 'Sahuagin Priestess', block: 'Cult Fanatic' }, { name: 'Hunter Shark', swims: true },
-    { name: 'Sahuagin Baron', block: 'Gladiator' }, { name: 'Giant Shark', swims: true }, { name: 'Hydra' }, { name: 'Storm Giant' }] },
+    { name: 'Sahuagin Baron', block: 'Gladiator' }, { name: 'Giant Shark', swims: true }, { name: 'Hydra' }, { name: 'Storm Giant' }, { name: 'Kraken', unique: true }] },
   { id: 'cultists', name: 'Cultists', style: 'They will die for the cause and throw themselves in front of their leader to do it.', members: [
     { name: 'Cultist' }, { name: 'Imp' }, { name: 'Cult Fanatic' }, { name: 'Cult Leader', block: 'Mage' },
-    { name: 'Barbed Devil' }, { name: 'Glabrezu' }, { name: 'Rakshasa' }] },
+    { name: 'Barbed Devil' }, { name: 'Glabrezu' }, { name: 'Rakshasa' },
+    { name: 'Prince of Ash', block: 'Balor', unique: true }] },
   { id: 'ghouls', name: 'Ghouls', mindless: true, style: 'They pin down whoever they paralyse and start eating, whatever else is going on.', members: [
     { name: 'Zombie' }, { name: 'Ghoul' }, { name: 'Ghast' }, { name: 'Wight' }, { name: 'Ghost' },
     { name: 'Wraith' }, { name: 'Vampire Spawn' }, { name: 'Vampire' }, { name: 'Mummy Lord' }] },
@@ -49,7 +52,7 @@ export default [
     { name: 'Fire Elemental' }, { name: 'Air Elemental' }, { name: 'Salamander' }, { name: 'Invisible Stalker' }, { name: 'Efreeti' }] },
   { id: 'skeletons', name: 'Skeletons', mindless: true, style: 'No fear and no ideas. They attack the nearest living thing until told otherwise.', members: [
     { name: 'Skeleton' }, { name: 'Warhorse Skeleton', beast: true }, { name: 'Minotaur Skeleton', beast: true }, { name: 'Wight' },
-    { name: 'Ghost' }, { name: 'Spirit Naga' }, { name: 'Bone Lord', block: 'Mummy Lord' }] },
+    { name: 'Ghost' }, { name: 'Spirit Naga' }, { name: 'Bone Lord', block: 'Mummy Lord' }, { name: 'Lich' }] },
   { id: 'rats', name: 'Giant Rats', mindless: true, style: 'They come out of every gap at once and scatter from fire or loud noise.', members: [
     { name: 'Giant Rat' }, { name: 'Swarm of Rats' }, { name: 'Wererat' }, { name: 'Otyugh' }, { name: 'Vampire Spawn' },
     { name: 'Oni' }, { name: 'Vampire' }] },
@@ -70,10 +73,10 @@ export default [
     { name: 'Drider' }, { name: 'Cloaker' }, { name: 'Spider Queen', block: 'Marilith' }] },
   { id: 'devils', name: 'Devils', style: 'Disciplined and polite. They offer a contract before the fight, and again when they are winning.', members: [
     { name: 'Lemure' }, { name: 'Imp' }, { name: 'Bearded Devil' }, { name: 'Barbed Devil' }, { name: 'Hell Hound', beast: true },
-    { name: 'Chain Devil' }, { name: 'Bone Devil' }, { name: 'Erinyes' }, { name: 'Ice Devil' }] },
+    { name: 'Chain Devil' }, { name: 'Bone Devil' }, { name: 'Erinyes' }, { name: 'Ice Devil' }, { name: 'Pit Fiend' }] },
   { id: 'demons', name: 'Demons', style: 'Pure appetite. They attack the closest thing, and that can be made to include each other.', members: [
     { name: 'Dretch' }, { name: 'Quasit' }, { name: 'Gibbering Mouther' }, { name: 'Vrock' }, { name: 'Hezrou' },
-    { name: 'Glabrezu' }, { name: 'Nalfeshnee' }, { name: 'Marilith' }] },
+    { name: 'Glabrezu' }, { name: 'Nalfeshnee' }, { name: 'Marilith' }, { name: 'Balor' }] },
   { id: 'constructs', name: 'Constructs', mindless: true, style: 'They follow their orders exactly. Work out the wording and you can walk straight past.', members: [
     { name: 'Flying Sword' }, { name: 'Animated Armor' }, { name: 'Rug of Smothering' }, { name: 'Flesh Golem' },
     { name: 'Shield Guardian' }, { name: 'Clay Golem' }, { name: 'Stone Golem' }, { name: 'Iron Golem' }] },

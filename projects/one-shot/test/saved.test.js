@@ -4,7 +4,7 @@ import { challenges, entrances, factions, settings } from '../public/generator/t
 import { ParamError, parse } from '../public/generator/params.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { generateNpc } from '../public/npcs/npc.js';
-import { generateEncounter, membersOf } from '../public/encounters/encounter.js';
+import { creatures, generateEncounter, membersOf, themes } from '../public/encounters/encounter.js';
 import { parseEncounter } from '../public/encounters/params.js';
 import { toMarkdown } from '../public/markdown.js';
 
@@ -56,11 +56,32 @@ test('a saved fight keeps its enemies in every room, group and place, at any lev
       if (room !== 'climax') assert.equal(type, 'fight');
       assert.deepEqual(counts(encounter.enemies), counts(fight.enemies));
       assert.deepEqual(encounter.enemies.map((e) => e.leader), encounter.enemies.map((_, n) => n === 0));
-      assert.ok(encounter.notes.at(-1).includes(fight.title));
+      assert.ok(encounter.notes.at(-1).includes(fight.group));
       assert.doesNotMatch(JSON.stringify(shot), /\{\{|\[\w+\](?!\()|\[\[|undefined|\bXP\b/);
       assert.doesNotMatch(toMarkdown(shot), /undefined|null/);
     }
   }
+});
+
+test('a fight saved with a theme keeps its enemies, even those that are only in themes', () => {
+  for (const [i, { id: theme }] of themes.entries()) for (const level of ['1', '5', '15']) {
+    const { enemies } = generateEncounter(parseEncounter({ seed: `t${i}`, level, theme }));
+    const query = { seed: `t${i}`, level, theme, enemies: enemies.map(({ id, count }) => `${id}:${count}`).join(',') };
+    for (const room of ['guardian', 'setback', 'climax']) {
+      const shot = make({ seed: `t${i}`, level, [`${room}Fight`]: link(query) });
+      assert.deepEqual(counts(shot.rooms.find(({ key }) => key === room).encounter.enemies), counts(enemies));
+      assert.doesNotMatch(JSON.stringify(shot) + toMarkdown(shot), /\{\{|undefined/);
+    }
+  }
+  const grouped = new Set(factions.flatMap((faction) => membersOf(faction).map(({ id }) => id)));
+  const alone = [...creatures.keys()].filter((id) => !grouped.has(id));
+  assert.ok(alone.length);
+  for (const id of alone) assert.equal(make({ climaxFight: link({ seed: 'a', enemies: `${id}:2` }) }).rooms[3].encounter.enemies[0].count, 2);
+});
+
+test('a one-shot never rolls the enemies that joined its groups later', () => {
+  const rolled = Array.from({ length: 80 }, (_, i) => make({ seed: `n${i}`, faction: 'merfolk', level: '15', partySize: 1 + (i % 8), danger: 'high', threat: 'enemies', setback: 'fight' }));
+  assert.ok(!JSON.stringify(rolled).includes('Dragon Turtle'));
 });
 
 test('enemies of your own that cannot talk are never given anything to say', () => {

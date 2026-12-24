@@ -79,7 +79,7 @@ export function generateOneShot(params) {
   const faction = fromTable('faction', factions, (f) => livesIn(f, setting.id));
   const who = { ...faction, mindless: !hasTalkers(faction, level) };
   // Fights from the encounter maker, and who is in each room for its scenes to suit.
-  const saved = Object.fromEntries(['guardian', 'setback', 'climax'].filter((room) => params[`${room}Fight`]).map((room) => [room, savedFight(params[`${room}Fight`])]));
+  const saved = Object.fromEntries(['guardian', 'setback', 'climax'].filter((room) => params[`${room}Fight`]).map((room) => [room, savedFight(params[`${room}Fight`], faction)]));
   const whoIn = (room) => saved[room]?.faction ?? who;
   const goal = fromTable('goal', goals);
   const shape = rollShape(seed);

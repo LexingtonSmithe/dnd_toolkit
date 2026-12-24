@@ -1,6 +1,6 @@
 // The fights in a one-shot. How hard they are, and who is in them, comes from Rapid Encounter Maker.
 import { byId, dangers, factions, groupBy, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
-import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf } from '../encounters/encounter.js';
+import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf as everybodyIn } from '../encounters/encounter.js';
 import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../encounters/balance.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render } from './template.js';
@@ -28,6 +28,10 @@ export function difficulty(level, danger, threat) {
 }
 
 export const hazardText = (hazard, diff) => render(hazard.effect, { dc: diff.hazardDc, damage: diff.damage });
+
+// These joined their groups later. Rolling them here would change the one-shots that older links make, so they only come from a saved fight.
+const SAVED_ONLY = ['dragon-turtle'];
+const membersOf = (faction) => everybodyIn(faction).filter(({ id }) => !SAVED_ONLY.includes(id));
 
 /** Whether an enemy could hold a conversation, or a grudge. */
 export const talks = ({ beast, statblock }) => !beast && statblock.scores[3] >= 5;
@@ -57,12 +61,17 @@ function chooseEnemies({ seed, faction, setting, level, partySize, danger, share
   return { groups: chooseGroup(seed, byMix[mix], { upTo, turn, key: `encounter:${role}` }), upTo };
 }
 
-/** The enemies in a fight from Rapid Encounter Maker, strongest first. The room decides everything else about it. */
-export function savedFight(params) {
-  const { title, enemies, faction } = makeEncounter(params);
+/**
+ * The enemies in a fight from Rapid Encounter Maker, strongest first. The room decides everything else about it.
+ * They count as the group that most of them belong to. Some are only in themes, so without a group of their own they join `usual`.
+ */
+export function savedFight(params, usual) {
+  const { group: title, enemies } = makeEncounter(params);
   const strength = (e) => totalXp([{ ...e, count: 1 }]);
   const groups = enemies.map(({ id, count }) => ({ ...creatures.get(id), count })).sort((a, b) => strength(b) - strength(a));
-  const group = byId(factions, faction.id);
+  const belong = (f) => groups.reduce((sum, { id, count }) => sum + (everybodyIn(f).some((m) => m.id === id) ? count : 0), 0);
+  const most = Math.max(...factions.map(belong));
+  const group = most ? pickFit(params.seed, 'faction', factions, (f) => belong(f) === most) : usual;
   return { title, groups, faction: { ...group, mindless: Boolean(group.mindless) || !groups.some(talks) } };
 }
 

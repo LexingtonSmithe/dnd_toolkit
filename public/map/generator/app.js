@@ -1,6 +1,7 @@
 // The page round the map generator: its address, title and commands. The generator itself is in maps/, which other projects use too.
-import { copyLink, createSaved, el, say, setupMenu, setupMode, setupShortcuts, titleField } from '../kit/kit.js';
+import { copyLink, createSaved, el, saveFile, say, setupMenu, setupMode, setupShortcuts, titleField } from '../kit/kit.js';
 import { createMapPanel, ParamError } from '../maps/panel.js';
+import { asPng } from '../toolbox/paper.js';
 
 const TITLE_MOST = 64;
 const sheet = document.getElementById('sheet');
@@ -75,7 +76,19 @@ document.getElementById('copy').addEventListener('click', async () => {
 });
 document.getElementById('print').addEventListener('click', () => window.print());
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
-setupMenu(document.getElementById('download'), document.getElementById('download-menu'), { file: maps.saveMap, picture: maps.savePicture });
+const PNG_SCALE = 4; // times the size it is drawn at
+async function savePng() {
+  say('Making the picture.');
+  try {
+    const svg = maps.svg();
+    const [width, height] = ['width', 'height'].map((side) => Number(new RegExp(`^<svg[^>]* ${side}="(\\d+)"`).exec(svg)[1]) * PNG_SCALE);
+    const picture = await asPng(svg.replace(/ width="\d+" height="\d+"/, ` width="${width}" height="${height}"`), width, height);
+    saveFile(picture, 'image/png', `${shownTitle()} map`, 'png');
+  } catch {
+    say('That picture is too big for this browser. Try the SVG instead.');
+  }
+}
+setupMenu(document.getElementById('download'), document.getElementById('download-menu'), { file: maps.saveMap, picture: maps.savePicture, png: savePng });
 setupShortcuts({ g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' });
 const saved = createSaved('saved-maps');
 document.getElementById('save').addEventListener('click', () => saved.add({ name: shownTitle(), summary: maps.summary(), query: address() }));

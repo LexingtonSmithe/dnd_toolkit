@@ -1,0 +1,51 @@
+/* Only what is particular to NPCs. The shared look is in kit/kit.css. */
+.locks { align-content: center; }
+#sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.locks > :first-child { grid-column: auto; }
+.naming .bracketed { margin: 0 0 0 1rem; }
+.title { margin-bottom: 0.5rem; }
+.group { font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
+
+/* Two windows to a row, always the same height */
+.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.stack { display: grid; gap: 0.7rem; align-content: start; }
+.wide { grid-column: 1 / -1; }
+.wide dl { grid-template-rows: repeat(5, auto); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 3rem; }
+.wide dl:not(:has(> :nth-child(7))) { grid-template-rows: repeat(3, auto); }
+.read p + p { margin-top: 0.7rem; }
+
+/* One line about them: its name, then the text, then its buttons */
+.line { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0 0.75rem; align-items: baseline; }
+.line dt { line-height: 1.2; }
+.line dd:last-child { display: flex; gap: 0.25rem; }
+.line .lock { width: auto; min-height: 0; padding: 0 0.25rem; }
+.line .name { overflow-wrap: anywhere; }
+.line .bracketed { margin: 0; }
+.note { opacity: 0.75; }
+
+/* Anything that can be rolled */
+.dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.together { white-space: nowrap; }
+textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
+textarea::placeholder { color: inherit; opacity: 0.6; }
+textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
+
+/* As tall as the stat block beside it */
+.notes { display: flex; }
+.notes textarea { height: auto; }
+
+/* Stat blocks: the numbers, then what they can do, side by side if there is room */
+.statblock b { font-weight: 750; letter-spacing: 0.05em; }
+.vitals, .lines { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; }
+.numbers { font-size: 1.25em; }
+.abilities { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; column-gap: 0.5rem; max-width: 32rem; }
+:is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
+:is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
+.lines { margin: 0.3rem 0 0.8rem; }
+.groups { display: flex; flex-wrap: wrap; gap: 0.8rem 2.5rem; }
+.entries { display: grid; gap: 0.4rem; align-content: start; flex: 1 1 18rem; min-width: 0; }
+.entries:has(> :nth-child(4)) { flex-grow: 2; }
+.entries:has(ul) { flex: 2 1 32rem; }
+.entry { white-space: pre-line; }
+.entry ul { margin: 0; padding: 0; list-style: none; columns: 2 16rem; column-gap: 2rem; }
+.entry li { break-inside: avoid; }

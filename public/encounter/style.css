@@ -1,0 +1,50 @@
+/* Only what is particular to encounters. The shared look is in kit/kit.css. */
+.group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
+
+/* The title, the party beside it, and what can be chosen below */
+#sheet header { grid-template-columns: minmax(0, 1fr) 24rem; align-items: center; gap: 0.8rem 2.5rem; min-height: 0; }
+.party { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 0.6rem; }
+.locks { grid-column: 1 / -1; }
+.locks > :first-child { grid-column: auto; }
+.locks div { grid-template-columns: 8.5rem minmax(0, 1fr); }
+.locks select { flex: 1; min-width: 0; min-height: 0; padding-block: 0.15rem; text-overflow: ellipsis; }
+.locks dd { gap: 0.25rem; }
+.locks .bracketed { margin: 0; }
+.locks .lock { width: auto; min-width: 4.6rem; padding-inline: 0.25rem; }
+
+/* Two boxes that belong together sit side by side at the same height */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.stack { display: grid; gap: 0.7rem; align-content: start; }
+.read u { text-underline-offset: 0.2em; }
+.read p + p { margin-top: 0.7rem; }
+.lead b, .rating b, .statblock b { font-weight: 750; letter-spacing: 0.05em; }
+
+.rating b { font-size: 1.25em; }
+.enemies td { vertical-align: middle; }
+.enemies :is(th, td):nth-child(2) { width: 100%; }
+.count { display: flex; align-items: center; gap: 0.15rem; }
+.count b { min-width: 1.6em; text-align: center; }
+.count .bracketed { margin: 0; }
+.count button:disabled { visibility: hidden; }
+.change { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.change select { flex: 1; min-width: 11rem; }
+.change .bracketed { margin: 0; }
+.change .lock { width: auto; }
+
+/* Anything that can be rolled */
+.dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.together { white-space: nowrap; }
+
+/* Stat blocks */
+.statblock > p { margin-bottom: 0.7rem; }
+.vitals, .abilities { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.vitals { font-size: 1.25em; }
+.abilities { margin-bottom: 0.7rem; font-size: 0.85em; }
+:is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
+:is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
+.columns { columns: 2; column-gap: 2.5rem; }
+.columns > * { margin-bottom: 0.6rem; }
+.columns > :last-child { margin-bottom: 0; }
+.columns .group { margin-bottom: 0.4rem; }
+.entry { white-space: pre-line; }
+.entries, .lines { break-inside: avoid; }

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid NPC Maker</title>
+  <meta name="description" content="Generate an NPC for D&amp;D, keep the parts you like and write the rest yourself.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/npc/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/npc/kit/kit.css">
+  <link rel="stylesheet" href="/npc/kit/sheet.css" data-view="sheet">
+  <link rel="stylesheet" href="/npc/style.css">
+  <link rel="stylesheet" href="/npc/sheet.css" data-view="sheet">
+  <link rel="stylesheet" href="/npc/kit/print.css" data-view="print" media="not all">
+  <link rel="stylesheet" href="/npc/print.css" data-view="print" media="not all">
+  <script src="/npc/kit/theme.js"></script>
+  <script type="module" src="/npc/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/bar.css">
+</head>
+<body>
+  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/" aria-current="page">NPC</a><a href="/map/">Map</a><a href="/character/">Character</a></nav>
+  <header class="menu">
+    <div class="commands" id="sheet-commands">
+      <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+      <div class="dropdown">
+        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+        </div>
+      </div>
+      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <div class="commands" id="print-commands" hidden>
+      <button type="button" id="print-back" aria-keyshortcuts="b"><u>B</u>ack to sheet</button>
+      <button type="button" id="print-reset" aria-keyshortcuts="r"><u>R</u>eset layout</button>
+      <button type="button" id="print-now" aria-keyshortcuts="p"><u>P</u>rint or save as PDF</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">Saved</h2>
+      <ul id="saved-list"></ul>
+    </section>
+    <main>
+      <article id="sheet"></article>
+      <noscript>This page needs JavaScript to generate NPCs.</noscript>
+    </main>
+    <footer>
+      <p id="attribution"></p>
+      <p>Everything but the stat blocks is original to this site.</p>
+    </footer>
+  </div>
+
+  <main id="print-view" hidden>
+    <div id="print-list" class="window">
+      <h2>Print</h2>
+      <p>Tick what to print. Drag a box to move it, or its bottom right corner to resize it.</p>
+      <label>Borders
+        <select id="print-borders">
+          <option value="double">Double</option>
+          <option value="single">Single</option>
+          <option value="dashed">Dashes</option>
+          <option value="dotted">Dots</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <div id="print-groups"></div>
+      <p>With the keyboard, arrow keys move the box in focus, Shift and an arrow resizes it, and Delete removes it.</p>
+    </div>
+    <div id="print-pages"></div>
+  </main>
+</body>
+</html>

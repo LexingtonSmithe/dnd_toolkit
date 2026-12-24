@@ -1,0 +1,19 @@
+/* What the boxes hold in print, fitted to the width of each box instead of the screen. The pages are in kit/print.css. */
+#box-details { padding: 1rem; }
+#box-details h2 { font-size: 4rem; line-height: 1; overflow-wrap: anywhere; }
+#box-details .title { margin-bottom: 0.7rem; }
+#box-details .locks { row-gap: 0.7rem; }
+#box-details .locks dd { min-height: 0; padding-right: 0; }
+.slot .line { grid-template-columns: 6.5rem minmax(0, 1fr); }
+.slot .written { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@container (max-width: 45rem) {
+  #box-details .locks, .slot .wide dl { grid-template-columns: minmax(0, 1fr); }
+  .slot .wide dl:nth-child(n) { grid-template-rows: none; grid-auto-flow: row; }
+}
+@container (max-width: 34rem) {
+  .slot .abilities { grid-template-columns: repeat(3, auto); }
+}
+@container (max-width: 24rem) {
+  .slot .line { grid-template-columns: minmax(0, 1fr); }
+}

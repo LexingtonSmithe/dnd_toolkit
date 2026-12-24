@@ -1,0 +1,18 @@
+/* The same as kit/sheet.css, for what is particular to encounters. */
+@media screen and (max-width: 1050px) {
+  #sheet header, .pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (max-width: 700px) {
+  .columns { columns: 1; }
+}
+@media screen and (max-width: 600px) {
+  .locks div { grid-template-columns: minmax(0, 1fr); padding-block: 0.3rem; }
+  .locks dd { min-height: 0; }
+}
+@media print {
+  .pair { break-inside: avoid; gap: 1.2rem; }
+  .entry { break-inside: avoid; }
+  .change { display: none; }
+  select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
+  .dice { text-decoration: none; font-weight: inherit; }
+}

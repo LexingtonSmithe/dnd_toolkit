@@ -13,6 +13,7 @@ const person = (title, n) => [
   lead('Habit', `${n.habit}.`),
   lead('Wants', `${capital(n.want)}.`),
   lead('Secret', `${capital(n.secret)}.`),
+  ...(n.own ? [lead('Also wants', `${capital(n.own.want)}.`), lead('Also hides', `${capital(n.own.secret)}.`)] : []),
   ...(n.scene ? [lead(n.scene.name, `This comes up in room ${n.scene.room}.`)] : []),
 ];
 
@@ -30,7 +31,7 @@ function statBlock({ name: title, description, statblock: b }) {
 const fight = ({ encounter: e, villainRole }) => [
   '### Enemies', `${e.group}.`,
   ...(villainRole ? [lead('The villain', villainRole)] : []),
-  ...e.notes,
+  ...e.notes, ...leads(e.extras ?? []),
   ...e.enemies.flatMap((m) => statBlock(m)),
 ];
 

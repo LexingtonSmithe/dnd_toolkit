@@ -21,6 +21,7 @@ npm test
 - **Tabs**: the first is the setup, with the intro, the premise and the quest giver. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Both outros are with the ending.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
+- **Saved in the other tools**: in The DnD Toolkit, where the tools share one address, there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4. A map can be on the Map tab. Generate keeps them. On this site by itself there is nothing saved to choose from, but links that use them still work.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
 - **Map**: a battle map on a grid of 5 ft squares. Set its width, height, indoors or outdoors, natural or construct, and number of rooms. Dungeons and caves also have sliders for how far the hatching and shadow reach. Change it by hand by dragging walls and numbers, clicking lines and squares, or with the Stairs and Slope tools. **New map** rolls another with the same choices, **Save map file** keeps the finished map to open again later, and **Download picture** saves it as an SVG. For now it doesn't follow the rest of the one-shot.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
@@ -58,6 +59,7 @@ For example, `/api/v1/encounters?level=5&partySize=4&danger=high&setting=lava-ca
 
 - `rerolls=guardian:1,reward:2` rolls single parts again and leaves the rest alone.
 - `guardianPick`, `challengePick`, `setbackPick`, `climaxPick` and `rewardPick` swap in one entry. Each room lists its own under `choice`.
+- `patronNpc`, `villainNpc` and `personNpc` use somebody from Rapid NPC Maker, and `guardianFight`, `setbackFight` and `climaxFight` the enemies from Rapid Encounter Maker. Each is what comes after the `?` in a link from there, encoded, such as `patronNpc=seed%3Dabc123`.
 - `introTemplate` and `outroTemplate` replace the scripts.
 
 ### Maps
@@ -66,7 +68,7 @@ For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=constru
 
 ## The map maker
 
-`public/maps/` is a copy of the map maker from the Rapid Map Maker project. **Don't change it here**: change it there, then run `npm run update-maps`, which finds that project if it is in the folder beside this one.
+`public/maps/` is a copy of the map maker from the Rapid Map Maker project, and `public/toolbox/` has the parts of its toolbox that read and draw a saved map. **Don't change it here**: change it there, then run `npm run update-maps`, which finds that project if it is in the folder beside this one.
 
 ## How threat scales
 
@@ -120,6 +122,12 @@ Enemies, stat blocks and balancing come from there. Rooms, tactics, hazards and 
 `public/npcs/` is a copy of the generator from Rapid NPC Maker, which is a project of its own. **Change it there, then run `npm run update-npcs`.** It looks for `rapid_npc_maker` beside this project, or give it the path: `npm run update-npcs -- path/to/rapid_npc_maker`.
 
 It only makes ordinary people. `npc` in `oneshot.js` picks out the fields to keep and adds a role, and wants and secrets are always from the story here. Villains also get their kind, name and mood from `villains.js`. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`.
+
+## What comes from the other tools
+
+`public/saved.js` lists what the other tools have saved in this browser. People and fights go in the address as their own links do, and are made again from that by `public/npcs/` and `public/encounters/`, so keep those up to date. A map drawn in the toolbox is too big for that, so the address only has its id, and it only works in the browser it is saved in.
+
+The story still decides what a saved NPC wants and hides here, with their own underneath. A saved fight brings its enemies, what they want and its twist. How it starts, where it is and its hazard are from the one-shot.
 
 ## Making another app like this
 

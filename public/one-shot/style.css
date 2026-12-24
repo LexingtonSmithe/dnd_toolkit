@@ -15,6 +15,10 @@
 .stack { display: grid; gap: 0.7rem; align-content: start; }
 .swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; }
 .swap select { flex: 1; min-width: 12rem; max-width: 34rem; }
+/* Something saved in another tool */
+.use { display: flex; align-items: center; gap: 0.6rem; }
+.use select { flex: 1; min-width: 0; max-width: 34rem; text-overflow: ellipsis; }
+.swap .use { flex: 1 1 100%; }
 .read u { text-underline-offset: 0.2em; }
 .read p + p { margin-top: 0.7rem; }
 .rule { border: 2px solid var(--fore); padding: 0.4rem 0.6rem; }

@@ -3,13 +3,15 @@ import {
 } from './tables.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
-import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, talks } from './encounter.js';
+import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, savedFight, talks } from './encounter.js';
 import { spokenGroup } from '../encounters/encounter.js';
 import { generateNpc } from '../npcs/npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 // Everybody in a one-shot, so that no two of them share a name or a look.
 const CAST = ['patron', 'villain', 'challenge-npc'];
+/** The option that puts somebody from the NPC maker in each part. */
+const OWN = { patron: 'patronNpc', villain: 'villainNpc', 'challenge-npc': 'personNpc' };
 const ROLES = { patron: { id: 'patron', name: 'Quest giver' }, villain: { id: 'villain', name: 'Villain' }, neutral: { id: 'neutral', name: 'Bystander' } };
 
 // What changes from one intro to the next, underlined on the page. Whole sentences are left out.
@@ -76,12 +78,15 @@ export function generateOneShot(params) {
   const setting = fromTable('setting', settings, ({ id }) => !params.faction || livesIn(byId(factions, params.faction), id));
   const faction = fromTable('faction', factions, (f) => livesIn(f, setting.id));
   const who = { ...faction, mindless: !hasTalkers(faction, level) };
+  // Fights from the encounter maker, and who is in each room for its scenes to suit.
+  const saved = Object.fromEntries(['guardian', 'setback', 'climax'].filter((room) => params[`${room}Fight`]).map((room) => [room, savedFight(params[`${room}Fight`], { level, partySize })]));
+  const whoIn = (room) => saved[room]?.faction ?? who;
   const goal = fromTable('goal', goals);
   const shape = rollShape(seed);
   // One entry for a room: the one that was asked for, or the next of the right kind, in the words that suit the place.
   const choose = (room, list) => inPlace(params[`${room}Pick`]
     ? byId(list, params[`${room}Pick`])
-    : pickGrouped(seed, room, Object.groupBy(suits(list, who, undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry, setting, { guardian: 1, challenge: 2, setback: 3 }[room] ?? 4);
+    : pickGrouped(seed, room, Object.groupBy(suits(list, whoIn(room), undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry, setting, { guardian: 1, challenge: 2, setback: 3 }[room] ?? 4);
   const chosenSetback = choose('setback', rooms.setbacks);
   const hook = fromTable('hook', hooks.filter((h) => h.id === params.hook || h.not !== setting.id));
   const time = fromTable('time', times, (t) => !t.notFor?.includes(faction.id));
@@ -92,10 +97,15 @@ export function generateOneShot(params) {
   // The NPC maker makes ordinary people, and what they are to the story is added here. What they want and hide comes from the plot, further down.
   // The scenes call everybody "they", so the names can be anybody's.
   const npc = (role, slot, key, moods) => {
-    const { name, short, ancestry, occupation, look, mood, voice, habit } = generateNpc({
+    const own = params[OWN[slot]];
+    const { name, short, ancestry, occupation, look, mood, voice, habit, want, secret } = generateNpc(own ?? {
       seed, slot, moods, pronouns: 'they', turn: turn(key), cast: { index: CAST.indexOf(slot), size: CAST.length },
     });
-    return { name, short, role, ancestry: ancestry.name, occupation, look, mood, voice, habit };
+    const person = { name, short, role, ancestry: ancestry.name, occupation, look, mood, voice, habit };
+    if (!own) return person;
+    // Their lines can have been typed by hand, and a full stop is added to them later. The story has a want and a secret for them, so theirs are kept beside it.
+    const open = (text) => text.replace(/[.\s]+$/, '');
+    return { ...person, look: open(look), voice: open(voice), habit: open(habit), own: { want: open(want), secret: open(secret) } };
   };
   const makeVillain = () => {
     const from = (key, list) => pick(seed, `villain:${key}`, list, turn('villain'));
@@ -105,8 +115,10 @@ export function generateOneShot(params) {
     const first = from('villain-name', names);
     const titled = `${from('title', villains.titles)} ${from('nickname', villains.nicknames)}`;
     const naming = from('naming', ['plain', 'known', 'titled']);
+    const person = npc(ROLES.villain, 'villain', 'villain', villains.moods);
+    if (person.own) return { ...person, type: { id, name: kind } };
     return {
-      ...npc(ROLES.villain, 'villain', 'villain', villains.moods),
+      ...person,
       name: { plain: first, known: `${first} ${from('epithet', villains.epithets)}`, titled }[naming], short: naming === 'titled' ? titled : first,
       occupation: kind.toLowerCase(), type: { id, name: kind },
     };
@@ -176,9 +188,10 @@ export function generateOneShot(params) {
   const scene = fill({ name: stake.name, text: stake.scene });
 
   const fight = (role, talker) => {
+    const own = saved[role];
     // Every room lists its own hazards, so the fights leave them out.
     const { seed: _seed, hazard: _hazard, tactic: _tactic, ...rest } = generateEncounter({
-      seed, level, partySize, danger, threat, role, setting: setting.id, faction: faction.id,
+      seed, level, partySize, danger, threat, role, setting: setting.id, faction: (own?.faction ?? faction).id, saved: own,
       hazardVariant: hazard, turn: turn(role), values, talker,
     });
     return rest;
@@ -202,7 +215,8 @@ export function generateOneShot(params) {
   const area = { text: setting.area, search: `They find ${render(goal.clue, values)}.` };
 
   // Room 2
-  const chosen = choose('challenge', challenges);
+  const meetings = params.personNpc ? challenges.filter((entry) => entry.person) : challenges;
+  const chosen = choose('challenge', meetings);
   const speaker = chosen.person ? { ...npc(ROLES.neutral, 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
   const challengeValues = { ...values, ...seenIn(2), npc: speaker?.name, read: chosen.read,
     // A door in the open air needs a reason not to walk round it.
@@ -254,7 +268,7 @@ export function generateOneShot(params) {
   // What each room can be swapped for, and the option that does it.
   const swap = (room, value, list) => ({
     name: `${room}Pick`, value,
-    options: suits(list, who, value, setting.id).filter((entry) => !params[room] || entry.type === params[room]).map(({ id, name, type }) => ({ id, name, type })),
+    options: suits(list, whoIn(room), value, setting.id).filter((entry) => !params[room] || entry.type === params[room]).map(({ id, name, type }) => ({ id, name, type })),
   });
 
   const introTemplate = params.introTemplate ?? scripts.intro;
@@ -284,7 +298,7 @@ export function generateOneShot(params) {
       },
       {
         number: 2, key: 'challenge', type: chosen.type, name: ROOM_NAMES.challenge[chosen.type],
-        ...spoken(scripts.rooms.challenge, challengeValues, ['npcOccupationA', 'npcLook']), challenge, choice: swap('challenge', chosen.id, challenges),
+        ...spoken(scripts.rooms.challenge, challengeValues, ['npcOccupationA', 'npcLook']), challenge, choice: swap('challenge', chosen.id, meetings),
       },
       {
         number: 3, key: 'setback', type: setback.type, name: ROOM_NAMES.setback[setback.type],

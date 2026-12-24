@@ -1,7 +1,7 @@
 // The fights in a one-shot. How hard they are, and who is in them, comes from Rapid Encounter Maker.
 import { byId, dangers, factions, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
-import { chooseGroup, groupText, membersOf } from '../encounters/encounter.js';
-import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, totalXp } from '../encounters/balance.js';
+import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf } from '../encounters/encounter.js';
+import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../encounters/balance.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render } from './template.js';
 
@@ -57,6 +57,21 @@ function chooseEnemies({ seed, faction, setting, level, partySize, danger, share
   return { groups: chooseGroup(seed, byMix[mix], { upTo, turn, key: `encounter:${role}` }), upTo };
 }
 
+/** A fight from Rapid Encounter Maker, for this party. The enemies stay as they were, and the numbers in its aim and twist are for this level. */
+export function savedFight(params, { level, partySize }) {
+  const { title, enemies, faction, place, start, aim, twist, hazard } = makeEncounter(params);
+  const same = makeEncounter({
+    ...params, level: Number(level), partySize, enemies, faction: faction.id, place: place.id, start: start.id, aim: aim.id, twist: twist.id, hazard: hazard.id,
+  });
+  const strength = (e) => totalXp([{ ...e, count: 1 }]);
+  const groups = enemies.map(({ id, count }) => ({ ...creatures.get(id), count })).sort((a, b) => strength(b) - strength(a));
+  const group = byId(factions, faction.id);
+  return {
+    title, groups, faction: { ...group, mindless: Boolean(group.mindless) || !groups.some(talks) },
+    aim: { name: 'What they want', text: same.aim.text }, twist: twist.id === 'none' ? null : { name: twist.name, text: same.twist.text },
+  };
+}
+
 export function generateEncounter(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, role = 'climax', turn = 0 } = params;
@@ -69,7 +84,10 @@ export function generateEncounter(params) {
   // Fights before the climax are a warm-up, so they are one danger step below the one-shot itself.
   const order = dangers.map((d) => d.id);
   const fightDanger = role !== 'climax' ? order[Math.max(0, order.indexOf(danger) - 1)] : danger;
-  const { groups, upTo } = chooseEnemies({
+  const { saved } = params;
+  // Whoever leads them has to be able to talk, if there is something to say.
+  const inOrder = (groups) => (params.talker ? [...groups.filter(talks), ...groups.filter((e) => !talks(e))] : groups);
+  const { groups, upTo } = saved ? { groups: inOrder(saved.groups), upTo: Infinity } : chooseEnemies({
     seed, faction, setting: settingId, level, partySize, danger: fightDanger, share: lever.enemyShare, role, turn, talker: params.talker,
   });
 
@@ -81,6 +99,7 @@ export function generateEncounter(params) {
   const tactic = pick(seed, `tactic:${role}`, suits(tactics, { ...faction, mindless: !groups.some(talks) || faction.mindless }, undefined, settingId), turn);
   const notes = [];
   if (totalXp(groups) > upTo) notes.push('Tough fight: even one of these is a lot for this party. Halve its hit points.');
+  if (saved) notes.push(`From your encounter, ${saved.title}. For this party it’s ${rate(totalXp(groups), Number(level), partySize).name.toLowerCase()}.`);
 
   return {
     seed,
@@ -99,5 +118,7 @@ export function generateEncounter(params) {
     hazard: hazard && { id: hazard.id, name: hazard.name, category: hazard.category, effect: hazardText(hazard, diff) },
     specialRule: role === 'climax' ? render(lever.climaxRule, values) : null,
     notes,
+    // The villain decides what the last fight is about.
+    ...(saved && { extras: [role !== 'climax' && saved.aim, saved.twist].filter(Boolean) }),
   };
 }

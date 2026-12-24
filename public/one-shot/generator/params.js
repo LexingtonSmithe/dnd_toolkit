@@ -1,4 +1,6 @@
 import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, settings, threats, times, villains } from './tables.js';
+import { parseNpc } from '../npcs/params.js';
+import { parseEncounter } from '../encounters/params.js';
 import { describeMap, MAP_SCHEMA, ParamError, parseMap } from '../maps/params.js';
 
 const choice = (label, entries, fallback) => ({
@@ -16,6 +18,9 @@ const setting = choice('Setting', settings);
 const faction = choice('Enemies', factions);
 const seed = { type: 'text', label: 'Seed', max: 40, pattern: /^[\w-]+$/ };
 const hazard = choice('Hazard', hazards);
+// Something made in another tool, as the end of its address there. It is made again from that, so a link works for anybody.
+const LINKED = { npc: parseNpc, fight: parseEncounter };
+const linked = (type, label) => ({ type, label, max: 8000, hint: `What comes after the ? in a link from Rapid ${type === 'npc' ? 'NPC' : 'Encounter'} Maker, such as seed=abc123.` });
 
 export const SCHEMAS = {
   oneshots: {
@@ -36,6 +41,13 @@ export const SCHEMAS = {
     setbackPick: choice('Room 3 setback', rooms.setbacks),
     climaxPick: choice('Room 4 climax', rooms.climaxTactics),
     rewardPick: choice('Room 5 ending', rooms.rewards),
+    // People and fights made in the other tools.
+    patronNpc: linked('npc', 'Quest giver'),
+    villainNpc: linked('npc', 'Villain'),
+    personNpc: linked('npc', 'Who they meet in room 2'),
+    guardianFight: linked('fight', 'Room 1 enemies'),
+    setbackFight: linked('fight', 'Room 3 enemies'),
+    climaxFight: linked('fight', 'Room 4 enemies'),
     title: { type: 'text', label: 'Title', max: 64 },
     seed,
     rerolls: { type: 'rerolls', label: 'Rerolls' },
@@ -60,6 +72,16 @@ function parseRerolls(raw) {
     result[match[1]] = Number(match[2]);
   }
   return result;
+}
+
+function parseLinked(type, value) {
+  const query = Object.fromEntries(new URLSearchParams(value));
+  if (!query.seed) return null; // it would be a different one every time
+  try {
+    return LINKED[type](query);
+  } catch {
+    return null;
+  }
 }
 
 /** Validates input. Blank or "random" means the generator picks. */
@@ -91,12 +113,24 @@ export function parse(kind, input) {
       const parsed = parseRerolls(value);
       if (parsed) out[key] = parsed;
       else fields[key] = `Use section:count pairs, e.g. guardian:1,reward:2. Sections: ${REROLLABLE.join(', ')}.`;
+    } else if (LINKED[rule.type]) {
+      const parsed = value.length <= rule.max && parseLinked(rule.type, value);
+      if (parsed) out[key] = parsed;
+      else fields[key] = `Must be the end of a working link from Rapid ${rule.type === 'npc' ? 'NPC' : 'Encounter'} Maker, with a seed.`;
     } else if (value.length > rule.max || (rule.pattern && !rule.pattern.test(value))) {
       fields[key] = `Up to ${rule.max} ${rule.pattern ? 'letters, numbers, dashes or underscores' : 'characters'}.`;
     } else {
       out[key] = value;
     }
   }
+  // Enemies need a fight, and somebody to meet needs a scene to be met in.
+  for (const [given, room, kind] of [['guardianFight', 'guardian', 'fight'], ['setbackFight', 'setback', 'fight'], ['personNpc', 'challenge', 'roleplay']]) {
+    if (!out[given]) continue;
+    if (out[room] && out[room] !== kind) fields[given] = `Only works when ${room} is ${kind}, or left out.`;
+    out[room] = kind;
+  }
+  const meeting = out.personNpc && challenges.find(({ id }) => id === out.challengePick);
+  if (meeting && !meeting.person) fields.challengePick = 'Nobody is met there, so leave out personNpc or pick another.';
   for (const [type, pick, list] of [['guardian', 'guardianPick', entrances], ['challenge', 'challengePick', challenges], ['setback', 'setbackPick', rooms.setbacks], ['climax', 'climaxPick', rooms.climaxTactics], ['reward', 'rewardPick', rooms.rewards]]) {
     if (!Object.hasOwn(schema, pick)) continue;
     const entry = list.find((e) => e.id === out[pick]);

@@ -11,6 +11,7 @@ import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
 import { closePrint, isPrinting, openPrint } from './kit/print.js';
 import { printLayout } from './layout.js';
+import { drawSavedMap, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
@@ -23,6 +24,9 @@ const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
 const PRINT_HASH = '#print';
 const NOTES_KEY = 'one-shot-notes';
 const NEW_LABEL = { guardian: 'New entrance', challenge: 'New challenge', setback: 'New setback', climax: 'New climax', reward: 'New ending' };
+// What can be brought in from the other tools, by its name in the address.
+const USES = ['patronNpc', 'villainNpc', 'personNpc', 'guardianFight', 'setbackFight', 'climaxFight', 'mapSaved'];
+const FOR_ROOM = { guardian: ['guardianFight', 'fight'], setback: ['setbackFight', 'fight'], challenge: ['personNpc', 'roleplay'] };
 
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
@@ -36,6 +40,7 @@ const inAddress = (query) => Object.fromEntries(Object.entries(MAP_NAMES).filter
 const maps = createMapPanel({ getTitle: () => shot.title, changed: () => setAddress(readForm(shot.seed)) });
 let shot; // the one-shot on screen
 let title = ''; // the DM's own title, if they have typed one
+let uses = {}; // people, fights and a map from the other tools
 let picks = {}; // rooms swapped for a particular entry
 let rerolls = {}; // how many times each part has been rolled again
 
@@ -72,7 +77,7 @@ function readForm(seed, forMap = maps.query()) {
     const { value } = form.elements[name];
     if (value && value !== String(options[name].default)) query[name] = value;
   }
-  Object.assign(query, picks);
+  Object.assign(query, uses, picks);
   const again = Object.entries(rerolls).map(([part, count]) => `${part}:${count}`).join(',');
   if (again) query.rerolls = again;
   return { ...query, ...inAddress(forMap) };
@@ -80,6 +85,7 @@ function readForm(seed, forMap = maps.query()) {
 
 function setForm(query) {
   title = query.title ?? '';
+  uses = Object.fromEntries(USES.filter((name) => query[name]).map((name) => [name, query[name]]));
   picks = Object.fromEntries(Object.entries(query).filter(([name]) => name.endsWith('Pick')));
   rerolls = Object.fromEntries((query.rerolls ?? '').split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
   for (const name of FIELDS) form.elements[name].value = query[name] ?? options[name].default ?? '';
@@ -97,7 +103,9 @@ function setAddress(query, replace) {
 /** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   const [forShot, forMap] = [{}, {}];
-  for (const [name, value] of Object.entries(query)) {
+  const { mapSaved, ...rest } = query;
+  const isGone = Boolean(mapSaved) && !findMap(mapSaved);
+  for (const [name, value] of Object.entries(rest)) {
     const field = MAP_NAMES[name];
     if (field) forMap[field] = value;
     else forShot[name] = value;
@@ -114,9 +122,11 @@ function show(query, { message, replace = false, focus } = {}) {
     say(`Not valid: ${Object.keys(error.fields).map((name) => ((options[name] ?? mapOptions[name])?.label ?? name).toLowerCase()).join(', ')}.`);
     return false;
   }
-  setAddress(lost ? { ...forShot, ...inAddress(maps.query()) } : query, replace);
+  if (isGone) delete uses.mapSaved;
+  setAddress(lost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(maps.query()) } : isGone ? rest : query, replace);
   render();
-  if (lost) say('The map in this link came from a file this browser hasn’t opened, so here’s a new one.');
+  if (isGone) say('The map in this link is saved in another browser, so here’s a new one.');
+  else if (lost) say('The map in this link came from a file this browser hasn’t opened, so here’s a new one.');
   else say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -208,6 +218,78 @@ function lock(label, field, value, id) {
   });
 }
 
+// ---------- From the other tools ----------
+
+const NOT_SAVED = 'Made for this one-shot';
+
+/** A dropdown of what is saved, or nothing if there isn't anything. `value` is what is in use. */
+function savedSelect({ name, label, list, value, current, onPick }) {
+  if (!list.length && !value) return null;
+  const select = el('select', { name: `use-${name}`, 'aria-label': `${label}: use a saved one` }, new Option(NOT_SAVED, ''),
+    ...list.map((entry) => new Option(entry.summary ? `${entry.name} (${entry.summary})` : entry.name, entry.value)));
+  // From a link, or no longer saved.
+  if (value && !list.some((entry) => entry.value === value)) select.add(new Option(current, value));
+  select.value = value ?? '';
+  select.addEventListener('change', () => onPick(select.value, list.find((entry) => entry.value === select.value)?.name, `[name="use-${name}"]`));
+  return el('label', { className: 'use screen-only' }, `${label} `, select);
+}
+
+/** Stops using somebody or something. The scene in room 2 stays, as it is still about meeting somebody. */
+function dropUse(name) {
+  if (name === 'personNpc' && uses.personNpc) picks.challengePick = shot.rooms[1].choice.value;
+  delete uses[name];
+}
+
+/** Puts somebody or some enemies in a room, which has to be the right kind for them. */
+function startUse(name, value) {
+  // Nobody can be two people in the same story, so they leave the part they had.
+  if (name.endsWith('Npc')) for (const other of USES) if (other !== name && uses[other] === value) dropUse(other);
+  uses[name] = value;
+  const [room, [, kind]] = Object.entries(FOR_ROOM).find(([, [use]]) => use === name) ?? [null, []];
+  if (!room) return;
+  if (form.elements[room].value !== kind) form.elements[room].value = '';
+  const now = shot.rooms.find(({ key }) => key === room);
+  if (now.type !== kind || (name === 'personNpc' && !now.challenge.npc)) delete picks[`${room}Pick`];
+}
+
+const usePerson = (name, role, current) => savedSelect({
+  name, label: 'Use', list: savedPeople(), value: uses[name], current,
+  onPick: (value, who, focus) => {
+    if (value) startUse(name, value);
+    else dropUse(name);
+    show(readForm(shot.seed), { message: value ? `${who} is now ${role}. Generate keeps them.` : `Back to ${role} made for this one-shot.`, focus });
+  },
+});
+
+const useFight = (room) => savedSelect({
+  name: `${room.key}Fight`, label: 'Enemies', list: savedFights(), value: uses[`${room.key}Fight`], current: room.encounter?.group,
+  onPick: (value, fight, focus) => {
+    if (value) startUse(`${room.key}Fight`, value);
+    else dropUse(`${room.key}Fight`);
+    show(readForm(shot.seed), { message: value ? `Room ${room.number} now has the enemies from ${fight}. Generate keeps them.` : `Room ${room.number}: back to what was rolled.`, focus });
+  },
+});
+
+/** The saved map in use, if any. One from the map generator is made again from its choices, so it can be changed here too. */
+const mapInUse = () => (uses.mapSaved ? `drawn:${uses.mapSaved}` : savedMaps().find((entry) => entry.query && sameMap(entry.query, maps.query()))?.value);
+
+function useMap() {
+  return savedSelect({
+    name: 'map', label: 'Map', list: savedMaps(), value: mapInUse(), current: 'Saved map',
+    onPick: (value, name, focus) => {
+      const entry = savedMaps().find((one) => one.value === value);
+      if (entry?.id) uses.mapSaved = entry.id;
+      else delete uses.mapSaved;
+      show(readForm(shot.seed, entry?.id ? maps.query() : entry?.query ?? {}), { message: value ? `Now using ${name}. Generate keeps it.` : 'Back to a map made for this one-shot.', focus });
+    },
+  });
+}
+
+function savedMapBox() {
+  const { name, svg } = drawSavedMap(uses.mapSaved);
+  return section(name, el('div', { className: 'map' }, svg), el('p', { className: 'screen-only', textContent: 'Change this one in the map maker’s toolbox.' }));
+}
+
 function header() {
   const { setup } = shot;
   const newTitle = el('button', { type: 'button', id: 'new-name', textContent: 'New title' });
@@ -242,6 +324,7 @@ function premiseBox() {
 
 const twist = ({ encounter: { tactic } }) => lead(tactic.name, tactic.text);
 const fightNotes = ({ encounter: { notes } }) => (notes.length ? el('p', { textContent: notes.join(' ') }) : null);
+const extras = ({ encounter }) => (encounter?.extras ?? []).map((extra) => lead(extra.name, extra.text));
 const stats = ({ encounter }) => encounter.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description));
 
 // The dropdown swaps in one particular entry. The button rolls another.
@@ -265,7 +348,8 @@ function swap(room) {
     }
   });
   another.dataset.new = room.key;
-  return el('div', { className: 'swap' }, select, another);
+  return el('div', { className: 'swap' }, select, another,
+    room.key === 'challenge' ? usePerson('personNpc', 'who they meet', room.challenge.npc?.name) : room.key === 'reward' ? null : useFight(room));
 }
 
 // What to say goes on the left, and everything else about the room on the right.
@@ -279,7 +363,7 @@ const waysThrough = ({ name, text, ways, costLabel, cost }) => [lead(name, text)
 
 function entranceBoxes(room) {
   const { area, hidden, encounter, entrance } = room;
-  const guards = encounter ? [twist(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room)] : waysThrough(entrance);
+  const guards = encounter ? [twist(room), ...extras(room), hidden ? lead('Enemies', `${encounter.group}.`) : null, fightNotes(room)] : waysThrough(entrance);
   return pair(script(room), section(encounter ? 'The area' : 'Getting in', stack(...guards,
     el('p', { textContent: area.text }), lead('Search the area', area.search), ...dangersIn(room), scene(room))));
 }
@@ -291,7 +375,7 @@ function challengeBoxes(room) {
 function setbackBoxes(room) {
   const { setback } = room;
   return pair(script(room), section('The setback', stack(lead(setback.name, setback.text), lead('Way out', setback.out), lead('Cost', setback.cost),
-    room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
+    ...extras(room), room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
 }
 
 function climaxBoxes(room) {
@@ -300,7 +384,7 @@ function climaxBoxes(room) {
   return pair(script(room), section(contest ? 'How it ends' : 'The fight', stack(...how,
     specialRule && !contest ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
     contest?.ifFight ? lead('If it comes to a fight', contest.ifFight) : null,
-    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
+    lead('The villain', room.villainRole), ...extras(room), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
 }
 
 function endingBoxes(room) {
@@ -316,7 +400,9 @@ function endingBoxes(room) {
 }
 
 function personBox(role, part, person, name) {
+  const use = { patron: 'patronNpc', villain: 'villainNpc', person: 'personNpc' }[part];
   const another = bracketButton(name, () => {
+    dropUse(use);
     reroll(part);
     show(readForm(shot.seed), {
       message: () => `Meet ${(part === 'person' ? shot.rooms[1].challenge.npc : shot.setup[part]).name}.`, focus: `[data-new="${part}"]`,
@@ -330,10 +416,12 @@ function personBox(role, part, person, name) {
     ['Habit', `${person.habit}.`],
     ['Wants', `${capital(person.want)}.`],
     ['Secret', `${capital(person.secret)}.`],
+    ...(person.own ? [['Also wants', `${capital(person.own.want)}.`], ['Also hides', `${capital(person.own.secret)}.`]] : []),
   ]);
   details.classList.add('person');
   return section(role, stack(
-    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another), details,
+    el('div', { className: 'who' }, el('p', {}, el('b', { textContent: person.name }), `, ${person.ancestry} ${person.occupation}`), another),
+    part === 'person' ? null : usePerson(use, part === 'patron' ? 'the quest giver' : 'the villain', person.name), details,
     person.scene ? lead(person.scene.name, `This comes up in room ${person.scene.room}.`) : null));
 }
 
@@ -368,7 +456,7 @@ function render() {
       personBox('Villain', 'villain', setup.villain, 'New villain')),
     tabs.panel('reward', swap(ending), endingBoxes(ending),
       pair(section('Outro if they win', readAloud(scripts.outro.success)), section('Outro if they lose', readAloud(scripts.outro.failure))), notesBox()),
-    tabs.panel('map', maps.element));
+    tabs.panel('map', useMap(), uses.mapSaved ? savedMapBox() : maps.element));
 }
 
 // ---------- Printing ----------
@@ -397,20 +485,23 @@ form.addEventListener('submit', (event) => {
   title = '';
   picks = {};
   rerolls = {};
-  show(readForm(undefined, maps.choices()), { message: begins });
+  // A saved map was chosen for this party, so it stays.
+  show(readForm(undefined, mapInUse() ? maps.query() : maps.choices()), { message: begins });
 });
 
 // Changing a choice adjusts the current one-shot rather than rolling a new one.
 form.addEventListener('change', (event) => {
   // A new type of room can't keep an entry of the old type.
   delete picks[`${event.target.name}Pick`];
+  const [use, kind] = FOR_ROOM[event.target.name] ?? [];
+  if (use && event.target.value && event.target.value !== kind) delete uses[use];
   show(readForm(shot.seed), { message: 'Updated. Everything else stays as it was.' });
 });
 
 document.getElementById('copy').addEventListener('click', async () => {
   await copyLink();
   const status = document.getElementById('status');
-  if (maps.query().file && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Save the map file and send that too.');
+  if ((uses.mapSaved || maps.query().file) && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Save the map file and send that too.');
 });
 document.getElementById('print').addEventListener('click', startPrint);
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));

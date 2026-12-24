@@ -1,0 +1,126 @@
+// A map as a file, which is also how maps are kept in the browser. Version 1 is what the generator in maps/ writes.
+import { MapFileError } from '../maps/map-file.js';
+import { openMap, readMap } from '../maps/map.js';
+import { PATTERNS, REACH } from './draw.js';
+import { DOORS, fromGenerator, keyOf, OBJECTS, readLine, SIZE, STEPS, tidy, TRAPS } from './floor.js';
+
+export { MapFileError };
+const FORMAT = 'rapid-map';
+const VERSION = 2;
+export const TITLE_MOST = 64;
+export const LABEL_MOST = 40;
+const LETTERS = { s: 'stone', b: 'wood', d: 'dirt', g: 'grass', w: 'water' }; // b is for boards
+const letterOf = Object.fromEntries(Object.entries(LETTERS).map(([letter, ground]) => [ground, letter]));
+
+/** The text of a file. `look` is how it is drawn: the pattern, and how far that and the shadow reach. */
+export function writeMap(state, { title = '', look }) {
+  const { width, height, seed, entrance } = state;
+  return JSON.stringify({
+    format: FORMAT, version: VERSION, ...(title && { title }), seed, width, height, look, entrance,
+    // Squares are counted from 0 at the top left. Each has the id of its space, or 0 for rock.
+    spaces: Object.entries(state.spaces).map(([id, { open, passage, label }]) => ({ id: Number(id), kind: open ? 'open' : passage ? 'passage' : 'room', ...(label && { label }) })),
+    owner: state.owner,
+    ground: state.ground.map((row) => row.map((ground) => letterOf[ground]).join('')),
+    rough: state.rough.map((row) => row.map(Number).join('')),
+    opens: [...state.opens], walls: [...state.walls], styles: state.styles, rounds: state.rounds, fittings: state.fittings, things: state.things,
+  });
+}
+
+/** Checks the text of a file, which could have come from anywhere. Returns { state, title, look }, or throws a MapFileError. */
+export function readMapText(text) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    file = null;
+  }
+  if (file?.format !== FORMAT) throw new MapFileError('That isn’t a map file.');
+  if (file.version === 1) {
+    const old = openMap({ file: readMap(text) }).save();
+    return { state: fromGenerator(old, { keepNumbers: true }), title: old.title ?? '', look: { pattern: 'crosshatch', background: old.hatching, shadow: old.shadow } };
+  }
+  if (Number.isInteger(file.version) && file.version > VERSION) throw new MapFileError('That map file is from a newer version of this page.');
+  const check = (ok, what) => { if (!ok) throw new MapFileError(`That map file is damaged (${what}).`); };
+  check(file.version === VERSION, 'version');
+
+  const { title = '', seed, width, height, look, entrance } = file;
+  const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  const isWhole = (n, least, most) => Number.isInteger(n) && n >= least && n <= most;
+  const isSquare = (place) => isObject(place) && isWhole(place.x, 0, width - 1) && isWhole(place.y, 0, height - 1);
+  check(typeof title === 'string' && title.length <= TITLE_MOST, 'title');
+  check(typeof seed === 'string' && /^[\w-]{1,40}$/.test(seed), 'seed');
+  check([width, height].every((size) => isWhole(size, SIZE.least, SIZE.most)), 'size');
+  const isReach = (n) => typeof n === 'number' && n >= 0 && n <= REACH.most;
+  check(isObject(look) && Object.hasOwn(PATTERNS, look.pattern) && isReach(look.background) && isReach(look.shadow), 'background');
+  check(entrance === null || (isSquare(entrance) && ['west', 'east', 'north', 'south'].includes(entrance.side)), 'way in');
+
+  const list = (name) => {
+    check(Array.isArray(file[name]) && file[name].length <= width * height * 2, name);
+    return file[name];
+  };
+  const spaces = {};
+  const ids = new Set([0]); // nothing on the map shares one
+  list('spaces').forEach((space) => {
+    check(isObject(space) && isWhole(space.id, 1, 1e9) && !ids.has(space.id) && ['room', 'passage', 'open'].includes(space.kind) && (space.label === undefined || isSquare(space.label)), 'rooms');
+    ids.add(space.id);
+    spaces[space.id] = { ...(space.kind !== 'room' && { [space.kind]: true }), ...(space.label && { label: { x: space.label.x, y: space.label.y } }) };
+  });
+  const rows = (name, isRow) => {
+    check(list(name).length === height && file[name].every((row) => row?.length === width && isRow(row)), name);
+    return file[name];
+  };
+  const owner = rows('owner', (row) => Array.isArray(row) && row.every((id) => id === 0 || Object.hasOwn(spaces, id))).map((row) => [...row]);
+  const isFloor = (x, y) => owner[y][x] > 0;
+  const ground = rows('ground', (row) => typeof row === 'string' && [...row].every((letter) => Object.hasOwn(LETTERS, letter))).map((row, y) => [...row].map((letter, x) => (isFloor(x, y) ? LETTERS[letter] : 'stone')));
+  const rough = rows('rough', (row) => typeof row === 'string' && /^[01]+$/.test(row)).map((row, y) => [...row].map((digit, x) => digit === '1' && isFloor(x, y)));
+
+  const readKey = (key, name) => {
+    check(typeof key === 'string' && /^\d{1,2},\d{1,2},(west|north)$/.test(key), name);
+    const line = readLine(key);
+    check(line.x <= width && line.y <= height, name);
+    return keyOf(line);
+  };
+  const styles = {};
+  check(isObject(file.styles), 'styles');
+  for (const [key, style] of Object.entries(file.styles)) {
+    check(['smooth', 'rough'].includes(style), 'styles');
+    styles[readKey(key, 'styles')] = style;
+  }
+  const rounds = list('rounds').map((piece) => {
+    check(isSquare(piece) && isWhole(piece.width, 1, width - piece.x) && isWhole(piece.height, 1, height - piece.y) && ['round', 'rounded'].includes(piece.shape), 'curves');
+    return { x: piece.x, y: piece.y, width: piece.width, height: piece.height, shape: piece.shape };
+  });
+  const used = new Set();
+  const fittings = list('fittings').map((fitting) => {
+    check(isObject(fitting) && [...DOORS, 'window'].includes(fitting.kind) && Array.isArray(fitting.lines) && isWhole(fitting.lines.length, 1, SIZE.most), 'doors');
+    const lines = fitting.lines.map((key) => readKey(key, 'doors'));
+    const [first] = lines.map(readLine);
+    lines.map(readLine).forEach((line, i, all) => {
+      // They are in a row, whichever end they start from.
+      const [along, across] = first.side === 'west' ? ['y', 'x'] : ['x', 'y'];
+      check(line.side === first.side && line[across] === first[across] && (!i || Math.abs(line[along] - all[i - 1][along]) === 1) && !used.has(lines[i]), 'doors');
+      used.add(lines[i]);
+    });
+    return { kind: fitting.kind, lines };
+  });
+  const isHalf = (n, least, most) => typeof n === 'number' && Number.isInteger(n * 2) && n >= least && n <= most;
+  const things = list('things').map((thing) => {
+    check(isObject(thing) && isWhole(thing.id, 1, 1e9) && !ids.has(thing.id) && isHalf(thing.x, 0, width) && isHalf(thing.y, 0, height), 'objects');
+    ids.add(thing.id);
+    const { id, kind, x, y } = thing;
+    if (kind === 'label') {
+      check(typeof thing.text === 'string' && thing.text.trim() && thing.text.length <= LABEL_MOST && !/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(thing.text), 'labels');
+      return { id, kind, x, y, text: thing.text };
+    }
+    check([OBJECTS, TRAPS, STEPS].some((kinds) => Object.hasOwn(kinds, kind)), 'objects');
+    check(isHalf(thing.width, 0.5, width - x) && isHalf(thing.height, 0.5, height - y) && isWhole(thing.turn ?? 0, 0, 3), 'objects');
+    check(!STEPS[kind] || [x, y, thing.width, thing.height].every(Number.isInteger), 'stairs');
+    return { id, kind, x, y, width: thing.width, height: thing.height, turn: thing.turn ?? 0 };
+  });
+  const state = tidy({
+    width, height, seed, entrance: entrance && { x: entrance.x, y: entrance.y, side: entrance.side }, nextId: Math.max(...ids) + 1,
+    spaces, owner, ground, rough, styles, rounds, fittings, things,
+    opens: new Set(list('opens').map((key) => readKey(key, 'gaps'))), walls: new Set(list('walls').map((key) => readKey(key, 'walls'))), doors: new Set(), windows: new Set(),
+  });
+  return { state, title: title.replace(/\s+/g, ' ').trim(), look: { pattern: look.pattern, background: look.background, shadow: look.shadow } };
+}

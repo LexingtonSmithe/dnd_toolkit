@@ -1,6 +1,6 @@
 # Rapid Map Maker
 
-Generates battle maps on a grid of 5 ft squares, and lets you change them by hand: dungeons, caves, towns and forests, drawn in black line art that prints well. It looks and works like Rapid Character Maker.
+Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stairs, traps, furniture and open ground, in black line art that prints well. It can start you off with a dungeon. It looks and works like Rapid Character Maker.
 
 ## Run it locally
 
@@ -13,17 +13,24 @@ npm test
 
 ## The site
 
-- **Generate** makes another map with the same choices.
-- **Edit**, **Stairs** and **Slope** change the map by hand, as below. Undo with the buttons or Ctrl+Z.
-- **Download** saves a map file, to open again later, or an SVG picture. **Open map file** brings a file back.
+- **Toolbox**: choose a tool, then click or drag on the map. The line under the map says what each one does. Most tools take away what they put down, and Undo or Ctrl+Z goes back, even past **Generate** and **Blank map**.
+- **Move** drags rooms, objects, labels and room numbers. A selected room or object has squares to resize it by. Passages and doors follow a room while it is still in line with them.
+- **Save** keeps the map in this browser, in a list under the map. The map on the page is always kept too, so closing the page loses nothing but the undo history.
+- **Download** gives a map file, to open again with **Open file**, or a PNG with squares of 70, 100 or 140 pixels for a virtual tabletop. Pictures have a margin of one square, so a grid still lines up.
+- **Print** fits the map on one A4 page, or prints it at an inch to a square over several.
+- **Player view** hides traps, labels and room numbers, in prints and pictures too. A map file always has everything.
 - **Title**: click it to type your own.
-- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `M` or `P`), `P` print, `M` dark or light mode.
+- Shortcuts: `G` generate, `B` blank map, `S` save, `O` open, `D` download, `P` print, `V` player view, `M` dark or light mode. `R` turns an object, and `Delete` removes what is selected with Move.
 
-Links and saved maps store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change.
+The code is in `public/toolbox/`: `floor.js` has the rules, `draw.js` and `things.js` the drawing, `map-file.js` the files, `paper.js` prints and pictures, and `toolbox.js` the page.
+
+### The generator
+
+`/generator/` is the earlier page, which also makes caves, towns and forests. Download a map file there and open it in the map maker to go on with it. Links and saved maps from before the toolbox open there, and store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change. The rest of this file is about the generator, but for map files.
 
 ## Use it in another project
 
-`public/maps/` is the whole map maker, and other projects keep a copy of it. **Change it here, then update the copies**: Rapid One-Shot Maker has `npm run update-maps` for that. It needs `public/kit/` beside it, and the page needs `kit.css` and `maps.css`.
+`public/maps/` is the whole generator, and other projects keep a copy of it. The toolbox isn’t part of that yet. **Change it here, then update the copies**: Rapid One-Shot Maker has `npm run update-maps` for that. It needs `public/kit/` beside it, and the page needs `kit.css` and `maps.css`.
 
 ```js
 import { createMapPanel } from './maps/panel.js';
@@ -93,6 +100,8 @@ Squares are counted from 0 at the top left. A step that doesn't fit the map does
 
 ### Map files
 
-A link holds a map as its seed and changes, so a later version of the generator could draw it differently. **Download**, then **Map file**, keeps the finished map instead, as JSON, and **Open map file** brings it back, ready for more changes. The file has `format` (`rapid-map`), `version`, an optional `title`, the squares in `rows`, and the rooms, walls, doors, stairs and slopes. `map-file.js` in `public/maps/` writes and checks it. If the format has to change, raise `VERSION` there and convert older files as they are opened.
+A link holds a map as its seed and changes, so a later version of the generator could draw it differently. **Download**, then **Map file**, keeps the finished map instead, as JSON, and **Open map file** brings it back, ready for more changes. Its `version` is 1. The file has `format` (`rapid-map`), `version`, an optional `title`, the squares in `rows`, and the rooms, walls, doors, stairs and slopes. `map-file.js` in `public/maps/` writes and checks it. If the format has to change, raise `VERSION` there and convert older files as they are opened.
 
-An opened map is kept in that browser, the last 20 of them, so a link to one doesn't work anywhere else. Send the file as well.
+The map maker writes version 2, which has the `spaces` (rooms, passages and open ground), the `owner`, `ground` and `rough` of each square, and the `walls`, `opens` (gaps), `fittings` (doors and windows) and `things` on them. `map-file.js` in `public/toolbox/` checks it, and converts version 1 as it is opened. The generator can't open version 2.
+
+A map opened in the generator is kept in that browser, the last 20 of them, so a link to one doesn't work anywhere else. Send the file as well.

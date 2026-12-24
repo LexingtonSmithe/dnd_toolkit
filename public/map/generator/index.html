@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map generator - Rapid Map Maker</title>
+  <meta name="description" content="Generate a battle map for D&amp;D, then change it by hand: move walls, add doors, stairs and slopes, and print it.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/maps/maps.css">
+  <link rel="stylesheet" href="/generator/style.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" src="/generator/app.js"></script>
+</head>
+<body>
+  <header class="menu">
+    <div class="commands">
+      <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+      <div class="dropdown">
+        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="picture"><u>P</u>icture</button>
+        </div>
+      </div>
+      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+      <a href="/">Map maker</a>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">Saved</h2>
+      <ul id="saved-list"></ul>
+    </section>
+    <main>
+      <article id="sheet"></article>
+      <noscript>This page needs JavaScript to make maps.</noscript>
+    </main>
+  </div>
+</body>
+</html>

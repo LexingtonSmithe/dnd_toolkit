@@ -13,12 +13,12 @@ export function toMarkdown(npc, block, attribution, notes) {
     npc.impression.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'),
     ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...(keys.includes('voice') ? [lead('Mood', `${npc.mood.name}. ${npc.mood.text}.`)] : []),
       ...keys.map((key) => lead(TEXTS[key], lineOf(npc, key)))]),
-    ...(notes ? ['## Notes', notes] : []),
     `## In a fight: ${block.name}`,
     vitals(block).map(([name, value]) => `**${name}** ${value}`).join(' · '),
     abilities(block).map(({ short, bonus }) => `${short} ${signed(bonus)}`).join(' · '),
     details(block).map(([name, value]) => `- ${lead(name, value)}`).join('\n'),
     ...group('Traits', block.traits), ...group('Actions', block.actions), ...group('Reactions', block.reactions),
+    ...(notes ? ['## Notes', notes] : []),
     '---', attribution,
   ].join('\n\n')}\n`;
 }

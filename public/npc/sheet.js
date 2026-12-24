@@ -7,8 +7,7 @@ export const WINDOWS = [
   ['How to play them', ['voice', 'habit', 'trait', 'flaw']],
   ['Looks', ['height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look']],
   ['What drives them', ['want', 'secret', 'fear']],
-  ['Their life', ['past', 'bond']],
-  ['What the party can get', ['reason', 'knows', 'offers', 'carries']],
+  ['Their life', ['past', 'bond', 'reason', 'carries']],
 ];
 
 export const lineOf = (npc, key) => stop(capital(npc[key]));

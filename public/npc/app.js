@@ -68,9 +68,10 @@ function show(query, { message, replace = false, focus } = {}) {
 const meet = () => `Meet ${npc.name}.`;
 
 function openAddress() {
-  const { place, ...query } = Object.fromEntries(new URLSearchParams(location.search));
-  if (place) query.origin ??= place; // what it was in older links
-  if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:');
+  const { place, knows: _knows, offers: _offers, ...query } = Object.fromEntries(new URLSearchParams(location.search));
+  // Older links have a place, and two lines that are gone.
+  if (place) query.origin ??= place;
+  if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:').split(',').filter((part) => !/^(knows|offers):/.test(part)).join();
   setKept(query);
   if (show(query, { replace: true, message: meet })) return;
   const reason = document.getElementById('status').textContent;
@@ -212,8 +213,8 @@ function render() {
     return box;
   });
   const block = statblock(npc.statblock);
-  sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows, notesBox()),
-    statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block.`));
+  sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows),
+    statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block.`), notesBox());
 }
 
 // ---------- Events ----------

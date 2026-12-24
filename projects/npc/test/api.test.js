@@ -134,7 +134,7 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
-  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'voice', 'habit', 'trait', 'flaw', 'bond', 'knows', 'drive']) {
+  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
     const next = generateNpc({ seed: 'r', rerolls: { [key]: 1 } });
     const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);

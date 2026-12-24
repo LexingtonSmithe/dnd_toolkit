@@ -44,11 +44,13 @@ const guide = generateNpc({ occupation: 'mountain guide', origin: 'swamp', want:
 
 ## Hosting
 
-Live at **https://rapid-npc-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder, using Rewind TV's copy of wrangler:
+Live at **https://rapid-npc-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder:
 
 ```powershell
-& "..\Splunk\web\node_modules\.bin\wrangler.cmd" deploy
+npx wrangler@4.40.0 deploy
 ```
+
+That version of wrangler works with Node 20. The newest needs Node 22. If it isn't signed in to Cloudflare, it opens the browser to ask. Add `--dry-run` to check everything without deploying.
 
 Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
 

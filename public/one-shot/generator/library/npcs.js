@@ -54,7 +54,8 @@ export default {
     { start: 'You are not the first. You are standing on the first.' },
     { start: 'Quietly, please. We are nearly finished.' },
   ],
-  looks: ['ink-stained fingers and a crooked hat', 'one silver eye', 'a coat with far too many pockets', 'a burn scar shaped like a hand', 'immaculate boots, whatever the weather', 'hair full of tiny braided charms', 'a missing front tooth and a broad grin', 'very old eyes in a young face', 'a heavy ring worn on a chain', 'flour, mud or ash on every sleeve', 'a walking stick they never lean on', 'spectacles mended with gold wire', 'a small, silent dog', 'gloves they will not take off', 'a tattoo of a map on one forearm', 'somebody else\'s initials on their collar', 'a voice much deeper than expected', 'a fresh flower in their buttonhole'],
+  // Only what you can see at a glance. Each has to work after "with" and on its own.
+  looks: ['ink-stained fingers and a crooked hat', 'one silver eye', 'a coat with far too many pockets', 'a burn scar shaped like a hand', 'boots polished like mirrors', 'hair full of tiny braided charms', 'a missing front tooth and a broad grin', 'very old eyes in a young face', 'a heavy ring worn on a chain', 'flour, mud or ash on every sleeve', 'a nose that has been broken twice', 'spectacles mended with gold wire', 'a long grey plait down to the waist', 'black gloves buttoned to the elbow', 'a tattoo of a map on one forearm', 'somebody else\'s initials on their collar', 'eyebrows that meet in the middle', 'a fresh flower in their buttonhole'],
   // Something the party can find out and use in the last fight.
   villainSecrets: [
     { text: 'they cannot finish without {{patron}}. Tell them where {{patron}} is and they will stop to bargain' },

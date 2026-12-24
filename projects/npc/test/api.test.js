@@ -8,7 +8,8 @@ import details from '../public/npcs/library/details.js';
 import looks from '../public/npcs/library/looks.js';
 import gear from '../public/npcs/library/gear.js';
 import { CHOICES } from '../public/npcs/params.js';
-import { armourClass, attack, equip } from '../public/equip.js';
+import { armourClass, attack, cast, equip } from '../public/equip.js';
+import { SPELLS } from '../public/spells.js';
 import { ATTRIBUTION, statblock } from '../public/statblocks.js';
 import { toMarkdown } from '../public/markdown.js';
 
@@ -128,7 +129,7 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
-  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'languages', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
+  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'magic', 'languages', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
     // Something plain can be in a list twice, so it may take another go to change.
     const changed = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((count) => generateNpc({ seed: 'r', rerolls: { [key]: count } }))
       .map((next) => Object.keys(TEXTS).filter((text) => next[text] !== plain[text])).find((parts) => parts.length);
@@ -148,6 +149,28 @@ test('what somebody is to the party is left to whoever asked for them', () => {
   // Nor is any mood kept for a certain kind of person.
   assert.equal(new Set(everybody.map((npc) => npc.mood.id)).size, people.moods.length);
   for (const npc of many(50, { moods: ['calm'] })) assert.equal(npc.mood.id, 'calm');
+});
+
+test('magic comes with the numbers to use it', () => {
+  const commoner = statblock('Commoner');
+  const known = (magic, block = commoner) => equip(block, { weapons: 'a club', armour: 'none', magic });
+  const listed = (block) => [...block.actions, ...(block.reactions ?? [])].map(({ name }) => name).filter((name) => /at will|1\/Day/.test(name));
+  const used = new Set();
+  for (const text of [...gear.magic, ...Object.values(gear.workMagic).flat()]) {
+    const spells = listed(known(text));
+    assert.ok(spells.length >= 1 && spells.length <= 2, text); // "a spell or two"
+    spells.forEach((name) => used.add(name.replace(/ \(.*/, '').toLowerCase()));
+  }
+  assert.deepEqual([...used].sort(), Object.keys(SPELLS).sort());
+  for (const name of Object.keys(SPELLS)) assert.doesNotMatch(cast(name, commoner).text, /undefined|NaN/, name);
+  assert.deepEqual(listed(known('dancing lights')), ['Dancing Lights (at will)']);
+  assert.match(cast('fire bolt', commoner).text, /\+2 to hit, range 120 ft\., one target\. Hit: 5 \(1d10\) fire/);
+  assert.match(cast('charm person', commoner).text, /DC 10 Wisdom/);
+  assert.equal(known('shield').reactions[0].name, 'Shield (1/Day)');
+  assert.equal(known('shield').ac, 10); // the spell isn't one they carry
+  assert.deepEqual(listed(known('none')), []);
+  // Whoever has a list of spells doesn't get another.
+  assert.deepEqual(listed(known('fire bolt', statblock('Mage'))), []);
 });
 
 test('how helpful they are has nothing to do with their mood', () => {
@@ -180,14 +203,23 @@ test('gear comes from the profession', () => {
 
   // However well they fight, a cheese maker has no spear.
   for (const { id: power } of people.powers) for (const npc of many(100, { occupation: 'cheese maker', power })) {
-    assert.match(npc.weapons, /fists|dagger|club|quarterstaff/);
+    assert.doesNotMatch(npc.weapons, /spear|shield|great|heavy/);
     assert.match(npc.armour, /^none|leather/);
   }
   const everybody = many(2000);
   const share = (test) => everybody.filter(test).length / everybody.length;
   assert.ok(share((npc) => npc.statblock === 'Commoner') > 0.7);
   assert.ok(share((npc) => /^none|leather/.test(npc.armour)) > 0.9);
-  assert.ok(share((npc) => /fists|dagger|club|quarterstaff/.test(npc.weapons)) > 0.75);
+  assert.ok(share((npc) => /fists|dagger|club|quarterstaff/.test(npc.weapons)) > 0.65);
+  // Not everybody is a peasant.
+  const commoners = everybody.filter((npc) => npc.statblock === 'Commoner');
+  const special = (npc) => [/fists|dagger|club|quarterstaff|crook/.test(npc.weapons) ? 0 : 1, npc.magic.startsWith('none') ? 0 : 1];
+  for (const part of [0, 1]) {
+    const some = commoners.filter((npc) => special(npc)[part]).length / commoners.length;
+    assert.ok(some > 0.14 && some < 0.26, `${part}: ${some}`);
+  }
+  // Spells are for the DM to know.
+  for (const npc of everybody.slice(0, 200)) assert.equal(generateNpc({ seed: npc.seed, magic: 'a very obvious spell' }).impression, npc.impression);
   // Whatever simple thing they have, it is somewhere on them.
   const places = Object.values(gear.places).flat().map((place) => place.replace('{{their}}', '\\w+'));
   for (const npc of everybody.filter(({ statblock: name, weapons }) => name === 'Commoner' && !weapons.startsWith('none'))) assert.match(npc.weapons, new RegExp(`(${places.join('|')})$`));
@@ -216,7 +248,7 @@ test('attacks and AC come from the gear', () => {
     assert.equal(armourClass(parts, worn.includes('shield'), block).ac, block.ac, name);
   }
   // Nothing is left unread: every line names a weapon, and armour changes the AC.
-  for (const text of [...gear.simple, ...Object.values(gear.work).flat(), ...Object.values(gear.blocks).flatMap((kit) => kit.weapons ?? [])]) {
+  for (const text of [...gear.simple, ...gear.good, ...Object.values(gear.work).flat(), ...Object.values(gear.blocks).flatMap((kit) => kit.weapons ?? [])]) {
     assert.ok(!names(equip(statblock('Commoner'), { weapons: text, armour: 'none' })).includes('Improvised Weapon'), text);
   }
   for (const text of [...gear.simpleArmour, ...Object.values(gear.blocks).flatMap((kit) => kit.armour ?? [])]) {

@@ -11,7 +11,7 @@
 .stack { display: grid; gap: 0.7rem; align-content: start; }
 .wide { grid-column: 1 / -1; }
 .wide dl { grid-template-rows: repeat(5, auto); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 3rem; }
-.wide dl:not(:has(> :nth-child(5))) { grid-template-rows: repeat(2, auto); }
+.wide dl:not(:has(> :nth-child(7))) { grid-template-rows: repeat(3, auto); }
 .read p + p { margin-top: 0.7rem; }
 
 /* One line about them: its name, then the text, then its buttons */
@@ -47,7 +47,7 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
 @media screen and (max-width: 1050px) {
   .boxes, .wide dl { grid-template-columns: minmax(0, 1fr); }
-  .wide dl, .wide dl:not(:has(> :nth-child(5))) { grid-template-rows: none; grid-auto-flow: row; }
+  .wide dl, .wide dl:not(:has(> :nth-child(7))) { grid-template-rows: none; grid-auto-flow: row; }
 }
 @media screen and (max-width: 600px) {
   .locks div { grid-template-columns: 6.25rem minmax(0, 1fr); }

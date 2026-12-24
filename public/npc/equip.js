@@ -1,5 +1,6 @@
 // Makes a stat block match what somebody has, so that their AC and attacks come from the gear in front of the players.
 // It reads the names of weapons and armour in the text, so it works for text that was typed in as well.
+import { SPELLS } from './spells.js';
 import { statblock } from './statblocks.js';
 
 // Dice, damage, and then: `finesse` uses the better of Strength and Dexterity, `two` is the die in two hands, `range` is for throwing or shooting.
@@ -61,12 +62,26 @@ export function armourClass(names, shield, block) {
   return { ac, armour: `${ac}${worn.length ? ` (${worn.join(', ')})` : ''}` };
 }
 
+/** A spell as an action, using the best of their Intelligence, Wisdom and Charisma. */
+export function cast(name, block) {
+  const { level, hit, save, where, roll, does, heals, text } = SPELLS[name];
+  const bonus = Math.max(...block.scores.slice(3).map(bonusOf));
+  const dice = (rolled, plus = 0) => {
+    const [count, sides] = rolled.split('d').map(Number);
+    return `${Math.max(0, Math.floor((count * (sides + 1)) / 2) + plus)} (${rolled}${plus ? ` ${plus < 0 ? '−' : '+'} ${Math.abs(plus)}` : ''})`;
+  };
+  const effect = hit ? `${/^reach/.test(hit) ? 'Melee' : 'Ranged'} Spell Attack: ${signed(bonus + proficiency(block))} to hit, ${hit}, one target. Hit: ${dice(roll)} ${does}.`
+    : save ? `${where} makes a DC ${8 + bonus + proficiency(block)} ${save} saving throw${roll ? ` and takes ${dice(roll)} ${does}` : `, or ${does}`}.`
+      : heals ? `${text} ${dice(heals, bonus)} hit points.` : text;
+  return { name: `${heading(name).replace(' With ', ' with ').replace(' Of ', ' of ')} (${level ? '1/Day' : 'at will'})`, text: effect };
+}
+
 const isAttack = ({ text }) => /Weapon Attack:/.test(text);
 const isBash = ({ name }) => name === 'Shield Bash';
 const same = (a, b) => a.length === b.length && a.every((name) => b.includes(name));
 
-/** `weapons` and `armour` are the lines about them. Anything the stat block already has is left exactly as it is there. */
-export function equip(block, { weapons, armour }) {
+/** `weapons`, `armour` and `magic` are the lines about them. Anything the stat block already has is left exactly as it is there. */
+export function equip(block, { weapons, armour, magic = '' }) {
   const attacks = block.actions.filter((action) => isAttack(action) && !isBash(action));
   const usual = attacks.map(({ name }) => name.toLowerCase());
   const has = named(weapons, Object.keys(WEAPONS));
@@ -83,11 +98,16 @@ export function equip(block, { weapons, armour }) {
   const multi = others.filter(({ name }) => name === 'Multiattack');
   const actions = [...multi, ...has.map((name) => attacks.find((action) => action.name.toLowerCase() === name) ?? attack(name, block)), ...others.filter((action) => !multi.includes(action))];
 
+  // Whoever has spells of their own already has them listed.
+  const spells = block.traits?.some(({ name }) => name === 'Spellcasting') ? [] : named(magic, Object.keys(SPELLS));
+  const reactions = [...(block.reactions ?? []), ...spells.filter((name) => SPELLS[name].reaction).map((name) => cast(name, block))];
+  actions.push(...spells.filter((name) => !SPELLS[name].reaction).map((name) => cast(name, block)));
+
   const spell = /mage armour|barkskin/;
   const [worn = ''] = /(?<=\().*(?=\))/.exec(block.armour) ?? [];
   const names = named(armour, Object.keys(ARMOUR));
   const unchanged = spell.test(worn) ? !names.length && !shield && spell.test(armour) : same(named(worn, Object.keys(ARMOUR)), names) && worn.includes('shield') === shield;
-  return { ...block, ...(unchanged ? {} : armourClass(names, shield, block)), actions };
+  return { ...block, ...(unchanged ? {} : armourClass(names, shield, block)), actions, ...(reactions.length && { reactions }) };
 }
 
 /** The stat block somebody uses, with their own gear. */

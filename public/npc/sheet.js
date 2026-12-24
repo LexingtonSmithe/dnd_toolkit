@@ -6,7 +6,7 @@ export const WINDOWS = [
   ['First impression', ['doing', 'greeting']],
   ['How to play them', ['voice', 'habit', 'trait', 'flaw']],
   ['Looks', ['height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look'], true],
-  ['Gear and languages', ['weapons', 'armour', 'languages', 'carries'], true],
+  ['Gear and languages', ['weapons', 'armour', 'magic', 'languages', 'carries'], true],
   ['What drives them', ['want', 'secret', 'fear']],
   ['Their life', ['past', 'bond', 'reason']],
 ];

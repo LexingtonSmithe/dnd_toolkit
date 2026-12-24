@@ -18,10 +18,13 @@ export default {
     { blocks: ['Commoner', 'Spy', 'Assassin'], usual: 'harmless', jobs: ['court jester', 'actor', 'royal messenger', 'lookout', 'pickpocket'] },
   ],
   simple: ['none, just {{their}} fists', 'none, only {{their}} fists', 'none but {{their}} fists', 'a dagger', 'a small dagger', 'a plain dagger', 'a club', 'a wooden club', 'a quarterstaff', 'a plain quarterstaff', 'a dagger that has never been used', 'a knotted club for scaring off dogs', 'a walking stick as thick as a club', 'none, though {{their}} fists are bigger than most'],
-  // Where they keep something from `simple` or `work`, which is added to the end. `staff` is for anything that long.
+  // What one commoner in five has instead. Nothing for a battlefield, such as a spear and a shield.
+  good: ['a shortsword', 'a longsword', 'a rapier', 'a scimitar', 'a handaxe', 'a mace', 'a hand crossbow', 'a light crossbow', 'a shortbow', 'a sling', 'a silver dagger and a shortsword', 'a very good shortsword', 'a longsword wrapped in an old blanket', 'a longsword that belonged to {{their}} mother', 'a rapier won in a bet', 'a hand crossbow of the kind that is illegal in most towns', 'a battleaxe with somebody else\'s name on it', 'a warhammer, supposedly for tent pegs', 'a whip', 'a scimitar from a much more exciting life'],
+  // Where they keep any of those, which is added to the end. `belt` is for smaller weapons, and `staff` for anything long.
   places: {
     dagger: ['hanging from {{their}} belt', 'on {{their}} belt', 'tucked into {{their}} belt', 'tucked into one boot', 'tucked into {{their}} pack', 'in a sheath on {{their}} belt'],
     club: ['hanging from {{their}} belt', 'tucked into {{their}} belt', 'sticking out of {{their}} pack', 'tied to {{their}} pack'],
+    belt: ['hanging from {{their}} belt', 'on {{their}} belt', 'tied to {{their}} pack'],
     staff: ['strapped to {{their}} pack', 'slung across {{their}} back', 'in one hand'],
   },
   // For each kind of work, along with anything from `simple`.
@@ -36,9 +39,23 @@ export default {
     court: ['a dagger with a silver handle', 'a staff of office, which is a quarterstaff underneath', 'none but {{their}} fists, and {{they}} would send for somebody else'],
     stage: ['a dagger that is a prop, but a sharp one', 'a juggling club', 'a quarterstaff painted with stripes'],
   },
+  // Spells for one person in five, whatever they do, along with the ones for their kind of work. They are for the DM to know, and not in
+  // the first impression. public/spells.js has what each of them does.
+  magic: ['light', 'mending', 'mage hand', 'minor illusion', 'prestidigitation', 'fire bolt', 'ray of frost', 'shocking grasp', 'light and mending', 'fire bolt and light', 'mage hand and minor illusion', 'sleep', 'shield', 'charm person', 'cure wounds', 'disguise self', 'mending and mage hand, from a book with most of the pages missing', 'fire bolt, which {{they}} found out about by accident', 'sleep, and {{they}} swear{{s}} it was only used on the dog'],
+  workMagic: {
+    craft: ['mending', 'mending and light', 'fire bolt, mostly for lighting the stove'],
+    labour: ['thunderwave', 'light', 'feather fall, learned on the second fall'],
+    arms: ['shield', 'shield and shocking grasp', 'fire bolt'],
+    learning: ['magic missile', 'detect magic and light', 'fire bolt and shield', 'burning hands'],
+    faith: ['cure wounds', 'sacred flame', 'sacred flame and cure wounds', 'bless', 'thaumaturgy and healing word'],
+    crime: ['disguise self', 'misty step', 'minor illusion and sleep', 'mage hand'],
+    land: ['speak with animals', 'entangle', 'druidcraft and animal friendship', 'poison spray'],
+    court: ['charm person', 'message', 'shield', 'detect magic'],
+    stage: ['dancing lights', 'vicious mockery', 'disguise self', 'minor illusion and prestidigitation'],
+  },
   // Mostly nothing.
   simpleArmour: ['none', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'none, beyond a thick shirt', 'leather armour', 'old leather armour'],
-  // For fighters. `hidden` leaves both out of the first impression. `placed` gives the weapon one of `places`. `languages` is how many the block has, and `tongue` is one more that only they would know.
+  // For fighters. `hidden` leaves both out of the first impression. `placed` gives the weapon one of `places`. `magic` is for blocks with spells of their own. `languages` is how many the block has, and `tongue` is one more that only they would know.
   blocks: {
     Commoner: { languages: 1 },
     Guard: { languages: 1, armour: ['leather armour', 'leather armour', 'a chain shirt', 'leather armour stamped with a number', 'leather armour, worn thin at the elbows', 'leather armour with a badge pinned to it', 'a chain shirt with a few rings missing'],
@@ -51,13 +68,13 @@ export default {
       weapons: ['a greataxe', 'a greataxe', 'a greataxe with a name carved in the handle', 'a greataxe, held like a walking stick', 'a greataxe with a chip out of the blade', 'a greataxe wrapped in sacking, badly'] },
     Gladiator: { languages: 1, armour: ['studded leather armour', 'studded leather armour', 'studded leather armour made to be looked at', 'studded leather armour with painted suns on it', 'studded leather armour, patched after every fight'],
       weapons: ['a spear and a shield', 'a spear and a shield', 'a long-bladed spear and a shield painted with a grinning face', 'a spear with a gilded head, and a shield with a spiked rim', 'a heavy spear and a shield covered in tally marks'] },
-    Mage: { languages: 4, armour: ['none, apart from a mage armour spell', 'none, but there is always time to cast mage armour', 'none, apart from a mage armour spell', 'none that can be seen, but mage armour hums around {{them}} when {{they}} {{are}} worried'],
+    Mage: { languages: 4, magic: ['wizard spells, listed with the stat block'], armour: ['none, apart from a mage armour spell', 'none, but there is always time to cast mage armour', 'none, apart from a mage armour spell', 'none that can be seen, but mage armour hums around {{them}} when {{they}} {{are}} worried'],
       weapons: ['a dagger', 'a dagger', 'a dagger used mostly for opening letters', 'a silver dagger with writing down the blade', 'a dagger with something sticky on it', 'a small dagger stuck through a book as a marker'] },
-    Archmage: { languages: 6, armour: ['none, but mage armour that never seems to be off', 'none, apart from mage armour cast out of habit', 'none, but mage armour that makes the air look oily'],
+    Archmage: { languages: 6, magic: ['wizard spells, listed with the stat block'], armour: ['none, but mage armour that never seems to be off', 'none, apart from mage armour cast out of habit', 'none, but mage armour that makes the air look oily'],
       weapons: ['a dagger', 'a dagger', 'a dagger of black glass', 'a dagger that floats a little when nobody is holding it', 'a very old bronze dagger', 'a dagger with a hilt shaped like a hand'] },
-    Acolyte: { languages: 1, placed: true, armour: ['none', 'none', 'none', 'none, beyond a thick robe', 'none, and {{they}} {{have}} never needed any'],
+    Acolyte: { languages: 1, magic: ['a few prayers that work, listed with the stat block'], placed: true, armour: ['none', 'none', 'none', 'none, beyond a thick robe', 'none, and {{they}} {{have}} never needed any'],
       weapons: ['a club', 'a club', 'a wooden club', 'a blessed club, still with some bark on it', 'a club carved with a short prayer', 'a club that was the handle of a bell'] },
-    Priest: { languages: 2, armour: ['none', 'a chain shirt', 'none', 'none, beyond a thick robe', 'none, and {{they}} {{have}} never needed any', 'a chain shirt, very old and very well kept'],
+    Priest: { languages: 2, magic: ['prayers that work, listed with the stat block'], armour: ['none', 'a chain shirt', 'none', 'none, beyond a thick robe', 'none, and {{they}} {{have}} never needed any', 'a chain shirt, very old and very well kept'],
       weapons: ['a mace', 'a mace', 'a mace shaped like a closed flower', 'a silver-headed mace', 'a mace with a holy symbol on each side', 'a heavy mace that has also been used on nails'] },
     Bandit: { languages: 1, armour: ['none', 'leather armour', 'leather armour', 'none', 'leather armour with somebody else\'s name in it', 'leather armour, dyed black and fading to green', 'leather armour with a patched hole over the ribs'],
       weapons: ['a scimitar', 'a dagger', 'a scimitar and a light crossbow', 'a scimitar with a brass guard', 'a rusty scimitar', 'a dagger on each hip', 'a dagger, and a light crossbow held together with wire', 'a scimitar without a sheath, and a light crossbow'] },
@@ -67,7 +84,7 @@ export default {
       weapons: ['a shortsword and a light crossbow, both poisoned', 'a hidden shortsword, poisoned', 'a poisoned shortsword under the cloak, and a light crossbow in pieces in a bag', 'a shortsword with a dull black blade, and a light crossbow in a lute case, both poisoned', 'a thin shortsword along the spine, and a light crossbow rolled in a blanket, with a vial of poison for each'] },
     Scout: { languages: 1, armour: ['leather armour', 'leather armour', 'none', 'leather armour the colour of dead leaves', 'leather armour rubbed with mud', 'leather armour with grass stuck in the seams'],
       weapons: ['a longbow and a shortsword', 'a longbow and a dagger', 'a shortbow and a dagger', 'a longbow with a grip of red thread, and a dagger', 'a longbow taller than most people, and a plain shortsword', 'a well-used longbow, and a shortsword with a bone handle', 'a shortbow and a dagger'] },
-    Druid: { languages: 2, tongue: 'Druidic', armour: ['none, apart from a barkskin spell', 'none, until a barkskin spell turns {{their}} skin rough', 'none, apart from a barkskin spell', 'none, but barkskin comes with a muttered word'],
+    Druid: { languages: 2, magic: ['druid spells, listed with the stat block'], tongue: 'Druidic', armour: ['none, apart from a barkskin spell', 'none, until a barkskin spell turns {{their}} skin rough', 'none, apart from a barkskin spell', 'none, but barkskin comes with a muttered word'],
       weapons: ['a quarterstaff', 'a quarterstaff', 'a quarterstaff that has started to sprout', 'a quarterstaff wound with ivy', 'a quarterstaff worn smooth in the middle', 'a crooked quarterstaff with a feather tied to it'] },
     Noble: { languages: 2, armour: ['none', 'none', 'none, as it would spoil the outfit', 'none, as there are people for that', 'none', 'a breastplate that has never been hit'],
       weapons: ['a rapier', 'a rapier', 'a rapier with a jewelled hilt', 'a rapier that was a birthday present', 'a slim rapier in a velvet sheath', 'a rapier, worn on the wrong side'] },

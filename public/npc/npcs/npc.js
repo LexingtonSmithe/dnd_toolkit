@@ -14,7 +14,7 @@ export { ancestries, people, trades };
 export const TEXTS = {
   name: 'Name', occupation: 'Profession', doing: 'Doing', greeting: 'Says first',
   height: 'Height', build: 'Build', years: 'Years', face: 'Face', eyes: 'Eyes', hair: 'Hair', clothes: 'Clothes', grooming: 'Cleanliness', smell: 'Smells of', look: 'Stands out',
-  weapons: 'Weapons', armour: 'Armour', languages: 'Languages',
+  weapons: 'Weapons', armour: 'Armour', magic: 'Magic', languages: 'Languages',
   voice: 'Voice', habit: 'Habit',
   trait: 'Good side', flaw: 'Bad side', past: 'Past', bond: 'Close to', want: 'Wants', secret: 'Secret', fear: 'Fears',
   reason: 'Why here', carries: 'Carries',
@@ -22,6 +22,7 @@ export const TEXTS = {
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
 export const REROLLABLE = ['ancestry', 'pronouns', 'age', 'origin', 'mood', 'disposition', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
+const PLACES = { belt: /sword|rapier|scimitar|hand crossbow|handaxe|mace|sling|whip/, staff: /staff|stick|crook|bow|battleaxe|warhammer/, dagger: /dagger/ };
 const byId = (list, id) => list.find((entry) => entry.id === id);
 const textOf = (entry) => entry.text ?? entry.name ?? entry;
 /** Every profession there is. Anybody can have any of them, wherever they grew up. */
@@ -56,8 +57,10 @@ export function rollNpc(params = {}) {
   const { slot = 'npc', cast = { index: 0, size: 1 }, rerolls = {} } = params;
   const turn = (key) => (rerolls[key] ?? 0) + (params.turn ?? 0);
   const choose = (key, list, fits, part = key) => pick(seed, `${slot}:${key}`, list, turn(part), fits);
-  // Adds a detail one time in so many, as not everything needs one.
-  const sometimes = (key, detail, oneIn) => (choose(`${key}-detail`, Array.from({ length: oneIn }, (_, i) => !i), undefined, key) ? `, ${detail}` : '');
+  // True one time in so many.
+  const chance = (key, oneIn, part) => choose(key, Array.from({ length: oneIn }, (_, i) => !i), undefined, part);
+  // Not everything needs a detail.
+  const sometimes = (key, detail, oneIn) => (chance(`${key}-detail`, oneIn, key) ? `, ${detail}` : '');
   const chosen = (key, list, fits) => byId(list, params[key]) ?? choose(key, list, fits);
   // This person's share of a list that the whole cast draws from.
   const share = (key, list) => shuffle(seed, `cast:${key}`, list).filter((_, i) => i % cast.size === cast.index);
@@ -90,13 +93,17 @@ export function rollNpc(params = {}) {
   };
   const yearsOf = (roll) => `${between(looks.spans[age.id].map((part) => part * body.lifespan), roll)} years old${sometimes('years', choose('years', looks.years, suits).text, 2)}`;
   const statblock = (fighter?.blocks ?? gear.civilian)[people.powers.indexOf(power)];
-  const simple = { weapons: [...gear.work[trade.id], ...gear.simple], armour: gear.simpleArmour, placed: true };
+  const simple = { weapons: [...gear.work[trade.id], ...gear.simple], good: gear.good, armour: gear.simpleArmour, placed: true };
   const kit = { ...gear.blocks[statblock], ...(!fighter || statblock === 'Commoner' ? simple : {}) };
   const weaponsOf = () => {
-    const weapon = choose('weapons', kit.weapons);
+    const weapon = kit.good && chance('good-weapon', 5, 'weapons') ? choose('good', kit.good, undefined, 'weapons') : choose('weapons', kit.weapons);
     if (!kit.placed || weapon.startsWith('none')) return weapon;
-    const place = choose('weapon-place', gear.places[/staff|stick|crook/.test(weapon) ? 'staff' : /dagger/.test(weapon) ? 'dagger' : 'club'], undefined, 'weapons');
+    const place = choose('weapon-place', gear.places[Object.keys(PLACES).find((where) => PLACES[where].test(weapon)) ?? 'club'], undefined, 'weapons');
     return `${weapon}${weapon.split(' ').length > 3 ? ',' : ''} ${place}`;
+  };
+  const magicOf = () => {
+    if (kit.magic) return choose('magic', kit.magic);
+    return chance('some-magic', 5, 'magic') ? choose('magic', [...gear.magic, ...gear.workMagic[trade.id]].filter((text, i, all) => all.indexOf(text) === i)) : 'none';
   };
   const languagesOf = () => {
     const mix = (key, list) => shuffle(seed, `${slot}:${key}:${turn('languages')}`, list);
@@ -120,6 +127,7 @@ export function rollNpc(params = {}) {
     look: () => choose('look', share('look', looks.looks), suits),
     weapons: weaponsOf,
     armour: () => choose('armour', kit.armour),
+    magic: magicOf,
     languages: languagesOf,
     doing: () => choose('doing', [...trade.doing, ...details.doing]),
     greeting: () => choose('greeting', mood.greets),

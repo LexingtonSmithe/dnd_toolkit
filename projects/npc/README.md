@@ -15,7 +15,8 @@ npm test
 
 - **Generate** makes somebody new. Anything locked is kept. **Unlock all** lets everything go.
 - **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. In the windows, click the text to write your own, which locks it. Clear it to go back to what was rolled.
-- **Weapons and armour** come from the profession. Most people are commoners with fists, a dagger, a club or a quarterstaff, and no armour. The AC and attacks in the stat block follow what they have, and so does anything you type, such as "a trident".
+- **Weapons and armour** come from the profession. Most people are commoners with fists, a dagger, a club or a quarterstaff, and no armour, but one in five has something better. The AC and attacks in the stat block follow what they have, and so does anything you type, such as "a trident".
+- **Magic**: about one person in five knows a spell or two. It isn't in the first impression, and the stat block has what each one does.
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
@@ -60,7 +61,7 @@ For example, `/api/v1/npcs?mood=smug&ancestry=gnome&origin=harbour-ship`. Anythi
 | Option | What it is |
 | --- | --- |
 | `ancestry`, `pronouns`, `age`, `origin`, `trade`, `mood`, `disposition`, `power` | Chosen from a list |
-| `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `weapons`, `armour`, `languages`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `carries` | Your own text, up to 200 characters (64 for a name) |
+| `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `weapons`, `armour`, `magic`, `languages`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
 
@@ -75,7 +76,7 @@ Everything is in `public/npcs/library/`. Add an entry and reload. Restart the se
 - `trades.js`: kinds of work. Each decides what somebody is busy with and carries.
 - `drives.js`: a want, a secret and a fear that make one story. They shouldn't assume a side, or a job for the party.
 - `looks.js`: height, build, years, face, eyes, hair, clothes, cleanliness, smell and what stands out. Heights and lifespans are set for each ancestry, and some clothes and smells for each trade.
-- `gear.js`: weapons, armour and languages. `fighters` lists the professions that get more than simple gear, with their three stat blocks. Use the rules' names for weapons and armour, as `public/equip.js` looks for them to work out the AC and attacks.
+- `gear.js`: weapons, armour, magic and languages. A new spell also needs its effect in `public/spells.js`. `fighters` lists the professions that get more than simple gear, with their three stat blocks. Use the rules' names for weapons and armour, as `public/equip.js` looks for them to work out the AC and attacks.
 - `details.js`: what anybody might be doing, why they are here, voices, habits and the rest. `ages` limits an entry to those ages.
 
 Write `{{they}}`, `{{their}}` and so on for whoever it is about. For a new stat block, add it to `gear.js` and run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).

@@ -20,7 +20,7 @@ export const TEXTS = {
   reason: 'Why here', knows: 'Knows', offers: 'Can offer', carries: 'Carries',
 };
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
-export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'place', 'mood', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
+export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'place', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
 const byId = (list, id) => list.find((entry) => entry.id === id);
 const textOf = (entry) => entry.text ?? entry.name ?? entry;
@@ -77,7 +77,9 @@ export function rollNpc(params = {}) {
   const job = type ? { name: type.name.toLowerCase(), trade: byId(trades, params.trade ?? type.trade) }
     : (role.id !== 'patron' && choose('occupation', local, wanted)) || choose('occupation', everywhere, wanted);
   const trade = byId(trades, params.trade) ?? known?.trade ?? job.trade;
-  const power = byId(people.powers, params.power ?? role.power);
+  // Decided by the role, until it is rolled again.
+  const usual = people.powers.findIndex(({ id }) => id === role.power);
+  const power = byId(people.powers, params.power) ?? people.powers[(usual + (rerolls.power ?? 0)) % people.powers.length];
 
   const named = (lists, key) => (pronouns.id === 'they' ? ['she', 'he', 'any'] : [pronouns.id, 'any']).flatMap((who) => share(`${key}:${who}`, lists[who]));
   const heritage = ancestry.from ? ancestry.from.map((id) => byId(ancestries, id)) : [ancestry];

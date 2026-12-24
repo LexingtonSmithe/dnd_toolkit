@@ -42,10 +42,13 @@ const guide = generateNpc({ occupation: 'mountain guide', origin: 'swamp', want:
 
 `statblock` is only the name of a stat block. The blocks are in `public/statblocks.js`, outside the folder. `blockFor` in `public/equip.js` gives the whole one, with their own gear, and the API uses that.
 
-## Host it on Cloudflare Pages
+## Hosting
 
-- Build command: none
-- Build output directory: `public`
+Live at **https://rapid-npc-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder, using Rewind TV's copy of wrangler:
+
+```powershell
+& "..\Splunk\web\node_modules\.bin\wrangler.cmd" deploy
+```
 
 Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
 

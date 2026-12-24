@@ -1,0 +1,41 @@
+/* Only what is particular to encounters. The shared look is in kit/kit.css. */
+.group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
+
+/* What is asked for */
+#sheet header { grid-template-columns: minmax(0, 1fr); gap: 1rem; min-height: 0; }
+.asked { display: grid; grid-template-columns: 1fr 1fr 1.4fr 3fr 3fr; gap: 0.6rem; }
+.asked select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.levels { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+
+.stack { display: grid; gap: 0.7rem; align-content: start; }
+.lead b, .rating b, .statblock b { font-weight: 750; letter-spacing: 0.05em; }
+
+.rating b { font-size: 1.25em; }
+.enemies td { vertical-align: middle; }
+.enemies :is(th, td):nth-child(2) { width: 100%; }
+.count { display: flex; align-items: center; gap: 0.15rem; }
+.count b { min-width: 1.6em; text-align: center; }
+.count .bracketed { margin: 0; }
+.count button:disabled { visibility: hidden; }
+.change { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.change select { flex: 1; min-width: 11rem; }
+.change .bracketed { margin: 0; }
+.change .lock { width: auto; }
+
+/* Anything that can be rolled */
+.dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.together { white-space: nowrap; }
+
+/* Stat blocks */
+.statblock > p { margin-bottom: 0.7rem; }
+.vitals, .abilities { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.vitals { font-size: 1.25em; }
+.abilities { margin-bottom: 0.7rem; font-size: 0.85em; }
+:is(.vitals, .abilities) div { display: flex; gap: 0.4em; }
+:is(.vitals, .abilities) dt { font-weight: 750; letter-spacing: 0.05em; }
+.columns { columns: 2; column-gap: 2.5rem; }
+.columns > * { margin-bottom: 0.6rem; }
+.columns > :last-child { margin-bottom: 0; }
+.columns .group { margin-bottom: 0.4rem; }
+.entry { white-space: pre-line; }
+.entries, .lines { break-inside: avoid; }

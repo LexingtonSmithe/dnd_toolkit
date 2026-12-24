@@ -1,0 +1,14 @@
+/* The same as kit/sheet.css, for what is particular to encounters. */
+@media screen and (max-width: 700px) {
+  .columns { columns: 1; }
+}
+@media screen and (max-width: 600px) {
+  .asked:not(.levels) { grid-template-columns: 1fr 1fr; }
+  .asked:not(.levels) > :nth-child(n + 4) { grid-column: 1 / -1; }
+}
+@media print {
+  .entry { break-inside: avoid; }
+  .change { display: none; }
+  select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
+  .dice { text-decoration: none; font-weight: inherit; }
+}

@@ -1,11 +1,11 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { aims, creatures, factions, generateEncounter, hazards, places, plural, spokenGroup, starts, twists } from '../public/encounters/encounter.js';
+import { creatures, factions, generateEncounter, plural } from '../public/encounters/encounter.js';
 import { BUDGETS, CR_XP } from '../public/encounters/library/levels.js';
 import { isTooStrong, limits, rate, totalXp } from '../public/encounters/balance.js';
 import { ParamError, parseEncounter } from '../public/encounters/params.js';
-import { toMarkdown } from '../public/markdown.js';
+import { partyText, toMarkdown } from '../public/markdown.js';
 import { createServer } from '../src/server.js';
 
 const server = createServer();
@@ -31,17 +31,30 @@ test('a fight is as hard as was asked for, for every party', () => {
   }
 });
 
-test('a group of enemies that was asked for makes the right fight, or says why not', () => {
-  for (const { id } of factions) for (const level of LEVELS) for (const danger of DANGERS) {
-    const e = make({ faction: id, level, danger, seed: 'a' });
-    assert.equal(e.faction.id, id);
-    assert.ok(e.enemies.length, id);
-    if (e.balance.rating.id !== danger) assert.ok(e.notes.some((note) => note.includes('nearest')), `${id} ${level} ${danger}`);
+test('a party can be of mixed levels', () => {
+  for (const levels of [[1, 1, 1, 2], [3, 5], [4, 4, 5, 6, 6], [1, 20], [2, 9, 14]]) for (const danger of DANGERS) for (const seed of ['a', 'b', 'c']) {
+    const e = make({ levels: levels.join(), danger, seed });
+    assert.deepEqual(e.party, { partySize: levels.length, levels });
+    assert.equal(e.balance.rating.id, danger, `${levels} ${danger}: ${e.group}`);
+    assert.ok(size(e) <= Math.max(3, levels.length * 2));
+    const tooStrong = e.enemies.some(({ cr }) => isTooStrong(cr, Math.min(...levels)));
+    assert.equal(e.notes.some((note) => note.includes('hits very hard')), tooStrong, e.group);
   }
+  // Nothing that is fair to seven level 1s is hard for them and a level 20.
+  const far = make({ levels: '20,1,1,1,1,1,1,1', danger: 'high', seed: 'a' });
+  assert.ok(far.balance.rating.id !== 'high' && far.notes.some((note) => note.includes('nearest')), far.group);
+  // The budget is what each of them brings.
+  assert.deepEqual(limits([1, 3], 2), { low: 200, moderate: 300, high: 500, deadly: 650 });
+  // All the same level is the same as saying it once, and then the other two don't matter.
+  assert.deepEqual(make({ levels: '5,5,5', level: 9, partySize: 8, seed: 'a' }), make({ level: 5, partySize: 3, seed: 'a' }));
+  assert.equal(partyText(make({ levels: '2,3,5' })), '3 at levels 2, 3 and 5');
+  assert.equal(partyText(make({ levels: '4,4' })), '2 at level 4');
 });
 
 test('a mix that was asked for is the mix that comes up', () => {
   for (const mix of ['leader', 'few', 'horde', 'solo']) for (const e of many(60, { mix, level: 5 })) assert.equal(e.mix.id, mix, e.group);
+  // Or it says why not: this is more than one enemy should be at this level.
+  for (const e of many(20, { mix: 'solo', level: 5, danger: 'deadly' })) assert.ok(e.mix.id !== 'solo' && e.balance.rating.id === 'deadly' && e.notes.some((note) => note.includes('One big enemy')), e.group);
   for (const e of many(60, { mix: 'solo', level: 5 })) assert.equal(size(e), 1);
 });
 
@@ -55,11 +68,11 @@ test('the rating matches the budgets', () => {
 });
 
 test('enemies chosen by hand are used exactly, and rated', () => {
-  const e = make({ enemies: 'goblin:4,ogre:1', faction: 'goblins', seed: 'a', danger: 'low' });
+  const e = make({ enemies: 'goblin:4,ogre:1', seed: 'a', danger: 'low' });
   assert.deepEqual(e.enemies.map(({ id, count }) => [id, count]), [['goblin', 4], ['ogre', 1]]);
   assert.equal(e.balance.xp, 650);
   assert.equal(e.balance.rating.id, 'moderate');
-  assert.ok(e.title.startsWith('Goblins '));
+  assert.equal(e.title, 'Goblins and Ogre');
   for (const { change, danger } of e.balance.adjustments) {
     assert.equal(rate(650 + change * 50, 3, 4).id, danger.id);
     assert.equal(rate(650 + (change - Math.sign(change)) * 50, 3, 4).id, 'moderate');
@@ -74,78 +87,53 @@ test('enemies chosen by hand are used exactly, and rated', () => {
   assert.equal(make({ level: 1, enemies: 'vampire:3' }).balance.rating.id, 'overwhelming');
 });
 
-test('the same seed gives the same fight, and locking what came up changes nothing', () => {
+test('the same seed gives the same fight, and locking its enemies keeps them', () => {
   for (const e of many(80)) {
     assert.deepEqual(make({ seed: e.seed }), e);
-    const picks = { start: e.start.id, aim: e.aim.id, twist: e.twist.id, hazard: e.hazard.id };
-    for (const [key, value] of Object.entries(picks)) assert.deepEqual(make({ seed: e.seed, [key]: value }), e, key);
-    const { enemies, group } = make({ seed: e.seed, place: e.place.id, faction: e.faction.id });
-    assert.equal(group, e.group);
-    assert.deepEqual(enemies, e.enemies);
+    const locked = make({ seed: e.seed, enemies: e.enemies.map(({ id, count }) => `${id}:${count}`).join() });
+    assert.deepEqual({ ...locked, custom: false }, e);
   }
 });
 
-test('rolling one part again leaves the enemies alone', () => {
-  for (const part of ['start', 'aim', 'twist', 'hazard']) for (const e of many(30)) {
-    const again = make({ seed: e.seed, rerolls: `${part}:1` });
-    assert.equal(again.group, e.group);
-    assert.equal(again.place.id, e.place.id);
-  }
-});
-
-test('everything suits who is there and where it is', () => {
+test('enemies belong together, and none of them need water', () => {
+  const groups = new Set();
   for (const e of many(1500)) {
-    const place = places.find((p) => p.id === e.place.id);
-    const faction = factions.find((f) => f.id === e.faction.id);
-    const hazard = hazards.find((h) => h.id === e.hazard.id);
-    assert.ok(!faction.only || faction.only.includes(place.id));
-    if (!place.deep) assert.ok(e.enemies.every(({ id }) => !creatures.get(id).swims), e.title);
-    if (hazard.id !== 'none') assert.ok(place.hazards.includes(hazard.id) && (!hazard.outdoors || place.outdoors), e.title);
-    const talks = !faction.mindless && e.enemies.some(({ id }) => creatures.get(id).talks);
-    for (const [list, { id }] of [[starts, e.start], [aims, e.aim], [twists, e.twist]]) {
-      const entry = list.find((x) => x.id === id);
-      if (entry.wits) assert.ok(talks, `${id}: ${e.group}`);
-      if (entry.group) assert.ok(size(e) > 2, `${id}: ${e.group}`);
-      if (entry.indoors) assert.ok(!place.outdoors, id);
-      if (entry.drop) assert.ok(place.drop, id);
-      assert.ok(!entry.notFor?.includes(faction.id), id);
-    }
-    // Nobody sees an ambush, and everybody else is read out and underlined.
-    const facts = e.readAloudParts.flat().filter((part) => part.fact).map((part) => part.text);
-    assert.equal(facts.includes(spokenGroup(e.enemies)), e.start.id !== 'ambush');
-    assert.doesNotMatch(toMarkdown(e), /\{\{|\[\[|\]\]|undefined|\[\w+\]/, e.title);
+    const { members } = factions.find((f) => f.id === e.faction.id);
+    assert.ok(e.enemies.every(({ name }) => members.some((m) => m.name === name)), e.group);
+    assert.ok(e.enemies.every(({ id }) => !creatures.get(id).swims), e.group);
+    assert.doesNotMatch(toMarkdown(e), /undefined|\[\w+\]/, e.title);
+    groups.add(e.faction.id);
   }
+  assert.ok(groups.size > factions.length * 0.8, `only ${groups.size} groups come up`);
+});
+
+test('there is nothing about the place or the story, and old links still work', () => {
+  const old = make({ seed: 'a', faction: 'goblins', place: 'rooftops', start: 'ambush', aim: 'x', twist: 'fire', hazard: 'fog', rerolls: 'start:1,enemies:2' });
+  assert.deepEqual(old, make({ seed: 'a' }));
+  for (const key of ['place', 'start', 'aim', 'twist', 'hazard', 'readAloud']) assert.ok(!Object.hasOwn(old, key), key);
 });
 
 test('the library holds together', () => {
-  for (const list of [starts, aims, twists, hazards, places, factions]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
+  assert.equal(new Set(factions.map((e) => e.id)).size, factions.length);
   for (const { members } of factions) for (const { name } of members) {
     const creature = [...creatures.values()].find((c) => c.name === name);
     assert.ok(creature.description && creature.statblock && CR_XP[creature.cr], name);
-  }
-  for (const place of places) {
-    for (const id of place.hazards) assert.ok(hazards.some((h) => h.id === id), `${place.id}: ${id}`);
-    for (const { name } of place.features) {
-      // In the same words, or near enough: "a stone gallery" is the raised gallery.
-      const words = name.toLowerCase().replace(/^the /, '').split(' ');
-      assert.ok(words.some((word) => place.scene.toLowerCase().includes(word)), `${place.id}: ${name}`);
-    }
   }
   assert.deepEqual(['Wolf', 'Knife in the Dark', 'Swarm of Rats', 'Mummy', 'Lizardfolk', 'Green Hag'].map(plural), ['Wolves', 'Knives in the Dark', 'Swarms of Rats', 'Mummies', 'Lizardfolk', 'Green Hags']);
   assert.equal(totalXp([{ cr: '1/4', count: 4 }]), 200);
 });
 
 test('bad options are named', () => {
-  for (const [key, value] of [['level', 21], ['level', '3.5'], ['partySize', 0], ['danger', 'silly'], ['enemies', 'goblin'], ['enemies', 'nobody:2'], ['enemies', 'goblin:0'], ['enemies', 'goblin:1,goblin:2'], ['rerolls', 'nothing:1'], ['seed', '<b>'], ['nonsense', 'x'], ['constructor', 'x'], ['title', { a: 1 }]]) {
+  for (const [key, value] of [['level', 21], ['level', '3.5'], ['partySize', 0], ['danger', 'silly'], ['enemies', 'goblin'], ['enemies', 'nobody:2'], ['enemies', 'goblin:0'], ['enemies', 'goblin:1,goblin:2'], ['levels', '3,21'], ['levels', '3,,4'], ['levels', '1,1,1,1,1,1,1,1,1'], ['mix', 'silly'], ['seed', '<b>'], ['nonsense', 'x'], ['constructor', 'x'], ['title', { a: 1 }]]) {
     assert.throws(() => parseEncounter({ [key]: value }), (error) => error instanceof ParamError && Object.hasOwn(error.fields, key), `${key}=${value}`);
   }
-  assert.equal(parseEncounter({ faction: 'random', level: '' }).level, 3);
+  assert.equal(parseEncounter({ mix: 'random', level: '' }).level, 3);
 });
 
 test('the Markdown has everything', () => {
-  const e = make({ seed: 'a', twist: 'fire', hazard: 'fog' });
+  const e = make({ seed: 'a' });
   const text = toMarkdown(e);
-  for (const part of [e.title, e.start.text, e.aim.text, e.twist.text, e.hazard.text, e.group, e.attribution, ...e.enemies.map((m) => m.description)]) assert.ok(text.includes(part), part);
+  for (const part of [e.title, partyText(e), e.faction.style, e.group, e.attribution, ...e.enemies.map((m) => m.description)]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /undefined|null|\[object/);
 });
 
@@ -157,8 +145,9 @@ test('the API', async () => {
   const post = (body, type = 'application/json') => get('/api/v1/encounters', { method: 'POST', headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   const { status, body } = await get('/api/v1/encounters?level=7&partySize=5&danger=high&seed=a');
   assert.equal(status, 200);
-  assert.deepEqual([body.party, body.balance.rating.id], [{ level: 7, partySize: 5 }, 'high']);
+  assert.deepEqual([body.party, body.balance.rating.id], [{ partySize: 5, levels: [7, 7, 7, 7, 7] }, 'high']);
   assert.deepEqual((await post({ level: 7, partySize: 5, danger: 'high', seed: 'a' })).body, body);
+  assert.deepEqual((await get('/api/v1/encounters?levels=3,3,5')).body.party, { partySize: 3, levels: [3, 3, 5] });
   assert.ok((await get('/api/v1/encounters?level=99')).body.error.fields.level);
   assert.equal((await get('/api/v1/encounters?level=99')).status, 400);
   assert.equal((await post('{oops')).status, 400);

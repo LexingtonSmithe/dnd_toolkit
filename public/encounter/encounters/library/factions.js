@@ -1,6 +1,6 @@
 // Who the party is up against.
 // `block` names the open-rules stat block, where it differs from the name. `mindless` groups can't be bribed, tricked or questioned. `beast` means a villain would command it, not be it.
-// `only` lists the places a group is found in, unless it is asked for. Anything that `swims` needs deep water, so it stays out of fights anywhere else.
+// Anything that `swims` can only fight in water, so it never comes up by itself, but can be added. `only` is for Rapid One-Shot Maker: the settings a group is found in.
 export default [
   { id: 'goblins', name: 'Goblins', style: 'Shoot, then hide. They run the moment they are outnumbered, and come back with friends.', members: [
     { name: 'Goblin' }, { name: 'Wolf' }, { name: 'Worg' }, { name: 'Bugbear' }, { name: 'Ogre' },

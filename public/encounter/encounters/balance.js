@@ -15,9 +15,12 @@ export const mixes = [
   { id: 'solo', name: 'One big enemy' },
 ];
 
+// Wherever there is a `level` below, it is one level for the whole party, or a list with the level of each of them.
+const levelsOf = (level, partySize) => (Array.isArray(level) ? level : Array(partySize).fill(level));
+
 /** The most XP that still counts as each danger. "Deadly" is a house rule: 1.3 times a hard fight. */
 export function limits(level, partySize) {
-  const [low, moderate, high] = BUDGETS[level].map((xp) => xp * partySize);
+  const [low, moderate, high] = [0, 1, 2].map((i) => levelsOf(level, partySize).reduce((sum, one) => sum + BUDGETS[one][i], 0));
   return { low, moderate, high, deadly: Math.round(high * 1.3) };
 }
 

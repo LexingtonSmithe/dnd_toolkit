@@ -1,22 +1,23 @@
 // What the sheet says about a fight, and the Markdown download.
-import { plural } from './encounters/encounter.js';
+import { plural, together } from './encounters/encounter.js';
 import { abilities, details, signed, vitals } from './stats.js';
 
 const number = (n) => n.toLocaleString('en-GB');
 export const balanceText = ({ balance }) => balance.rating.name.toLowerCase();
 export const xpText = ({ balance: { xp, xpEach }, party }) => `Worth ${number(xp)} XP${party.partySize > 1 ? `, or ${number(xpEach)} each` : ''}.`;
 
+/** Such as "4 at level 3", or "3 at levels 2, 3 and 5". */
+export function partyText({ party: { partySize, levels } }) {
+  return `${partySize} at ${new Set(levels).size === 1 ? `level ${levels[0]}` : `levels ${together(levels)}`}`;
+}
+
 /** Everything for the DM, as [label, text]. */
-export function fightLines({ faction, start, aim, twist, hazard, place, balance, notes }) {
+export function fightLines({ faction, balance, notes }) {
   const adjust = balance.adjustments.map(({ change, name, danger }) => {
     const n = Math.abs(change);
     return `${n} ${change < 0 ? 'fewer' : 'more'} ${n === 1 ? name : plural(name)} makes it ${danger.name.toLowerCase()}`;
   });
-  return {
-    balance: [...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])],
-    running: [[start.name, start.text], ['Tactics', faction.style], ['What they want', aim.text], ...(twist.text ? [[`Twist, ${twist.name.toLowerCase()}`, twist.text]] : [])],
-    place: [...place.features.map(({ name, text }) => [name, text]), ...(hazard.text ? [[`Hazard, ${hazard.name.toLowerCase()}`, hazard.text]] : [])],
-  };
+  return [['Tactics', faction.style], ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
 }
 
 const lead = ([label, text]) => (label ? `**${label}:** ${text}` : text);
@@ -33,14 +34,10 @@ function statBlock({ name: title, description, statblock: b }) {
 }
 
 export function toMarkdown(fight) {
-  const { balance, running, place } = fightLines(fight);
   return `${[
     `# ${fight.title}`,
-    `${fight.balance.rating.name} for ${fight.party.partySize} at level ${fight.party.level}. ${xpText(fight)}`,
-    '## Read aloud', fight.readAloud.split('\n').map((text) => `> ${text}`.trimEnd()).join('\n'),
-    '## Enemies', `${fight.group}.`, ...balance.map(lead),
-    '## Running the fight', ...running.map(lead),
-    '## Use the place', ...place.map(lead),
+    `${fight.balance.rating.name} for ${partyText(fight)}. ${xpText(fight)}`,
+    '## Enemies', `${fight.group}.`, ...fightLines(fight).map(lead),
     ...fight.enemies.flatMap(statBlock),
     '---', fight.attribution,
   ].join('\n\n')}\n`;

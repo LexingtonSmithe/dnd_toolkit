@@ -3,34 +3,28 @@ import {
   bracketButton, copyLink, createSaved, el, saveFile, say, section, setupMenu, setupMode, setupShortcuts, titleField,
 } from './kit/kit.js';
 import { creatures, factions, generateEncounter, membersOf, plural } from './encounters/encounter.js';
-import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, SCHEMA } from './encounters/params.js';
+import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
 import { rich } from './dice.js';
 import { statBlock } from './statblock.js';
-import { balanceText, fightLines, toMarkdown, xpText } from './markdown.js';
+import { balanceText, fightLines, partyText, toMarkdown, xpText } from './markdown.js';
 import { closePrint, isPrinting, openPrint } from './kit/print.js';
 import { printLayout } from './layout.js';
 
-const PARTY = ['level', 'partySize', 'danger'];
-const ROWS = ['faction', 'mix', 'place', 'hazard', 'start', 'aim', 'twist'];
+const MIXED = 'mixed'; // in the list of levels, for a party that isn't all the same
 const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
 const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
 const PRINT_HASH = '#print';
 
 const sheet = document.getElementById('sheet');
 let fight; // the one on screen
-let kept = {}; // the party, and whatever is locked, as in the address
-let rerolls = {}; // how many times each part has been rolled again
+let kept = {}; // what was asked for, as in the address
 
 // ---------- What is kept ----------
 
-function readKept(seed) {
-  const again = Object.entries(rerolls).map((pair) => pair.join(':')).join(',');
-  return Object.fromEntries(Object.entries({ seed, ...kept, rerolls: again }).filter(([key, value]) => value && value !== String(SCHEMA[key].fallback)));
-}
+const readKept = (seed) => Object.fromEntries(Object.entries({ seed, ...kept }).filter(([key, value]) => value && value !== String(SCHEMA[key].fallback)));
 
-function setKept({ seed: _seed, rerolls: again = '', ...rest }) {
+function setKept({ seed: _seed, ...rest }) {
   kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value && value !== 'random'));
-  rerolls = Object.fromEntries(again.split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
 }
 
 /** Goes back to enemies that are rolled. */
@@ -69,7 +63,7 @@ function openAddress() {
 }
 
 function showFromAddress() {
-  const query = Object.fromEntries(new URLSearchParams(location.search));
+  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)));
   setKept(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -77,63 +71,60 @@ function showFromAddress() {
   show({}, { replace: true, message: () => `That link didn’t work (${reason.replace(/\.$/, '')}), so here’s a new fight.` });
 }
 
-/** Rolls a part until it changes, as the next one in the list may not suit this fight. */
-function reroll(part) {
-  delete kept[part];
-  if (['faction', 'mix', 'enemies'].includes(part)) unlockEnemies();
-  const shown = (one) => JSON.stringify(part === 'enemies' ? one.enemies : one[part].id);
-  const before = shown(fight);
-  for (let i = 0; i < 50; i++) {
-    rerolls[part] = ((rerolls[part] ?? 0) + 1) % 1000;
-    if (shown(generateEncounter(parseEncounter(readKept(fight.seed)))) !== before) return true;
-  }
-  return false;
+// ---------- What is asked for ----------
+
+const range = ({ min, max }) => Array.from({ length: max - min + 1 }, (_, i) => new Option(min + i, min + i));
+function rated() {
+  if (fight.custom) return `Your enemies are now ${balanceText(fight)}.`;
+  const isOther = kept.mix && kept.mix !== fight.mix.id;
+  return `${isOther ? `That mix can’t make a fight of this size, so here is ${fight.mix.name.toLowerCase()}. ` : ''}${begins()}`;
 }
 
-function options(key) {
-  const { type, min, max, options: list } = SCHEMA[key];
-  return type === 'integer' ? Array.from({ length: max - min + 1 }, (_, i) => new Option(min + i, min + i)) : list.map(({ id, name }) => new Option(name, id));
-}
-
-function partyField(key) {
-  const select = el('select', { 'aria-label': SCHEMA[key].label }, ...options(key));
-  select.dataset.party = key;
-  select.value = key === 'danger' ? fight.danger.id : fight.party[key];
+function field(id, label, options, value, onChange) {
+  const select = el('select', { id, 'aria-label': label }, ...options);
+  select.value = value;
   select.addEventListener('change', () => {
-    kept[key] = select.value;
-    // Asking for another danger is asking for other enemies.
-    if (key === 'danger') unlockEnemies();
-    update(() => (fight.custom ? `Your enemies are now ${balanceText(fight)}.` : begins()), `[data-party="${key}"]`);
+    onChange(select.value);
+    update(rated, `#${id}`);
   });
-  return el('div', {}, el('dt', { textContent: SCHEMA[key].label }), el('dd', {}, select));
+  return el('div', {}, el('dt', { textContent: label }), el('dd', {}, select));
 }
 
-/** Something about the fight: choose it from the list, roll it again, or keep it for the next one. */
-function row(key) {
-  const { label } = SCHEMA[key];
-  const now = () => fight[key].name;
-  const locked = Object.hasOwn(kept, key);
-  const select = el('select', { 'aria-label': label }, ...options(key));
-  select.dataset.choose = key;
-  select.value = fight[key].id;
-  select.addEventListener('change', () => {
-    kept[key] = select.value;
-    if (key === 'faction' || key === 'mix') unlockEnemies();
-    update(() => (fight[key].id === kept[key] ? `${label}: ${now()}. Locked.` : `These enemies can’t do that in a fight of this size. ${label}: ${now()}.`), `[data-choose="${key}"]`);
-  });
-  const again = bracketButton('New', () => {
-    const changed = reroll(key);
-    update(() => (changed ? `${label}: ${now()}.` : `Nothing else would suit this fight. ${label}: ${now()}.`), `[data-new="${key}"]`);
-  }, { 'aria-label': `New ${label.toLowerCase()}` });
-  again.dataset.new = key;
-  const lock = el('button', { type: 'button', className: 'lock', textContent: locked ? 'Locked' : 'Lock', 'aria-label': `Lock ${label.toLowerCase()}`, 'aria-pressed': locked });
-  lock.dataset.lock = key;
-  lock.addEventListener('click', () => {
-    if (locked) delete kept[key];
-    else kept[key] = fight[key].id;
-    update(locked ? `Unlocked ${label.toLowerCase()}.` : `Locked ${label.toLowerCase()}: ${now()}. Generate to change the rest.`, `[data-lock="${key}"]`);
-  });
-  return el('div', {}, el('dt', { textContent: label }), el('dd', {}, select, again, lock));
+function setLevels(levels) {
+  delete kept.level;
+  delete kept.partySize;
+  kept.levels = levels.join(',');
+}
+
+function choices() {
+  const { levels, partySize } = fight.party;
+  const isMixed = Object.hasOwn(kept, 'levels');
+  // Asking for another danger or mix is asking for other enemies.
+  const choose = (key) => (value) => {
+    unlockEnemies();
+    if (value) kept[key] = value;
+    else delete kept[key];
+  };
+  const named = (key) => SCHEMA[key].options.map(({ id, name }) => new Option(name, id));
+  return [
+    el('dl', { className: 'asked' },
+      field('party-size', SCHEMA.partySize.label, range(SCHEMA.partySize), partySize, (value) => {
+        // Anybody new is the same level as the last one.
+        if (isMixed) setLevels(Array.from({ length: Number(value) }, (_, i) => levels[i] ?? levels.at(-1)));
+        else kept.partySize = value;
+      }),
+      field('level', SCHEMA.level.label, [...range(SCHEMA.level), new Option('Mixed', MIXED)], isMixed ? MIXED : levels[0], (value) => {
+        if (value === MIXED) setLevels(levels);
+        else {
+          Object.assign(kept, { level: value, partySize: String(partySize) });
+          delete kept.levels;
+        }
+      }),
+      field('danger', SCHEMA.danger.label, named('danger'), fight.danger.id, choose('danger')),
+      field('mix', SCHEMA.mix.label, [new Option(kept.mix ? 'Any' : `Any (${fight.mix.name.toLowerCase()})`, ''), ...named('mix')], kept.mix ?? '', choose('mix'))),
+    isMixed ? el('dl', { className: 'asked levels' }, ...levels.map((level, i) => field(`level-${i + 1}`, `Player ${i + 1} level`, range(SCHEMA.level), level,
+      (value) => setLevels(levels.map((one, j) => (j === i ? value : one)))))) : null,
+  ];
 }
 
 function header() {
@@ -146,15 +137,16 @@ function header() {
         update(() => `Now called ${fight.title}.`);
       },
     })))),
-    el('dl', { className: 'party' }, ...PARTY.map(partyField)),
-    el('dl', { className: 'locks' }, ...ROWS.map(row)));
+    ...choices().filter(Boolean));
 }
 
 // ---------- The enemies ----------
 
+const enemyList = (enemies) => enemies.map(({ id, count }) => `${id}:${count}`).join(',');
+
 /** Puts exactly these in the fight, and says what that does to it. */
 function setEnemies(enemies, message, focus) {
-  kept.enemies = enemies.map(({ id, count }) => `${id}:${count}`).join(',');
+  kept.enemies = enemyList(enemies);
   update(() => `${message} Now ${balanceText(fight)}.`, focus);
 }
 
@@ -188,10 +180,6 @@ function addEnemy() {
 }
 
 function enemiesBox() {
-  const again = bracketButton('New enemies', () => {
-    const changed = reroll('enemies');
-    update(() => (changed ? begins() : 'There is no other way to make this fight.'), '#new-enemies');
-  }, { id: 'new-enemies' });
   const locked = Object.hasOwn(kept, 'enemies');
   const lock = el('button', { type: 'button', className: 'lock', id: 'lock-enemies', textContent: locked ? 'Locked' : 'Lock', 'aria-label': 'Lock these enemies', 'aria-pressed': locked });
   lock.addEventListener('click', () => {
@@ -202,27 +190,22 @@ function enemiesBox() {
   });
   const { rating } = fight.balance;
   return section('Enemies', el('div', { className: 'stack' },
-    el('p', { className: 'rating' }, el('b', { textContent: rating.name }), ` for ${fight.party.partySize} at level ${fight.party.level}. ${xpText(fight)}`),
+    el('p', { className: 'rating' }, el('b', { textContent: rating.name }), ` for ${partyText(fight)}. ${xpText(fight)}`),
     el('table', { className: 'table enemies' },
       el('thead', {}, el('tr', {}, ...['Number', 'Enemy', 'CR', 'AC', 'HP'].map((name) => el('th', { scope: 'col', textContent: name })))),
       el('tbody', {}, ...fight.enemies.map(enemyRow))),
-    el('div', { className: 'change' }, addEnemy(), again, lock),
-    ...fightLines(fight).balance.map(line)));
+    el('div', { className: 'change' }, addEnemy(), lock),
+    ...fightLines(fight).map(line)));
 }
 
 // ---------- The rest of the sheet ----------
 
 const line = ([label, text]) => el('p', { className: 'lead' }, label ? el('b', { textContent: `${label}: ` }) : null, rich(text));
-const readAloud = () => el('div', { className: 'read' }, ...fight.readAloudParts.map((parts) => el('p', {}, ...parts.map(({ text, fact }) => (fact ? el('u', { textContent: text }) : text)))));
 
 function render() {
   document.title = `${fight.title} - Rapid Encounter Maker`;
   document.getElementById('attribution').textContent = fight.attribution;
-  const { running, place } = fightLines(fight);
-  const stack = (lines) => el('div', { className: 'stack' }, ...lines.map(line));
-  sheet.replaceChildren(header(),
-    el('div', { className: 'pair' }, section('Read aloud', readAloud()), enemiesBox()),
-    el('div', { className: 'pair' }, section('Running the fight', stack(running)), section('Use the place', stack(place))),
+  sheet.replaceChildren(header(), enemiesBox(),
     ...fight.enemies.map((enemy) => statBlock(enemy.statblock, enemy.name, enemy.description)));
 }
 
@@ -249,7 +232,7 @@ document.getElementById('print-back').addEventListener('click', () => {
 
 document.getElementById('generate').addEventListener('click', () => {
   delete kept.title;
-  rerolls = {};
+  unlockEnemies();
   show(readKept(), { message: begins });
 });
 
@@ -264,8 +247,9 @@ setupMenu(document.getElementById('download'), document.getElementById('download
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 const saved = createSaved('saved-encounters');
+// Saved with its enemies, so that it is still the same fight when the library changes, or in another tool.
 document.getElementById('save').addEventListener('click', () => saved.add({
-  name: fight.title, summary: `${fight.balance.rating.name}, level ${fight.party.level}, ${fight.group}`, query: readKept(fight.seed),
+  name: fight.title, summary: `${fight.balance.rating.name} for ${partyText(fight)}, ${fight.group}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
 }));
 window.addEventListener('popstate', openAddress);
 

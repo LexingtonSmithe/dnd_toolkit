@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { generateEncounter, REROLLABLE } from '../public/encounters/encounter.js';
+import { generateEncounter } from '../public/encounters/encounter.js';
 import { describeEncounter, ParamError, parseEncounter } from '../public/encounters/params.js';
 import { openapi } from './openapi.js';
 
@@ -63,7 +63,7 @@ async function api(req, url) {
   }
   allow(req, 'GET');
   if (name === '') return { name: 'Encounter Maker API', endpoints: Object.keys(openapi.paths) };
-  if (name === 'options') return { encounters: describeEncounter(), rerollable: REROLLABLE };
+  if (name === 'options') return { encounters: describeEncounter() };
   if (name === 'openapi.json') return openapi;
   throw new HttpError(404, 'not_found', 'There is no such endpoint.');
 }

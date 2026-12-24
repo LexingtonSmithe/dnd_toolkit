@@ -1,22 +1,13 @@
 /* Only what is particular to encounters. The shared look is in kit/kit.css. */
 .group { grid-column: 1 / -1; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
 
-/* The title, the party beside it, and what can be chosen below */
-#sheet header { grid-template-columns: minmax(0, 1fr) 24rem; align-items: center; gap: 0.8rem 2.5rem; min-height: 0; }
-.party { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 0.6rem; }
-.locks { grid-column: 1 / -1; }
-.locks > :first-child { grid-column: auto; }
-.locks div { grid-template-columns: 8.5rem minmax(0, 1fr); }
-.locks select { flex: 1; min-width: 0; min-height: 0; padding-block: 0.15rem; text-overflow: ellipsis; }
-.locks dd { gap: 0.25rem; }
-.locks .bracketed { margin: 0; }
-.locks .lock { width: auto; min-width: 4.6rem; padding-inline: 0.25rem; }
+/* The title, and what is asked for below it */
+#sheet header { grid-template-columns: minmax(0, 1fr); gap: 1rem; min-height: 0; }
+.asked { display: grid; grid-template-columns: 1fr 1fr 1.5fr 3fr; gap: 0.6rem; }
+.asked select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.levels { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 
-/* Two boxes that belong together sit side by side at the same height */
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .stack { display: grid; gap: 0.7rem; align-content: start; }
-.read u { text-underline-offset: 0.2em; }
-.read p + p { margin-top: 0.7rem; }
 .lead b, .rating b, .statblock b { font-weight: 750; letter-spacing: 0.05em; }
 
 .rating b { font-size: 1.25em; }

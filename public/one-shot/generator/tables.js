@@ -47,3 +47,10 @@ export function inPlace({ outside, places = [], ...entry }, setting, room) {
 export const livesIn = (faction, setting) => !faction.only || faction.only.includes(setting);
 
 export const byId = (list, id) => list.find((entry) => entry.id === id);
+
+/** The list as { key: entries }. Object.groupBy does this too, but not before Node 21. */
+export function groupBy(list, keyOf) {
+  const groups = {};
+  for (const entry of list) (groups[keyOf(entry)] ??= []).push(entry);
+  return groups;
+}

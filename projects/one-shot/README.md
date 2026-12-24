@@ -6,7 +6,7 @@ The generator is in `public/generator/`. The site runs it in the browser, so it 
 
 ## Run it locally
 
-Needs Node 22 or later and has no dependencies.
+Needs Node 20.12 or later and has no dependencies.
 
 ```
 npm start     # http://localhost:4173 (set PORT or HOST to change)

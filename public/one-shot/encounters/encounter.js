@@ -95,7 +95,8 @@ function rollEnemies(seed, params, turns) {
   const { partySize } = params;
   const settle = (place, faction) => {
     const { members, upTo, groups } = choicesFor(faction, { ...params, place });
-    const byMix = Object.groupBy(groups, (group) => mixFor(group, partySize));
+    const byMix = {};
+    for (const group of groups) (byMix[mixFor(group, partySize)] ??= []).push(group);
     return { place, faction, members, upTo, byMix };
   };
   const works = ({ byMix }) => (params.mix ? byMix[params.mix] : Object.keys(byMix).length > 1);

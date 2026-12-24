@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTION, byId, challenges, entrances, factions, goals, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure, villains,
+  ATTRIBUTION, byId, challenges, entrances, factions, goals, groupBy, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure, villains,
 } from './tables.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
@@ -86,7 +86,7 @@ export function generateOneShot(params) {
   // One entry for a room: the one that was asked for, or the next of the right kind, in the words that suit the place.
   const choose = (room, list) => inPlace(params[`${room}Pick`]
     ? byId(list, params[`${room}Pick`])
-    : pickGrouped(seed, room, Object.groupBy(suits(list, whoIn(room), undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry, setting, { guardian: 1, challenge: 2, setback: 3 }[room] ?? 4);
+    : pickGrouped(seed, room, groupBy(suits(list, whoIn(room), undefined, setting.id), (entry) => entry.type), { pinned: params[room], first: shape[room], turn: turn(room) }).entry, setting, { guardian: 1, challenge: 2, setback: 3 }[room] ?? 4);
   const chosenSetback = choose('setback', rooms.setbacks);
   const hook = fromTable('hook', hooks.filter((h) => h.id === params.hook || h.not !== setting.id));
   const time = fromTable('time', times, (t) => !t.notFor?.includes(faction.id));

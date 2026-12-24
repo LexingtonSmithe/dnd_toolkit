@@ -62,12 +62,14 @@
   #box-spell-summary thead :nth-child(4) { display: none; }
   #box-spell-summary td:last-child { white-space: normal; }
 }
-/* On a phone, properties are left out so that each weapon fits on one line. */
+/* On a phone, properties go on a second line so that the rest of each weapon fits on one. */
 @media screen and (max-width: 600px) {
-  #box-weapons tr > :nth-child(6) { display: none; }
-  #box-weapons tr > * { padding-right: 0.4rem; }
-  #box-weapons tr > :nth-child(5) { padding-right: 0; text-align: right; }
-  #box-weapons tbody tr > * { padding-bottom: 0.3rem; }
+  #box-weapons tr { display: grid; grid-template-columns: minmax(0, 1fr) 4.1rem 1.8rem 3.6rem 2.2rem; padding-bottom: 0.3rem; }
+  #box-weapons tr > * { padding-right: 0; }
+  #box-weapons tr > :nth-child(5) { text-align: right; }
+  #box-weapons tr > :nth-child(6) { grid-column: 1 / -1; padding-left: 1rem; text-align: left; }
+  #box-weapons thead :nth-child(6) { display: none; }
+  #box-weapons .melee-or { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* Where the table is narrow, properties and damage type go on a second line. */
 @media screen and (min-width: 851px) and (max-width: 1300px) {

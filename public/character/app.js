@@ -270,9 +270,17 @@ function coinField(coin) {
     input.value = character.Money[coin];
     fit();
   };
+  let added = false; // whether the browser's history has an entry for this visit to the field
   reset();
+  input.addEventListener('focus', () => { added = false; });
   input.addEventListener('click', () => input.select());
   input.addEventListener('input', fit);
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    reset();
+    input.blur();
+  });
   input.addEventListener('change', () => {
     const count = Number(input.value); // nothing typed is none
     if (input.validity.badInput || !Number.isInteger(count) || count < 0 || count > MAX_COINS) {
@@ -280,7 +288,9 @@ function coinField(coin) {
     } else if (count !== character.Money[coin]) {
       ownMoney = COINS.map((name) => (name === coin ? count : character.Money[name])).join(',');
       // Nothing else on the sheet depends on money, and redrawing would lose a click elsewhere on it.
-      show(readForm(character.Seed), { redraw: false });
+      // Each press of an arrow key is a change, so only the first is something to go back from.
+      show(readForm(character.Seed), { replace: added, redraw: false });
+      added = true;
       say(`${coin}: ${count}.`);
     }
     reset();
@@ -424,11 +434,14 @@ function rollScores() {
 
 // Until the scores are rolled, only the weapon's own dice are known.
 function weaponTable(list) {
+  // Phones only have room for how far a weapon can be thrown. Its properties already say that it is thrown.
+  const range = (text) => (text.startsWith('Melee or ')
+    ? [el('span', { className: 'melee-or', textContent: 'Melee or ' }), text.slice('Melee or '.length)] : [text]);
   const row = (weapon) => (
     el('tbody', {},
       el('tr', {},
         el('th', { scope: 'row', textContent: weapon.Name }),
-        el('td', { textContent: weapon.Range }),
+        el('td', {}, ...range(weapon.Range)),
         el('td', { textContent: needsScores() ? UNKNOWN : signed(weapon['To Hit']) }),
         el('td', { textContent: needsScores() ? weapon.Dice : weapon.Damage }),
         el('td', {}, el('abbr', { title: weapon['Damage Type'], textContent: weapon['Damage Code'] })),

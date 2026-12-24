@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
 import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, statblock, threats, traps, treasure, villains } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
-import { villains as villainTypes } from '../public/npcs/npc.js';
+import { ancestries, people } from '../public/npcs/npc.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -35,9 +35,11 @@ test('data tables are consistent', () => {
       assert.ok(CR_XP[block.cr], `${m.name} CR ${block.cr}`);
     }
   }
-  for (const list of [factions, goals, hooks, settings, challenges, villains.plans, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
-  // The people come from the NPC maker, which has to know every setting, and every kind of villain needs a reason of its own.
-  assert.deepEqual(villains.plans.map((plan) => plan.id).sort(), villainTypes.types.map((type) => type.id).sort());
+  for (const list of [factions, goals, hooks, settings, challenges, villains.types, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
+  // Villains get their names here, so nobody from the NPC maker can share one.
+  for (const mood of villains.moods) assert.ok(people.moods.some(({ id }) => id === mood), mood);
+  const names = [...ancestries, villains.names].flatMap(({ she = [], he = [], any = [] }) => [...she, ...he, ...any]);
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) < i), []);
   for (const { items } of Object.values(levels)) {
     for (const [rarity, count] of Object.entries(items)) assert.ok(treasure[rarity].items.length > count);
   }
@@ -58,7 +60,7 @@ test('every placeholder in the library is filled in', () => {
   const each = (key, list, extra) => { for (const { id } of list) shots.push(oneShot({ [key]: id, ...extra })); };
   each('setting', settings); each('goal', goals); each('hook', hooks); each('faction', factions);
   each('guardianPick', rooms.guardianTactics); each('challengePick', challenges); each('setbackPick', rooms.setbacks);
-  each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', villains.plans);
+  each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', villains.types);
   for (let i = 0; i < 40; i++) shots.push(oneShot({ seed: `fill${i}`, rerolls: { villain: i, title: i } }));
   for (const shot of shots) assert.doesNotMatch(JSON.stringify(shot), /\{\{|\[\w+\](?!\()|undefined/);
 });
@@ -257,7 +259,7 @@ test('what people want and hide comes from the story', () => {
     const { setup, rooms } = oneShot({ seed: `own${i}`, challenge: 'roleplay' });
     const { patron, villain } = setup;
     assert.ok(stakes.some((stake) => stake.name === patron.scene.name));
-    assert.ok(villain.want.endsWith(villains.plans.find((plan) => plan.id === villain.type.id).why));
+    assert.ok(villain.want.endsWith(villains.types.find((plan) => plan.id === villain.type.id).why));
     const cast = [patron, villain, rooms[1].challenge.npc].filter(Boolean);
     // The NPC maker has its own ideas about these, which would clash with the plot.
     for (const person of cast) for (const key of ['fear', 'reason', 'past', 'knows', 'statblock']) assert.ok(!Object.hasOwn(person, key), key);

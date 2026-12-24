@@ -1,20 +1,30 @@
-// The villain's side of the story. Who they are comes from the NPC maker, in public/npcs/, and this is what the plot adds.
+// Villains. Everything else about them, such as their looks and voice, is from the NPC maker, in public/npcs/, which only makes ordinary people.
 export default {
-  // Why each kind of villain wants what the quest is about. Each follows the goal and has to suit any of them.
-  plans: [
-    { id: 'noble', why: 'so that the people who cast them out have to come and beg' },
-    { id: 'prophet', why: 'because they said it would happen, and everybody laughed' },
-    { id: 'general', why: 'because it could still win the war everyone else gave up on' },
-    { id: 'collector', why: 'in exchange for the one thing missing from their collection' },
-    { id: 'hero', why: 'in exchange for the chance to undo one terrible day' },
-    { id: 'scholar', why: 'because their teacher told them it could never be done' },
-    { id: 'parent', why: 'in exchange for getting their child back' },
-    { id: 'survivor', why: 'so that nobody can ever hurt them again' },
-    { id: 'entertainer', why: 'so that everybody finally has to watch' },
-    { id: 'cursed', why: 'in exchange for an end to their curse' },
-    { id: 'criminal', why: 'because nobody for miles would dare to refuse them after that' },
-    { id: 'servant', why: 'because their master asked them to, long ago, and never took it back' },
+  // The kinds of villain. `why` is why they want what the quest is about. It follows the goal, and has to suit any of them.
+  types: [
+    { id: 'noble', name: 'Disgraced noble', why: 'so that the people who cast them out have to come and beg' },
+    { id: 'prophet', name: 'Self-made prophet', why: 'because they said it would happen, and everybody laughed' },
+    { id: 'general', name: 'Exiled general', why: 'because it could still win the war everyone else gave up on' },
+    { id: 'collector', name: 'Collector of forbidden things', why: 'in exchange for the one thing missing from their collection' },
+    { id: 'hero', name: 'Former hero', why: 'in exchange for the chance to undo one terrible day' },
+    { id: 'scholar', name: 'Bitter scholar', why: 'because their teacher told them it could never be done' },
+    { id: 'parent', name: 'Grieving parent', why: 'in exchange for getting their child back' },
+    { id: 'survivor', name: 'Only survivor', why: 'so that nobody can ever hurt them again' },
+    { id: 'entertainer', name: 'Jealous entertainer', why: 'so that everybody finally has to watch' },
+    { id: 'cursed', name: 'Cursed immortal', why: 'in exchange for an end to their curse' },
+    { id: 'criminal', name: 'Crime lord', why: 'because nobody for miles would dare to refuse them after that' },
+    { id: 'servant', name: 'Faithful servant', why: 'because their master asked them to, long ago, and never took it back' },
   ],
+  moods: ['calm', 'smug', 'hostile', 'charming'],
+  // A villain has a name, a name and something people call them, or a title and a nickname. The scenes call everybody "they", so any of them will do.
+  names: {
+    she: ['Drusilla', 'Evandra', 'Grizel', 'Iskandra', 'Jezmira', 'Jocasta', 'Kravenna', 'Leocadia', 'Lucasta', 'Malvolia', 'Narcissa', 'Nyxara', 'Phaedra', 'Ragna', 'Ravenna', 'Seraphine', 'Tindra', 'Vashti', 'Xanthe', 'Zephrine'],
+    he: ['Azgrith', 'Balthus', 'Belloc', 'Cazimir', 'Dravik', 'Galt', 'Gharrow', 'Grimshaw', 'Hargrim', 'Kaspar', 'Korvath', 'Lazlo', 'Malachar', 'Mordaunt', 'Osric', 'Tarquin', 'Tiberon', 'Vorrick', 'Yorrick', 'Zoltan'],
+    any: ['Bol', 'Crall', 'Duskmaw', 'Ezzerin', 'Fell-Tongue', 'Hexis', 'Morwen', 'Rhaz', 'Skarn', 'Thessaly', 'Ur-Vakk', 'Ombra', 'Yssa', 'Cinder', 'Zarek', 'Aldreth', 'Anjou', 'Brakka', 'Calavere', 'Corvane', 'Eskarne', 'Fenris', 'Feverfew', 'Halcyon', 'Hemlock', 'Kethry', 'Nettle', 'Noctis', 'Octavane', 'Orsolo', 'Pandrake', 'Peregrine', 'Quorra', 'Rusk', 'Scathe', 'Sorrel', 'Strake', 'Ulthane', 'Umbriel', 'Valerian', 'Veska', 'Wormwood', 'Xerith'],
+  },
+  epithets: ['the Patient', 'the Hollow', 'the Kind', 'Nine-Fingers', 'the Unburied', 'the Well-Dressed', 'the Quiet', 'the Twice-Crowned', 'the Forgiven', 'Half-Heart', 'the Pale', 'the Punctual', 'of the Long Table', 'the Last', 'the Unthanked', 'Honey-Voice', 'the Grateful', 'the Uninvited', 'the Sleepless', 'Bone-Counter', 'the Gentle', 'the Late', 'of the Empty House', 'the Thirsty', 'the Unsmiling', 'Crow-Friend', 'the Generous', 'the Drowned', 'the Second', 'the Unfinished', 'Salt-Hand', 'the Polite', 'the Borrowed', 'of the Locked Door', 'the Merciful', 'Candle-Eater'],
+  titles: ['Lady', 'Sister', 'Mother', 'Lord', 'Brother', 'Father', 'Mister', 'Old', 'Doctor', 'Captain'],
+  nicknames: ['Tatter', 'Moth', 'Smile', 'Ash', 'Tally', 'Wick', 'Thimble', 'Marrow', 'Vinegar', 'Sixpence', 'Rag', 'Lantern', 'Needle', 'Gallows', 'Pepper', 'Velvet', 'Bones', 'Lament', 'Teeth', 'Buttons', 'Fathom', 'Mildew', 'Sorrow', 'Plum', 'Hush', 'Tallow', 'Knuckle', 'Winter', 'Mercy', 'Ribbon', 'Cobweb', 'Nightjar', 'Pocket', 'Spindle', 'Gravel', 'Whisper', 'Thorn', 'Magpie', 'Copper', 'Dregs'],
   // What the villain says as the last fight starts, turns and ends.
   speeches: [
     { start: 'You have come all this way to die. Was the view worth it?' },

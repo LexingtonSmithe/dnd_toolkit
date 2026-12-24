@@ -1,14 +1,5 @@
 // The choices. Left blank, each one is rolled.
 export default {
-  // `moods` suit the role. `asked` means never at random, only when a story asks for one.
-  roles: [
-    { id: 'patron', name: 'Quest giver', moods: ['friendly', 'worried', 'formal', 'frantic', 'angry', 'suspicious'] },
-    { id: 'ally', name: 'Ally', moods: ['friendly', 'cheerful', 'worried'] },
-    { id: 'neutral', name: 'Bystander', moods: ['wary', 'frightened', 'cheerful', 'grieving', 'suspicious'] },
-    { id: 'rival', name: 'Rival', moods: ['smug', 'formal', 'hostile'] },
-    { id: 'goon', name: 'Goon', moods: ['hostile', 'smug', 'suspicious', 'wary'] },
-    { id: 'villain', name: 'Villain', moods: ['calm', 'smug', 'hostile', 'charming'], asked: true },
-  ],
   // `they` fits any name. The words fill in {{they}}, {{their}} and so on, and {{s}} and {{es}} are the endings of verbs.
   pronouns: [
     { id: 'she', name: 'She/her', words: { they: 'she', them: 'her', their: 'her', theirs: 'hers', themself: 'herself', are: 'is', have: 'has', were: 'was', s: 's', es: 'es' } },

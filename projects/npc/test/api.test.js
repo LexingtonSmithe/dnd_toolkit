@@ -7,6 +7,7 @@ import { villainNames } from '../public/npcs/library/names.js';
 import drives from '../public/npcs/library/drives.js';
 import details from '../public/npcs/library/details.js';
 import looks from '../public/npcs/library/looks.js';
+import gear from '../public/npcs/library/gear.js';
 import { CHOICES } from '../public/npcs/params.js';
 import { ATTRIBUTION, statblock } from '../public/statblocks.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -134,7 +135,7 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
-  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
+  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'languages', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
     const next = generateNpc({ seed: 'r', rerolls: { [key]: 1 } });
     const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);
@@ -158,6 +159,30 @@ test('anybody can have any profession', () => {
   for (let i = 0; i < 50; i++) for (const { id } of people.origins) {
     const [here, there] = ['village', id].map((origin) => ({ ...generateNpc({ seed: `j${i}`, origin }), origin: null }));
     assert.deepEqual(there, here);
+  }
+});
+
+test('gear matches the stat block', () => {
+  const names = new Set(trades.flatMap((trade) => trade.blocks));
+  assert.deepEqual(Object.keys(gear.blocks).sort(), [...names].sort());
+  for (const [name, kit] of Object.entries(gear.blocks)) {
+    const { actions, armour, languages } = statblock(name);
+    const attacks = actions.filter(({ text }) => /Weapon Attack/.test(text)).map((a) => a.name.toLowerCase().replace(' bash', ''));
+    const [protection = ''] = /(?<=\().*(?=\))/.exec(armour) ?? [];
+    const parts = protection.replace('with ', '').split(', ').filter(Boolean);
+    for (const text of kit.weapons) for (const part of [...attacks, ...parts.filter((p) => p === 'shield')]) assert.match(text, new RegExp(`\\b${part}\\b`), name);
+    for (const text of kit.armour) {
+      for (const part of parts.filter((p) => p !== 'shield')) assert.ok(text.includes(part), `${name}: ${part}`);
+      assert.equal(/^none\b/.test(text), !parts.length || /mage armour|barkskin/.test(protection), name);
+    }
+    assert.equal(kit.languages, { one: 1, two: 2, four: 4, six: 6 }[/any (\w+)/.exec(languages)[1]], name);
+    assert.equal(!!kit.tongue, / plus /.test(languages), name);
+  }
+  for (const npc of many(1500)) {
+    const { hidden, weapons, languages } = gear.blocks[npc.statblock];
+    assert.ok(weapons.includes(npc.weapons));
+    assert.equal(npc.impression.includes(npc.weapons), !hidden);
+    assert.ok(npc.languages.startsWith('Common') && npc.languages.match(/[A-Z]\w+/g).length >= Math.max(2, languages), npc.languages);
   }
 });
 

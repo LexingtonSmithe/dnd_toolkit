@@ -18,5 +18,5 @@ function immunities({ immune, unaffected }) {
 
 export const details = (block) => [
   ['Speed', block.speed], ['Saves', block.saves], ['Weak to', block.vulnerable], ['Resists', list(split(block.resists, '; '))], ['Immune to', immunities(block)],
-  ['Senses', block.senses], ['Languages', block.languages],
+  ['Senses', block.senses], // languages are with their gear, as the block only says how many
 ].filter(([, value]) => value);

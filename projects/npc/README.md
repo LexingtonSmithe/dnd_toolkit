@@ -17,6 +17,7 @@ npm test
 - **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. In the windows, click the text to write your own, which locks it. Clear it to go back to what was rolled.
 - **New role** changes only the role. Rolling the mood, motive or strength again after that suits the new role.
 - **Villains** never come up at random, as they belong to a story. Links, the API and other projects can still ask for one with `role=villain`.
+- **Weapons and armour** always match the stat block. Locking either one also locks the profession and strength that it goes with.
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
@@ -61,7 +62,7 @@ For example, `/api/v1/npcs?role=rival&ancestry=gnome&origin=harbour-ship`. Anyth
 | --- | --- |
 | `role`, `ancestry`, `pronouns`, `age`, `origin`, `trade`, `mood`, `power` | Chosen from a list |
 | `type` | The kind of villain, for that role only |
-| `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `carries` | Your own text, up to 200 characters (64 for a name) |
+| `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `weapons`, `armour`, `languages`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
 | `rolledFor` | `mood:ally,drive:ally` keeps those parts as they were for another role. For `mood`, `power` and `drive` |
@@ -77,6 +78,7 @@ Everything is in `public/npcs/library/`. Add an entry and reload. Restart the se
 - `trades.js`: kinds of work. Each decides what somebody is busy with and carries, and their three stat blocks.
 - `drives.js`: a want, a secret and a fear that make one story.
 - `looks.js`: height, build, years, face, eyes, hair, clothes, cleanliness, smell and what stands out. Heights and lifespans are set for each ancestry, and some clothes and smells for each trade.
+- `gear.js`: weapons, armour and languages for each stat block. A new stat block needs an entry.
 - `details.js`: what anybody might be doing, why they are here, voices, habits and the rest. `ages` limits an entry to those ages.
 - `villains.js`: kinds of villain, and what they do and carry.
 

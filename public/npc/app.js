@@ -12,6 +12,7 @@ import { toMarkdown } from './markdown.js';
 // The rows beside the name. What they work in follows from their profession, and a villain's profession is the kind of villain.
 const rows = () => (npc.type ? ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power'] : ['role', 'ancestry', 'pronouns', 'age', 'origin', 'occupation', 'mood', 'power']);
 const NOTES_KEY = 'npc-notes';
+const GEAR = ['weapons', 'armour'];
 const DRIVE = ['want', 'secret', 'fear'];
 
 const sheet = document.getElementById('sheet');
@@ -39,10 +40,18 @@ function setKept({ seed: _seed, rerolls: again = '', rolledFor: roles = '', ...r
 function unlock(key) {
   delete kept[key];
   if (key === 'occupation') delete kept.trade; // only from an old link
+  if (['occupation', 'power', 'type'].includes(key)) GEAR.forEach((part) => delete kept[part]); // it goes with the stat block
   if (key !== 'role') return;
-  delete kept.type; // only a villain has a kind of villain
+  if (kept.type) unlock('type'); // only a villain has a kind of villain
   // The rest stays as it was. A villain is too different for that.
   if (!npc.type) rolledFor = { ...Object.fromEntries(ROLE_PARTS.map((part) => [part, npc.role.id])), ...rolledFor };
+}
+
+/** Weapons and armour are only right for one stat block, so keeping them keeps what decides it. */
+function keepText(key, text) {
+  kept[key] = text;
+  if (!GEAR.includes(key)) return;
+  Object.assign(kept, { power: npc.power.id, ...(npc.type ? { role: 'villain', type: npc.type.id } : { occupation: raw.occupation }) });
 }
 
 // ---------- Showing somebody ----------
@@ -156,7 +165,7 @@ function line(key) {
   const text = titleField({
     value: capital(npc[key]), label, max: SCHEMA[key].max,
     onChange: (typed) => {
-      if (typed) kept[key] = typed;
+      if (typed) keepText(key, typed);
       else delete kept[key];
       update(typed ? `${label} is now your kept.` : `${label}: back to what was rolled.`);
     },
@@ -165,7 +174,7 @@ function line(key) {
   pin.dataset.line = key;
   pin.addEventListener('click', () => {
     if (locked) delete kept[key];
-    else kept[key] = raw[key];
+    else keepText(key, raw[key]);
     update(`${locked ? 'Unlocked' : 'Locked'} ${label.toLowerCase()}.`, `[data-line="${key}"]`);
   });
   const again = DRIVE.includes(key) || (npc.type && key === 'past') || (key === 'years' && npc.type?.id === 'cursed') ? null
@@ -202,8 +211,7 @@ function notesBox() {
 function render() {
   document.title = `${npc.name} - Rapid NPC Maker`;
   document.getElementById('attribution').textContent = ATTRIBUTION;
-  const windows = WINDOWS.map(([title, keys]) => {
-    const wide = keys.length > 5; // long lists take the whole row, in two columns
+  const windows = WINDOWS.map(([title, keys, wide = false]) => {
     const box = section(title, el('div', { className: 'stack' },
       keys.includes('greeting') ? el('div', { className: 'read' }, ...npc.impression.split('\n\n').map((text) => el('p', { textContent: text }))) : null,
       keys.includes('voice') ? el('p', { textContent: `${npc.mood.name}. ${npc.mood.text}.` }) : null,

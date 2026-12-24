@@ -1,5 +1,5 @@
 // The options for one person, and checking them.
-import { ancestries, people, places, REROLLABLE, ROLE_PARTS, TEXTS, trades, villains } from './npc.js';
+import { ancestries, people, REROLLABLE, ROLE_PARTS, TEXTS, trades, villains } from './npc.js';
 
 const choice = (label, entries) => ({ type: 'choice', label, options: entries.map(({ id, name }) => ({ id, name })) });
 
@@ -9,7 +9,7 @@ export const CHOICES = {
   ancestry: choice('Ancestry', ancestries),
   pronouns: choice('Pronouns', people.pronouns),
   age: choice('Age', people.ages),
-  place: choice('Place', places),
+  origin: choice('Grew up', people.origins),
   trade: choice('Works in', trades),
   mood: choice('Mood', people.moods),
   power: choice('In a fight', people.powers),
@@ -40,7 +40,7 @@ function parseRerolls(raw) {
 }
 
 function parseRolledFor(raw) {
-  const pairs = raw.split(',').map((part) => part.split(':')).filter(([part]) => part !== 'occupation'); // in some older links
+  const pairs = raw.split(',').map((part) => part.split(':')).filter(([part]) => !['occupation', 'reason'].includes(part)); // in some older links
   const valid = pairs.every((pair) => pair.length === 2 && ROLE_PARTS.includes(pair[0]) && people.roles.some(({ id }) => id === pair[1]));
   return valid ? Object.fromEntries(pairs) : null;
 }

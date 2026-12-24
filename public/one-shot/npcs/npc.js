@@ -1,7 +1,6 @@
 // Makes one person. Nothing in this folder needs a page, or anything outside it, so other projects can keep a copy.
 import { newSeed, pick, shuffle } from './random.js';
 import people from './library/people.js';
-import places from './library/places.js';
 import trades from './library/trades.js';
 import villains from './library/villains.js';
 import drives from './library/drives.js';
@@ -9,7 +8,7 @@ import details from './library/details.js';
 import looks from './library/looks.js';
 import { ancestries, villainEpithets, villainNames, villainNicknames, villainTitles } from './library/names.js';
 
-export { ancestries, people, places, trades, villains };
+export { ancestries, people, trades, villains };
 
 /** The parts that are plain text. Each can be given instead of rolled. */
 export const TEXTS = {
@@ -20,12 +19,14 @@ export const TEXTS = {
   reason: 'Why here', knows: 'Knows', offers: 'Can offer', carries: 'Carries',
 };
 /** The parts that depend on the role. `rolledFor` keeps them as they were for another role, so that changing the role changes nothing else. */
-export const ROLE_PARTS = ['mood', 'power', 'drive', 'reason'];
+export const ROLE_PARTS = ['mood', 'power', 'drive'];
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
-export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'place', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
+export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'origin', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
 const byId = (list, id) => list.find((entry) => entry.id === id);
 const textOf = (entry) => entry.text ?? entry.name ?? entry;
+/** Every profession there is. Anybody can have any of them, whatever their role or origin. */
+const jobs = trades.flatMap((trade) => trade.occupations.map((job) => ({ ages: job.ages, name: textOf(job), trade })));
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const article = (text) => (/^[aeiou]/i.test(text) ? 'an' : 'a');
 const allTitles = Object.values(villainTitles).flat();
@@ -66,21 +67,16 @@ export function rollNpc(params = {}) {
   const ancestry = chosen('ancestry', ancestries);
   const pronouns = byId(people.pronouns, params.pronouns ?? choose('pronouns', ['she', 'he', 'she', 'he', 'they']));
   const age = chosen('age', people.ages);
-  const place = chosen('place', places);
+  const origin = chosen('origin', people.origins);
   const moods = params.moods ?? roleFor('mood').moods;
   const mood = chosen('mood', people.moods, ({ id }) => moods.includes(id));
   const type = villain ? chosen('type', villains.types) : null;
   const suits = (entry) => (!entry.ages || entry.ages.includes(age.id)) && !entry.not?.includes(ancestry.id);
 
-  // Anybody can have any profession, whatever their role. The local ones are in there more than once, so that they come up often enough.
-  const everywhere = trades.flatMap((trade) => trade.occupations.map((job) => ({ ages: job.ages, name: textOf(job), trade })));
-  const jobs = (occupations) => Object.entries(occupations).flatMap(([id, names]) => names.map((name) => ({ name, trade: byId(trades, id) })));
-  const local = jobs(place.occupations);
-  // One that was given brings its own trade, wherever it comes from.
-  const known = params.occupation && [...local, ...everywhere, ...places.flatMap((one) => jobs(one.occupations))].find(({ name }) => name === params.occupation);
+  const known = jobs.find(({ name }) => name === params.occupation); // one that was given brings its own trade
   const wanted = (job) => suits(job) && (!params.trade || job.trade.id === params.trade);
   const job = type ? { name: type.name.toLowerCase(), trade: byId(trades, params.trade ?? type.trade) }
-    : choose('occupation', [...Array(5).fill(local).flat(), ...everywhere], wanted);
+    : choose('occupation', jobs, wanted);
   const trade = byId(trades, params.trade) ?? known?.trade ?? job.trade;
   // Decided by the role, until it is rolled again.
   const usual = people.powers.findIndex(({ id }) => id === roleFor('power').power);
@@ -98,7 +94,6 @@ export function rollNpc(params = {}) {
   const own = drives[roleFor('drive').id] ?? [];
   const drive = choose('drive', villain ? own : [...drives.any, ...own, ...own]); // twice, so that they come up often enough
   const from = villain ? villains : trade;
-  const cares = roleFor('reason').id === 'patron'; // quest givers aren't there themselves, so theirs says why they care
   const body = looks.bodies[ancestry.id];
   const heightOf = (roll) => {
     const inches = between(body.height, roll);
@@ -129,7 +124,7 @@ export function rollNpc(params = {}) {
     want: () => drive.want,
     secret: () => drive.secret,
     fear: () => drive.fear,
-    reason: () => (villain ? place.lair : cares ? place.stake : choose('reason', place.reasons)),
+    reason: () => choose('reason', from.reasons ?? details.reasons),
     knows: () => choose('knows', villain ? villains.knows : details.knows),
     offers: () => choose('offers', from.offers),
     carries: () => choose('carries', from.carries),
@@ -142,9 +137,8 @@ export function rollNpc(params = {}) {
   const label = ({ id, name }) => ({ id, name });
   const npc = {
     seed, short: shorten(text.name), ...text,
-    role: label(role), type: type && label(type), ancestry: label(ancestry), pronouns: label(pronouns), age: label(age), place: label(place), trade: label(trade), power: label(power),
+    role: label(role), type: type && label(type), ancestry: label(ancestry), pronouns: label(pronouns), age: label(age), origin: label(origin), trade: label(trade), power: label(power),
     mood: { ...label(mood), text: render(mood.text, pronouns.words) },
-    why: cares ? 'Why they care' : TEXTS.reason,
     // Ready to read out.
     impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${text.clothes}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
     statblock: trade.blocks[people.powers.indexOf(power)],

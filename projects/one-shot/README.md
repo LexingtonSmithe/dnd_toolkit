@@ -109,7 +109,7 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 
 `public/npcs/` is a copy of the generator from Rapid NPC Maker, which is a project of its own. **Change it there, then run `npm run update-npcs`.** It looks for `rapid_npc_maker` beside this project, or give it the path: `npm run update-npcs -- path/to/rapid_npc_maker`.
 
-It returns much more than a one-shot uses. `npc` in `oneshot.js` picks out the fields to keep, and wants and secrets are always from the story here. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`. Every setting here needs a place with the same id there, and every kind of villain there needs a line in `plans` in `villains.js`.
+It returns much more than a one-shot uses. `npc` in `oneshot.js` picks out the fields to keep, and wants and secrets are always from the story here. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`. Every kind of villain there needs a line in `plans` in `villains.js`.
 
 ## Making another app like this
 

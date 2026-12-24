@@ -91,7 +91,7 @@ export function generateOneShot(params) {
   // The scenes call everybody "they", so the names can be anybody's.
   const npc = (role, slot, key, moods) => {
     const { name, short, ancestry, occupation, type, look, mood, voice, habit, ...person } = generateNpc({
-      seed, slot, role, moods, place: setting.id, pronouns: 'they', turn: turn(key), cast: { index: CAST.indexOf(slot), size: CAST.length }, ...(role === 'villain' && { type: params.villain }),
+      seed, slot, role, moods, pronouns: 'they', turn: turn(key), cast: { index: CAST.indexOf(slot), size: CAST.length }, ...(role === 'villain' && { type: params.villain }),
     });
     return { name, short, role: person.role, ancestry: ancestry.name, occupation, ...(type && { type }), look, mood, voice, habit };
   };

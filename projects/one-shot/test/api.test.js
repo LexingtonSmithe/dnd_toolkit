@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
 import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, statblock, threats, traps, treasure, villains } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
-import { places, villains as villainTypes } from '../public/npcs/npc.js';
+import { villains as villainTypes } from '../public/npcs/npc.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -37,7 +37,6 @@ test('data tables are consistent', () => {
   }
   for (const list of [factions, goals, hooks, settings, challenges, villains.plans, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
   // The people come from the NPC maker, which has to know every setting, and every kind of villain needs a reason of its own.
-  for (const { id } of settings) assert.ok(places.some((place) => place.id === id), id);
   assert.deepEqual(villains.plans.map((plan) => plan.id).sort(), villainTypes.types.map((type) => type.id).sort());
   for (const { items } of Object.values(levels)) {
     for (const [rarity, count] of Object.entries(items)) assert.ok(treasure[rarity].items.length > count);

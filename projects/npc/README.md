@@ -4,7 +4,7 @@ Generates people for D&D: who they are, how to play them, what they want and wha
 
 ## Run it locally
 
-Needs Node 22 or later and has no dependencies.
+Needs Node 20.12 or later and has no dependencies.
 
 ```
 npm start     # http://localhost:4175 (set PORT or HOST to change)

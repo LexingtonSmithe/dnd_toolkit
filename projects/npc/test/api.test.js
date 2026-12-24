@@ -66,7 +66,8 @@ test('every choice is kept, and the rest is rolled fairly', () => {
       assert.ok(npc.name && npc.look && npc.occupation, `${key} ${id}`);
     }
   }
-  const count = Object.groupBy(many(2400), (npc) => npc.ancestry.id);
+  const count = {};
+  for (const npc of many(2400)) (count[npc.ancestry.id] ??= []).push(npc);
   for (const { id } of ancestries) assert.ok(count[id].length > 120 && count[id].length < 280, `${id} ${count[id].length}`);
 });
 

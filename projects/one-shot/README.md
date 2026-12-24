@@ -78,7 +78,7 @@ Each room needs 6 by 6 squares inside a border of one, so 30 by 20 has space for
 
 #### Changing a map by hand
 
-On the page, drag a wall or a room's number to move it, click a dotted line for a wall and then a door, or click a square for a pillar and then a boulder. Walls that close off part of a room leave a void, which is solid rock indoors and has no number. A door into it makes it a numbered room. Closing off a space in solid rock digs out a new room. A wall stops one square from the edge of the map, and at the next room or house. Anything left outside the rooms is deleted, and passages are dug on to reach a room that has got smaller.
+On the page, drag a wall or a room's number to move it, click a dotted line for a wall and then a door, or click a square for a pillar and then a boulder. Indoors, the Stairs and Slope tools lay one where you drag, going downhill, and a click on one turns it round and then removes it. Walls that close off part of a room leave a void, which is solid rock indoors and has no number. A door into it makes it a numbered room. Closing off a space in solid rock digs out a new room. A wall stops one square from the edge of the map, and at the next room or house. Anything left outside the rooms is deleted, and passages are dug on to reach a room that has got smaller.
 
 Each change is one step in `edits`, joined with underscores and taken in order, up to 6,000 characters:
 
@@ -88,6 +88,9 @@ Each change is one step in `edits`, joined with underscores and taken in order, 
 | `l4.5.n` | Changes the line on that side of the square: nothing, wall, door |
 | `s4.5` | Changes what is on the square: nothing, pillar, boulder |
 | `n4.5.7.8` | Moves the number on square 4,5 to square 7,8, if that is a free square in the same room |
+| `t4.5.6.5.e` | Puts stairs on the squares from 4,5 to 6,5, going down to the east (`n`, `e`, `s` or `w`). Indoors only, on empty floor |
+| `g4.5.6.5.e` | Puts a slope there instead |
+| `c4.5` | Changes the stairs or slope on the square: turned round, then gone |
 
 Squares are counted from 0 at the top left. A step that doesn't fit the map does nothing. The edits only make sense with the same seed, size and other choices, so changing those on the page clears them.
 

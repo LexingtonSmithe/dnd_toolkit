@@ -3,11 +3,16 @@
 //   l4.5.n     changes the line on the north side of a square: nothing, wall, door
 //   s4.5       changes what stands on a square: nothing, pillar, boulder
 //   n4.5.7.8   moves the number on square 4,5 to square 7,8 of the same room
-import { inRound } from './map-lines.js';
+//   t4.5.6.5.e puts stairs on the squares from 4,5 to 6,5, going down to the east (or n, s, w)
+//   g4.5.6.5.e puts a slope there instead
+//   c4.5       changes the stairs or slope on a square: turned round, then gone
+import { inRound, roundness } from './map-lines.js';
 
-const STEP = 's\\d{1,2}\\.\\d{1,2}|n\\d{1,2}(?:\\.\\d{1,2}){3}|l\\d{1,2}\\.\\d{1,2}\\.[wn]|m\\d{1,2}\\.\\d{1,2}\\.[wn]\\.-?\\d{1,2}';
+const STEP = '[sc]\\d{1,2}\\.\\d{1,2}|[tg]\\d{1,2}(?:\\.\\d{1,2}){3}\\.[nesw]|n\\d{1,2}(?:\\.\\d{1,2}){3}|l\\d{1,2}\\.\\d{1,2}\\.[wn]|m\\d{1,2}\\.\\d{1,2}\\.[wn]\\.-?\\d{1,2}';
 export const EDITS = new RegExp(`^(?:${STEP})(?:_(?:${STEP}))*$`);
 export const SIDES = { w: 'west', n: 'north' };
+const WAYS = { n: 'north', e: 'east', s: 'south', w: 'west' };
+const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' };
 
 const keyOf = ({ x, y, side }) => `${x},${y},${side}`;
 /** The squares on each side of a line: the left or upper one, then the other. */
@@ -38,13 +43,16 @@ export function createEditor({ board, rooms, kind, entrance }) {
   const ownerOf = ([x, y]) => owner[y]?.[x];
   const allSquares = squaresIn({ x: 0, y: 0, width: board.width, height: board.height });
 
-  /** What a square is part of: '#' for rock, a house, a room with walls of its own, or 0 for passages, caves and open ground. */
+  let voids = new Set(); // rooms closed off with no way in, as they were after the last step
+
+  /** What a square is part of: '#' for rock or a void, a house, a room with walls of its own, or 0 for passages, caves and open ground. */
   const space = (square) => {
     const [x, y] = square;
     if (at(square) === '#') return '#';
     if (at(square) === 'H') return board.houses.find((h) => x >= h.x && y >= h.y && x < h.x + h.width && y < h.y + h.height);
     const room = ownerOf(square);
     if (at(square) === undefined) return null;
+    if (voids.has(room)) return '#';
     return room && (dungeon || town || room.made) ? room : 0;
   };
   const isSolid = (square) => ['#', 'H'].includes(at(square));
@@ -290,17 +298,35 @@ export function createEditor({ board, rooms, kind, entrance }) {
     }
   }
 
-  /** Clears away what no longer fits, and works out the shape of each room and where its number goes. */
-  function tidy() {
+  /** Whether the whole of a square is floor. The curved walls of a dungeon room cut across some of them. */
+  function isWhole([x, y]) {
+    const room = ownerOf([x, y]);
+    if (!dungeon || !room) return true;
+    const [right, bottom] = [room.x + room.width - 1, room.y + room.height - 1];
+    if (room.shape === 'rounded') return !((x === room.x || x === right) && (y === room.y || y === bottom));
+    if (room.shape !== 'round') return true;
+    const radius = roundness(room);
+    const off = (square, start, size) => Math.max(0, Math.abs(square + 0.5 - start - size / 2) + 0.5 - (size / 2 - radius));
+    return Math.hypot(off(x, room.x, room.width), off(y, room.y, room.height)) <= radius;
+  }
+
+  const isDivided = (squares) => squares.some((square) => squares.some((other) => Math.abs(square[0] - other[0]) + Math.abs(square[1] - other[1]) === 1 && isLine(lineBetween(square, other))));
+
+  /** Takes away stairs and slopes that no longer fit. */
+  function clearFlights() {
     for (const [name, tile] of [['stairs', '>'], ['slopes', '/']]) {
       board[name] = board[name].filter((thing) => {
         const squares = squaresIn(thing);
-        const divided = squares.some((square) => squares.some((other) => Math.abs(square[0] - other[0]) + Math.abs(square[1] - other[1]) === 1 && isLine(lineBetween(square, other))));
-        if (!divided && squares.every((square) => at(square) === tile)) return true;
+        if (!isDivided(squares) && squares.every((square) => at(square) === tile && isWhole(square))) return true;
         for (const [x, y] of squares) if (grid[y][x] === tile) grid[y][x] = '.';
         return false;
       });
     }
+  }
+
+  /** Clears away what no longer fits, and works out the shape of each room and where its number goes. */
+  function tidy() {
+    clearFlights();
     for (const [room, squares] of ownedByAll()) {
       if (!squares.length) {
         rooms.splice(rooms.indexOf(room), 1);
@@ -324,13 +350,14 @@ export function createEditor({ board, rooms, kind, entrance }) {
         }
       }
       const { label } = room;
-      if (label && ownerOf([label.x, label.y]) === room && board.isOpen(label.x, label.y)) continue;
-      const free = squares.filter(([sx, sy]) => board.isOpen(sx, sy));
+      if (label && ownerOf([label.x, label.y]) === room && isFree([label.x, label.y])) continue;
+      const free = squares.filter(isFree);
       const [cx, cy] = [x + (box.width - 1) / 2, y + (box.height - 1) / 2];
       const far = ([sx, sy]) => Math.hypot(sx - cx, sy - cy);
       const [lx, ly] = (free.length ? free : squares).reduce((best, square) => (far(square) < far(best) ? square : best));
       room.label = { x: lx, y: ly };
     }
+    clearFlights(); // again, as the rooms may have changed shape
   }
 
   // ---------- Moving walls ----------
@@ -381,20 +408,48 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return far * way;
   }
 
+  /** Gives rock to the voids beside it, so that a door can still be put in the wall. */
+  function fill(squares) {
+    const left = squares.filter(([square]) => at(square) === '#');
+    for (const [[x, y], room] of left) {
+      grid[y][x] = '.';
+      owner[y][x] = room;
+    }
+    for (const [square, room] of left) for (const beside of sides(...square)) {
+      const key = keyOf(lineBetween(square, beside));
+      doors.delete(key);
+      if (isSolid(beside) || ownerOf(beside) === room) walls.delete(key);
+      else walls.add(key);
+    }
+    // Any part of a void that has been separated from the rest is only rock.
+    for (const room of voids) {
+      const [first, ...rest] = piecesOf(owned(room)).sort((a, b) => b.length - a.length);
+      if (!first) continue;
+      for (const [x, y] of rest.flat()) {
+        grid[y][x] = '#';
+        owner[y][x] = null;
+      }
+      seal(rest.flat());
+    }
+  }
+
+  /** Sorts squares into groups that touch. */
+  function piecesOf(squares) {
+    const left = new Set(squares.map(String));
+    const pieces = [];
+    for (const start of left) {
+      const piece = [start.split(',').map(Number)];
+      left.delete(start);
+      for (const square of piece) for (const to of sides(...square)) if (left.delete(String(to))) piece.push(to);
+      pieces.push(piece);
+    }
+    return pieces;
+  }
+
   /** Whether taking these squares away would leave a room in more pieces than it is in now. */
   function splits(squares) {
     const taken = new Set(squares.map(String));
-    const pieces = (room, gone) => {
-      const left = new Set(owned(room).map(String).filter((key) => !gone.has(key)));
-      let count = 0;
-      for (const start of left) {
-        count++;
-        const queue = [start];
-        left.delete(start);
-        for (const key of queue) for (const to of sides(...key.split(',').map(Number))) if (left.delete(String(to))) queue.push(String(to));
-      }
-      return count;
-    };
+    const pieces = (room, gone) => piecesOf(owned(room).filter((square) => !gone.has(String(square)))).length;
     const losing = new Set(squares.map(space).filter((there) => rooms.includes(there)));
     return [...losing].some((room) => pieces(room, taken) > pieces(room, new Set()));
   }
@@ -411,6 +466,7 @@ export function createEditor({ board, rooms, kind, entrance }) {
     let far = Math.abs(by);
     const changes = []; // [square, the square it becomes like]
     const carried = [];
+    const filled = []; // [square, the void it joins]
     if (wall.round) {
       const mine = new Set(footprint(anchor).map(String));
       const rockSquare = [0, 0]; // the edge is always rock, apart from the way in
@@ -480,7 +536,15 @@ export function createEditor({ board, rooms, kind, entrance }) {
         const state = doors.has(keyOf(from)) ? 'door' : walls.has(keyOf(from)) ? 'wall' : pairAt(from).some(isSolid) ? null : 'open';
         carried.push({ from, to: shiftLine(from, reaches[i] * way), state });
       });
-      for (const [square, like] of changes) annex(square, like, grows);
+      for (const [square, like] of changes) {
+        // What a wall leaves behind beside a void is rock at first, so that passages can be dug through it.
+        if (!voids.has(ownerOf(like))) annex(square, like, grows);
+        else {
+          filled.push([square, ownerOf(like)]);
+          grid[square[1]][square[0]] = '#';
+          owner[square[1]][square[0]] = null;
+        }
+      }
       if (board.houses.includes(anchor)) Object.assign(anchor, resize(anchor, side, low, far * way));
     }
     const changed = changes.map(([square]) => square);
@@ -501,6 +565,7 @@ export function createEditor({ board, rooms, kind, entrance }) {
       if (dungeon && anchor) follow(anchor, before, removed);
       reconnect(before, removed);
       if (dungeon) absorb();
+      fill(filled);
     }
     tidy();
     return far * way;
@@ -627,7 +692,47 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return true;
   }
 
+  // ---------- Stairs and slopes ----------
+
+  /** The stairs or slope on a square, if any. */
+  const flightAt = (x, y) => [...board.stairs, ...board.slopes].find((thing) => space([x, y]) !== '#' && x >= thing.x && y >= thing.y && x < thing.x + thing.width && y < thing.y + thing.height) ?? null;
+
+  /** Whether stairs or a slope can fill these squares. */
+  function canLay(area) {
+    const squares = squaresIn(area);
+    return indoors && squares.every((square) => at(square) === '.' && space(square) !== '#' && isWhole(square)) && !isDivided(squares);
+  }
+
+  function lay(letter, ax, ay, bx, by, direction) {
+    const area = { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(ax - bx) + 1, height: Math.abs(ay - by) + 1 };
+    if (!canLay(area)) return false;
+    for (const [x, y] of squaresIn(area)) grid[y][x] = letter === 't' ? '>' : '/';
+    if (letter === 't') board.stairs.push({ ...area, direction, leads: 'down' });
+    else board.slopes.push({ ...area, direction });
+    tidy();
+    return true;
+  }
+
+  const turned = new Set(); // stairs and slopes that have been turned round once
+
+  function turn(x, y) {
+    const thing = flightAt(x, y);
+    if (!thing) return false;
+    if (turned.has(thing)) {
+      for (const [sx, sy] of squaresIn(thing)) grid[sy][sx] = '.';
+      tidy();
+      return true;
+    }
+    turned.add(thing);
+    if (thing.leads) thing.leads = thing.leads === 'up' ? 'down' : 'up';
+    else thing.direction = OPPOSITE[thing.direction];
+    return true;
+  }
+
   // ---------- Numbers ----------
+
+  /** Whether a number can stand on a square. */
+  const isFree = ([x, y]) => board.isOpen(x, y) && !'>/'.includes(grid[y][x]);
 
   /** The room whose number is on a square, if any. */
   const numberAt = (x, y) => rooms.find((room) => room.label.x === x && room.label.y === y && !isVoid(room)) ?? null;
@@ -635,22 +740,34 @@ export function createEditor({ board, rooms, kind, entrance }) {
   /** The free square of a room that is nearest to a point. */
   function nearestIn(room, px, py) {
     const far = ([x, y]) => Math.hypot(x + 0.5 - px, y + 0.5 - py);
-    const free = owned(room).filter(([x, y]) => board.isOpen(x, y));
+    const free = owned(room).filter(isFree);
     return free.length ? free.reduce((best, square) => (far(square) < far(best) ? square : best)) : [room.label.x, room.label.y];
   }
 
   function renumber(x, y, toX, toY) {
     const room = numberAt(x, y);
-    if (!room || (x === toX && y === toY) || ownerOf([toX, toY]) !== room || !board.isOpen(toX, toY)) return false;
+    if (!room || (x === toX && y === toY) || ownerOf([toX, toY]) !== room || !isFree([toX, toY])) return false;
     room.label = { x: toX, y: toY };
     return true;
   }
 
   /** Takes one step. Returns how far a wall moved, or whether anything changed. A step that no longer makes sense does nothing. */
   function apply(step) {
+    const result = take(step);
+    // Outdoors, a closed space is still ground.
+    if (indoors) voids = new Set(rooms.filter(isVoid));
+    return result;
+  }
+
+  function take(step) {
     const [x, y, side, by] = step.slice(1).split('.');
     const line = { x: Number(x), y: Number(y), side: SIDES[side] };
     if (step[0] === 's') return place(line.x, line.y);
+    if (step[0] === 'c') return turn(line.x, line.y);
+    if ('tg'.includes(step[0])) {
+      const [ax, ay, bx, to, way] = step.slice(1).split('.');
+      return lay(step[0], Number(ax), Number(ay), Number(bx), Number(to), WAYS[way]);
+    }
     if (step[0] === 'n') return renumber(...step.slice(1).split('.').map(Number));
     return step[0] === 'l' ? draw(line) : move(line, Number(by));
   }
@@ -688,5 +805,5 @@ export function createEditor({ board, rooms, kind, entrance }) {
     return result;
   }
 
-  return { apply, finish, wallAt, spaceAt: (x, y) => space([x, y]), isDrawn, canDraw, canPlace, numberAt, nearestIn, isDoor: (line) => doors.has(keyOf(line)), isWall: (line) => walls.has(keyOf(line)) };
+  return { apply, finish, wallAt, spaceAt: (x, y) => space([x, y]), isDrawn, canDraw, canPlace, canLay, flightAt, numberAt, nearestIn, isDoor: (line) => doors.has(keyOf(line)), isWall: (line) => walls.has(keyOf(line)) };
 }

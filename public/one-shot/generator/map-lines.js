@@ -127,9 +127,16 @@ export function pushed(x, y, { wobble, width, height, still = () => false }) {
   return fixed ? [x, y] : [x + (scatter(x, y, 1) - 0.5) * 2 * wobble, y + (scatter(x, y, 2) - 0.5) * 2 * wobble];
 }
 
-/** A loop as path data that curves round its corners, each pushed a little out of place as if by hand. */
-export function smooth(loop, scale, { wobble, width, height, still }) {
+/** A loop as path data that curves round its corners, each pushed a little out of place as if by hand. Corners of the floor that `sharp` accepts stay square. */
+export function smooth(loop, scale, { wobble, width, height, still, sharp = () => false }) {
   const points = loop.map(([x, y]) => pushed(x, y, { wobble, width, height, still }).map((n) => n * scale));
   const half = ([ax, ay], [bx, by]) => `${round((ax + bx) / 2)} ${round((ay + by) / 2)}`;
-  return `M${half(points.at(-1), points[0])}${points.map((point, i) => `Q${round(point[0])} ${round(point[1])} ${half(point, points[(i + 1) % points.length])}`).join('')}z`;
+  const isSharp = ([x, y], i) => {
+    const [[ax, ay], [bx, by]] = [loop.at(i - 1), loop[(i + 1) % loop.length]];
+    return (x - ax) * (by - y) - (y - ay) * (bx - x) > 0 && sharp(x, y);
+  };
+  return `M${half(points.at(-1), points[0])}${points.map((point, i) => {
+    const [corner, end] = [`${round(point[0])} ${round(point[1])}`, half(point, points[(i + 1) % points.length])];
+    return isSharp(loop[i], i) ? `L${corner}L${end}` : `Q${corner} ${end}`;
+  }).join('')}z`;
 }

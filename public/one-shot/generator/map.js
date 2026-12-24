@@ -14,7 +14,7 @@ const CELL = 6; // the least a room needs: up to five squares and a gap
 
 /** What each kind of map is called, how it is made, and what its squares are. */
 const KINDS = {
-  'indoors-construct': { name: 'Dungeon', build: buildDungeon, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Stairs', o: 'Pillar', '*': 'Boulder' } },
+  'indoors-construct': { name: 'Dungeon', build: buildDungeon, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Stairs', '/': 'Slope', o: 'Pillar', '*': 'Boulder' } },
   'indoors-natural': { name: 'Cave', build: buildCave, fill: '#', tiles: { '#': 'Solid rock', '.': 'Floor', '>': 'Steps', '/': 'Slope', '~': 'Water', o: 'Pillar', '*': 'Boulder' } },
   'outdoors-construct': { name: 'Town', build: buildTown, fill: '.', tiles: { ':': 'Street', '.': 'Open ground', _: 'Inside', H: 'House', O: 'Well', T: 'Tree', o: 'Pillar', '*': 'Boulder' } },
   'outdoors-natural': { name: 'Forest', build: buildForest, fill: '.', tiles: { '.': 'Open ground', T: 'Tree', '~': 'Water', '=': 'Bridge', ':': 'Road', o: 'Pillar', '*': 'Boulder', ',': 'Undergrowth' } },

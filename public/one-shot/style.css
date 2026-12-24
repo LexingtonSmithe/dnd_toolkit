@@ -25,13 +25,15 @@
 .wording textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 
 .map-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; }
+.map-tools { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.6rem; }
+.map-tools [aria-pressed="true"] { background: var(--fore); color: var(--back); }
 .map > svg { display: block; width: 100%; height: auto; max-height: 85vh; }
 .map { user-select: none; }
 .map + p { margin-top: 0.6rem; }
 /* What a click or drag would change */
 .map-mark { fill: none; stroke: var(--fore); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
 .map-mark.wall { stroke-width: 6; }
-.map-mark.square { stroke-width: 1.6; }
+.map-mark:is(.square, .lay, .flight) { stroke-width: 1.6; }
 .key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; margin-top: 0.8rem; list-style: none; }
 .key li { display: flex; align-items: center; gap: 0.5rem; }
 .key svg { flex: none; width: 1.5rem; height: 1.5rem; }

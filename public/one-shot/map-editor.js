@@ -1,14 +1,15 @@
 // Changing a map with the mouse or a finger: drag a wall or a number, click a dotted line or click a square.
+// With the stairs or slope tool, drag across the floor to lay one, or click one to change it.
 const NS = 'http://www.w3.org/2000/svg';
 const [UNIT, MARGIN] = [20, 1]; // as the map is drawn: units to a square, and squares round the outside
-const NEAR = { wall: 0.3, line: 0.18 }; // how close to a line counts as on it, in squares
+const NEAR = { wall: 0.3, line: 0.18, lay: 0.35 }; // how close to a line counts as on it, and how far to drag before anything is laid, in squares
 
 /**
  * Lets people edit the map drawn in `holder`.
- * `getEditor` gives the rules for the map on screen. `preview` shows what a step would do and returns how far it went,
+ * `getEditor` gives the rules for the map on screen, and `getTool` is 'edit', 'stairs' or 'slope'. `preview` shows what a step would do and returns how far it went,
  * `cancel` puts the map back, and `commit` keeps the step.
  */
-export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
+export function makeEditable(holder, { getEditor, getTool, preview, cancel, commit }) {
   let drag = null;
   let waiting = 0;
 
@@ -21,6 +22,12 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
   /** What is under the pointer: a wall, a line that can become one, a room's number, a square, or nothing. */
   function find([px, py]) {
     const editor = getEditor();
+    if (getTool() !== 'edit') {
+      const [x, y] = [Math.floor(px), Math.floor(py)];
+      const flight = editor.flightAt(x, y);
+      if (flight) return { type: 'flight', x: flight.x, y: flight.y, width: flight.width, height: flight.height };
+      return editor.canLay({ x, y, width: 1, height: 1 }) ? { type: 'lay', x, y } : null;
+    }
     const lines = [
       { x: Math.round(px), y: Math.floor(py), side: 'west', off: Math.abs(px - Math.round(px)) },
       { x: Math.floor(px), y: Math.round(py), side: 'north', off: Math.abs(py - Math.round(py)) },
@@ -40,7 +47,7 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
   /** Marks what would change. A wall is marked along the grid, even where it is drawn rough. */
   function mark(target, moved = 0) {
     holder.querySelector('.map-mark')?.remove();
-    holder.style.cursor = !target ? '' : target.type === 'wall' ? (target.wall.side === 'west' ? 'ew-resize' : 'ns-resize') : target.type === 'number' ? 'move' : 'pointer';
+    holder.style.cursor = !target ? '' : target.type === 'wall' ? (target.wall.side === 'west' ? 'ew-resize' : 'ns-resize') : { number: 'move', lay: 'crosshair' }[target.type] ?? 'pointer';
     if (!target) return;
     const path = document.createElementNS(NS, 'path');
     const draw = ({ x, y, side }) => {
@@ -48,7 +55,7 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
       return `M${(across + MARGIN) * UNIT} ${(down + MARGIN) * UNIT}${side === 'west' ? 'v' : 'h'}${UNIT}`;
     };
     path.setAttribute('class', `map-mark ${target.type}`);
-    path.setAttribute('d', 'x' in target ? `M${(target.x + MARGIN) * UNIT + 2} ${(target.y + MARGIN) * UNIT + 2}h16v16h-16z`
+    path.setAttribute('d', 'x' in target ? `M${(target.x + MARGIN) * UNIT + 2} ${(target.y + MARGIN) * UNIT + 2}h${(target.width ?? 1) * UNIT - 4}v${(target.height ?? 1) * UNIT - 4}h${4 - (target.width ?? 1) * UNIT}z`
       : (target.type === 'wall' ? target.wall.lines.filter(getEditor().isDrawn) : [target.line]).map(draw).join(''));
     holder.querySelector('svg').append(path);
   }
@@ -56,6 +63,33 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
   const lineStep = (letter, { x, y, side }) => `${letter}${x}.${y}.${side[0]}`;
 
   const numberStep = ({ target, to }) => (to && String(to) !== `${target.x},${target.y}` ? `n${target.x}.${target.y}.${to.join('.')}` : null);
+
+  /**
+   * The squares to fill for a drag that has got this far. The way it first goes is downhill, and going sideways after that
+   * makes it wider. It stops at whatever is in the way.
+   */
+  function layTo([px, py]) {
+    const { start, target } = drag;
+    const moved = [px - start[0], py - start[1]];
+    if (Math.max(...moved.map(Math.abs)) < NEAR.lay) drag.axis = undefined;
+    else drag.axis ??= Math.abs(moved[0]) >= Math.abs(moved[1]) ? 0 : 1;
+    if (drag.axis === undefined) return null;
+    const from = [target.x, target.y];
+    const to = [Math.floor(px), Math.floor(py)];
+    const areaTo = ([x, y]) => ({ x: Math.min(x, from[0]), y: Math.min(y, from[1]), width: Math.abs(x - from[0]) + 1, height: Math.abs(y - from[1]) + 1 });
+    const end = [...from];
+    for (const axis of [drag.axis, 1 - drag.axis]) {
+      const way = Math.sign(to[axis] - from[axis]);
+      while (end[axis] !== to[axis]) {
+        end[axis] += way;
+        if (getEditor().canLay(areaTo(end))) continue;
+        end[axis] -= way;
+        break;
+      }
+    }
+    const direction = drag.axis ? (moved[1] < 0 ? 'n' : 's') : (moved[0] < 0 ? 'w' : 'e');
+    return { step: `${getTool() === 'stairs' ? 't' : 'g'}${[...from, ...end].join('.')}.${direction}`, area: areaTo(end) };
+  }
 
   function stop() {
     cancelAnimationFrame(waiting);
@@ -69,7 +103,7 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
     if (!target) return;
     if (event.pointerType === 'mouse') event.preventDefault(); // or it would select the numbers
     drag = { target, start, by: 0, moved: 0 };
-    if (target.type !== 'line' && target.type !== 'square') holder.setPointerCapture(event.pointerId);
+    if (['wall', 'number', 'lay'].includes(target.type)) holder.setPointerCapture(event.pointerId);
     mark(target);
   });
 
@@ -94,6 +128,19 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
       });
       return;
     }
+    if (drag.target.type === 'lay') {
+      const laid = layTo(now);
+      if (laid?.step === drag.laid?.step) return;
+      drag.laid = laid;
+      drag.dragged = true;
+      cancelAnimationFrame(waiting);
+      waiting = requestAnimationFrame(() => {
+        if (laid) preview(laid.step);
+        else cancel();
+        mark({ type: 'lay', x: drag.target.x, y: drag.target.y, ...laid?.area });
+      });
+      return;
+    }
     if (drag.target.type !== 'wall') return;
     const axis = drag.target.wall.side === 'west' ? 0 : 1;
     const by = Math.max(-60, Math.min(60, Math.round(now[axis] - drag.start[axis])));
@@ -109,10 +156,13 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
 
   holder.addEventListener('pointerup', (event) => {
     if (!drag) return;
-    const { target, by, dragged } = drag;
+    const { target, by, dragged, laid } = drag;
     const step = target.type === 'number' && numberStep(drag);
     stop();
-    if (dragged && target.type === 'number') {
+    if (target.type === 'lay') {
+      if (dragged && !laid) cancel();
+      commit(laid?.step ?? null, { type: laid ? 'lay' : dragged ? 'same' : 'hint' });
+    } else if (dragged && target.type === 'number') {
       if (!step) cancel();
       commit(step, { type: step ? 'number' : 'same' });
     } else if (dragged) {
@@ -125,7 +175,8 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
     } else {
       const now = find(locate(event));
       const same = now?.type === target.type && ('x' in target ? now.x === target.x && now.y === target.y : lineStep('l', now.line) === lineStep('l', target.line));
-      if (same && 'x' in target) commit(`s${target.x}.${target.y}`, target);
+      if (same && target.type === 'flight') commit(`c${target.x}.${target.y}`, target);
+      else if (same && 'x' in target) commit(`s${target.x}.${target.y}`, target);
       else if (same) commit(target.clicks ? lineStep('l', target.line) : null, target);
     }
     mark(event.pointerType === 'mouse' ? find(locate(event)) : null);
@@ -140,9 +191,9 @@ export function makeEditable(holder, { getEditor, preview, cancel, commit }) {
   };
   holder.addEventListener('pointercancel', abandon);
   holder.addEventListener('pointerleave', () => { if (!drag) mark(null); });
-  // A finger on a wall or a number drags it. Anywhere else, it still scrolls the page.
+  // A finger on a wall or a number drags it, as does one on the floor with the stairs or slope tool. Anywhere else, it still scrolls the page.
   holder.addEventListener('touchstart', (event) => {
-    if (event.touches.length === 1 && find(locate(event.touches[0]))?.type.match(/wall|number/) && event.cancelable) event.preventDefault();
+    if (event.touches.length === 1 && find(locate(event.touches[0]))?.type.match(/wall|number|lay/) && event.cancelable) event.preventDefault();
   }, { passive: false });
 
   return { abandon };

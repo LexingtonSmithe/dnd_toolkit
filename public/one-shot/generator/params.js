@@ -59,7 +59,7 @@ export const SCHEMAS = {
     hatching: { type: 'number', label: 'Hatching distance', min: 0, max: REACH.most, fallback: REACH.hatching },
     shadow: { type: 'number', label: 'Shadow distance', min: 0, max: REACH.most, fallback: REACH.shadow },
     seed,
-    edits: { type: 'text', label: 'Changes made by hand', max: 6000, pattern: EDITS, hint: 'Steps such as m4.5.w.-3, l4.5.n, s4.5 or n4.5.7.8, joined with underscores.' },
+    edits: { type: 'text', label: 'Changes made by hand', max: 6000, pattern: EDITS, hint: 'Steps such as m4.5.w.-3, l4.5.n, s4.5, n4.5.7.8, t4.5.6.5.e, g4.5.6.5.e or c4.5, joined with underscores.' },
   },
 };
 

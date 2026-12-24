@@ -206,6 +206,27 @@ test('it knows when a wall cuts off some of the rooms', () => {
   assert.fail('No such map.');
 });
 
+test('a void against the outside of a room is only rock', () => {
+  const { seed, room } = roomWithSpace(1);
+  // Closes off the right-hand column, apart from its two ends.
+  const x = room.x + room.width - 1;
+  const [top, tall] = [room.y + 1, room.height - 2];
+  const steps = [`l${x}.${top}.n`, `l${x}.${top + tall}.n`, ...Array.from({ length: tall }, (_, i) => `l${x}.${top + i}.w`)];
+  const { map, editor, voids } = open(steps.join('_'), { seed });
+  assert.equal(voids, 1);
+  for (let i = 0; i < tall; i++) {
+    assert.equal(map.rows[top + i][x], '#');
+    assert.equal(editor.wallAt({ x: x + 1, y: top + i, side: 'west' }), null); // the old outside wall
+    assert.equal(editor.wallAt({ x, y: top + i, side: 'west' }).lines.length, tall);
+  }
+  // The room can take the space back, or push further in and still have a door added.
+  const wall = `m${x}.${top}.w`;
+  const back = open([...steps, `${wall}.1`].join('_'), { seed });
+  assert.deepEqual([back.last, back.voids, back.map.rooms[room.number - 1].squares, back.map.walls.length], [1, 0, room.width * room.height, open(undefined, { seed }).map.walls.length]);
+  const further = open([...steps, `${wall}.-1`, `l${x - 1}.${top}.w`].join('_'), { seed });
+  assert.deepEqual([further.map.rooms.length, further.map.rooms[5].squares], [6, tall * 2]);
+});
+
 test('a number can move to any free square of its room', () => {
   const { seed, room, map } = roomWithSpace(1);
   const { x, y } = room.label;
@@ -254,9 +275,59 @@ test('a closed space is a void until it has a door', () => {
   assert.ok(around);
 });
 
+/** Stairs or a slope somewhere they fit, or a change to one. */
+function layStep(editor, roll) {
+  const [spots, flights] = [[], []];
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 30; x++) {
+    if (editor.flightAt(x, y)) flights.push(`c${x}.${y}`);
+    for (const [width, height] of [[1, 1], [2, 1], [1, 2], [3, 2]]) if (editor.canLay({ x, y, width, height })) spots.push(`${'tg'[roll(2)]}${x}.${y}.${x + width - 1}.${y + height - 1}.${'nesw'[roll(4)]}`);
+  }
+  const from = flights.length && roll(2) ? flights : spots;
+  return from[roll(from.length)] ?? 'c1.1';
+}
+
+test('stairs and slopes can be laid, turned round and removed', () => {
+  for (const [letter, list, tile] of [['t', 'stairs', '>'], ['g', 'slopes', '/']]) for (const origin of ['construct', 'natural']) {
+    const { map: before, editor } = open(undefined, { seed: 'lay', origin });
+    const spots = before.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y, width: 3, height: 2 }))).filter(editor.canLay);
+    // Where a room's number is, if there is such a place, as it has to move out of the way.
+    const covers = ({ x, y }) => before.rooms.some(({ label }) => label.x >= x && label.x < x + 3 && label.y >= y && label.y < y + 2);
+    const { x, y } = spots.find(covers);
+    const step = `${letter}${x}.${y}.${x + 2}.${y + 1}.e`;
+    const laid = (...more) => open([step, ...more].join('_'), { seed: 'lay', origin }).map;
+    const find = (map) => map[list].find((thing) => thing.x === x && thing.y === y);
+    const map = laid();
+    assert.deepEqual(find(map), { x, y, width: 3, height: 2, direction: 'east', ...(letter === 't' && { leads: 'down' }) });
+    assert.equal(count(map, tile), count(before, tile) + 6);
+    assert.ok(map.legend[tile]);
+    assert.ok(mapKey(map).some(({ name }) => name.startsWith(`${map.legend[tile]} down`)));
+    for (const { label } of map.rooms) assert.ok(!'>/'.includes(map.rows[label.y][label.x]));
+    const turned = find(laid(`c${x + 1}.${y}`));
+    if (letter === 't') assert.equal(turned.leads, 'up');
+    else assert.equal(turned.direction, 'west');
+    assert.deepEqual(laid(`c${x}.${y}`, `c${x + 2}.${y + 1}`).rows, before.rows);
+    // Nothing can be laid over it, and no wall can go through it.
+    assert.deepEqual(laid(step).rows, map.rows);
+    assert.deepEqual(laid(`l${x + 1}.${y}.w`), { ...map, settings: { ...map.settings, edits: `${step}_l${x + 1}.${y}.w` } });
+  }
+  // Outdoors, and in rock, the step does nothing.
+  assert.equal(open('t5.5.6.5.e', { environment: 'outdoors' }).last, false);
+  assert.equal(open('t0.0.1.0.e').last, false);
+});
+
+test('stairs stay off the curved walls of a room', () => {
+  for (const shape of ['round', 'rounded']) {
+    let room, seed;
+    for (let i = 0; !room; i++) room = open(undefined, { seed: seed = `v${i}` }).map.rooms.find((r) => r.shape === shape);
+    const { editor } = open(undefined, { seed });
+    const [x, y] = shape === 'round' ? [room.x, room.y + Math.ceil(room.height / 4) - 1] : [room.x, room.y];
+    assert.equal(editor.canLay({ x, y, width: 1, height: 1 }), false, `${seed} ${shape}`);
+  }
+});
+
 test('steps from a link are checked', () => {
-  assert.equal(parse('maps', { edits: 'm4.5.w.-3_l4.5.n_s4.5_n4.5.7.8' }).edits, 'm4.5.w.-3_l4.5.n_s4.5_n4.5.7.8');
-  for (const edits of ['x1.2', 'm4.5.w', 'n4.5.7', 's4', 's1.2_', '<svg>', 's1.2_'.repeat(2000)]) assert.throws(() => parse('maps', { edits }), ParamError, edits);
+  assert.equal(parse('maps', { edits: 'm4.5.w.-3_l4.5.n_s4.5_n4.5.7.8_t4.5.6.5.e_g1.2.1.2.n_c4.5' }).edits, 'm4.5.w.-3_l4.5.n_s4.5_n4.5.7.8_t4.5.6.5.e_g1.2.1.2.n_c4.5');
+  for (const edits of ['x1.2', 'm4.5.w', 'n4.5.7', 's4', 't4.5.6.5', 'g4.5.6.5.x', 'c4', 's1.2_', '<svg>', 's1.2_'.repeat(2000)]) assert.throws(() => parse('maps', { edits }), ParamError, edits);
 });
 
 for (const [environment, origin] of [['indoors', 'construct'], ['indoors', 'natural'], ['outdoors', 'construct'], ['outdoors', 'natural']]) {
@@ -276,7 +347,7 @@ for (const [environment, origin] of [['indoors', 'construct'], ['indoors', 'natu
         const { x, y, side } = lines[roll(lines.length)] ?? { x: 5, y: 5, side: 'west' };
         const { loose } = editor.wallAt({ x, y, side }) ?? {};
         const kind = next();
-        steps.push(kind < 0.6 ? `m${x}.${y}.${side[0]}.${roll(13) - 6}` : kind < 0.85 ? `l${roll(30)}.${roll(20)}.${'wn'[roll(2)]}` : `s${roll(30)}.${roll(20)}`);
+        steps.push(kind < 0.6 ? `m${x}.${y}.${side[0]}.${roll(13) - 6}` : kind < 0.85 ? `l${roll(30)}.${roll(20)}.${'wn'[roll(2)]}` : kind < 0.9 ? `s${roll(30)}.${roll(20)}` : layStep(editor, roll));
         const edits = steps.join('_');
         const { map } = openMap({ ...base, ...more, edits });
         const name = `${more.seed} rooms=${more.rooms} ${edits}`;

@@ -35,6 +35,7 @@ let mapParams; // what it was made from
 let mapEditor; // the rules for changing it by hand
 let mapVoids = 0; // spaces closed off with no way in
 let mapCutOff = 0; // rooms that can't be reached from the way in
+let mapTool = 'edit'; // or 'stairs' or 'slope'
 let mapQuery = {}; // its choices, as they are in the address
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -431,7 +432,7 @@ function previewEdit(step) {
 /** Keeps one more step, or says why nothing happened. */
 function commitEdit(step, { type, moved }) {
   if (!step) {
-    if (type !== 'same') say(type === 'stuck' ? 'That wall can’t go any further that way.' : 'Drag this wall to move it.');
+    if (type !== 'same') say({ stuck: 'That wall can’t go any further that way.', hint: 'Drag downhill across the squares to fill.' }[type] ?? 'Drag this wall to move it.');
     return;
   }
   const edits = withStep(step);
@@ -442,10 +443,14 @@ function commitEdit(step, { type, moved }) {
   }
   const before = openMap(mapParams).map.rooms.length;
   const [voidsBefore, cutBefore] = [mapVoids, mapCutOff];
+  const flights = () => map.stairs.length + map.slopes.length;
+  const flightsBefore = openMap(mapParams).map; // as the map on screen may be a preview
   setEdits(edits, () => {
     const after = map.rooms.length;
     if (mapVoids > voidsBefore) return 'Closed off. Click one of its walls to add a door and make it a room.';
     if (type === 'number') return 'Number moved.';
+    if (type === 'lay') return mapTool === 'stairs' ? 'Stairs added.' : 'Slope added.';
+    if (type === 'flight') return flights() < flightsBefore.stairs.length + flightsBefore.slopes.length ? 'Removed.' : 'Turned round. Click it again to remove it.';
     if (after > before) return `Room ${after} added.`;
     const cut = mapCutOff - cutBefore;
     if (cut > 0) return `${cut} ${cut === 1 ? 'room' : 'rooms'} can’t be reached now, unless that wall is a secret door.`;
@@ -480,6 +485,12 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+const TOOLS = {
+  edit: { name: 'Edit', hint: 'Drag a wall or a room’s number to move it. Click a dotted line for a wall, then a door. Click a square for a pillar, then a boulder.' },
+  stairs: { name: 'Stairs', hint: 'Drag downhill across the squares to fill, then sideways to make the stairs wider. Click stairs or a slope to turn them round, and again to remove them.' },
+  slope: { name: 'Slope', hint: 'Drag downhill across the squares to fill, then sideways to make the slope wider. Click stairs or a slope to turn them round, and again to remove them.' },
+};
+
 function mapBox() {
   const key = mapKey(map, INK).map(({ name, svg }) => {
     const sample = drawing(svg);
@@ -487,9 +498,21 @@ function mapBox() {
     return el('li', {}, sample, name);
   });
   const holder = el('div', { className: 'map' }, drawing(toSvg(map, INK)));
-  mapHand = makeEditable(holder, { getEditor: () => mapEditor, preview: previewEdit, cancel: () => previewEdit(null), commit: commitEdit });
-  return wide(section(map.name, holder,
-    el('p', { className: 'screen-only', textContent: 'Drag a wall or a room’s number to move it. Click a dotted line for a wall, then a door. Click a square for a pillar, then a boulder.' }),
+  mapHand = makeEditable(holder, { getEditor: () => mapEditor, getTool: () => mapTool, preview: previewEdit, cancel: () => previewEdit(null), commit: commitEdit });
+  // Stairs and slopes are only for indoors.
+  const indoors = map.settings.environment === 'indoors';
+  if (!indoors) mapTool = 'edit';
+  const hint = el('p', { className: 'screen-only', textContent: TOOLS[mapTool].hint });
+  const tools = el('div', { className: 'map-tools screen-only', role: 'group', 'aria-label': 'Tool' }, ...Object.entries(TOOLS).map(([id, { name }]) => {
+    const button = bracketButton(name, () => {
+      mapTool = id;
+      for (const other of tools.children) other.setAttribute('aria-pressed', other === button);
+      hint.textContent = TOOLS[id].hint;
+    }, { id: `tool-${id}`, 'aria-pressed': id === mapTool });
+    return button;
+  }));
+  return wide(section(map.name, ...(indoors ? [tools] : []), holder,
+    hint,
     el('ul', { className: 'key' }, ...key, el('li', { textContent: `1 square = ${map.feetPerSquare} ft` }))));
 }
 

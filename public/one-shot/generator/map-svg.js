@@ -187,16 +187,17 @@ export function toSvg(map, colours = COLOURS) {
     hatched = line(strokes.map(([ax, ay, bx, by]) => `M${round(ax * S)} ${round(ay * S)}L${round(bx * S)} ${round(by * S)}`).join(''), 0.6);
   }
   // Rough walls stay straight beside steps, slopes and doors, so that they can't wander into them.
-  const still = (x, y) => [...map.stairs, ...map.slopes].some((s) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height)
+  const sharp = (x, y) => [...map.stairs, ...map.slopes].some((s) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height);
+  const still = (x, y) => sharp(x, y)
     || map.doors.some((d) => (d.x === x && d.y === y) || (d.side === 'west' ? d.x === x && d.y + 1 === y : d.x + 1 === x && d.y === y));
   if (kind === 'indoors-natural') {
     const everything = Object.keys(map.legend).filter((tile) => tile !== '#').join('');
     const cave = outlines(width, height, (x, y) => at(x, y) !== undefined && everything.includes(at(x, y)));
-    const walls = cave.map((loop) => smooth(loop, S, { wobble: 0.2, width, height, still })).join('');
+    const walls = cave.map((loop) => smooth(loop, S, { wobble: 0.2, width, height, still, sharp })).join('');
     rock(walls);
     parts.push(shape(walls, WALL));
     // A pool against the wall has the same bends as the wall, which goes over it.
-    pourWater(outlines(width, height, isWet).map((loop) => smooth(loop, S, { wobble: 0.2, width, height, still })).join(''));
+    pourWater(outlines(width, height, isWet).map((loop) => smooth(loop, S, { wobble: 0.2, width, height, still, sharp })).join(''));
     parts.push(line(walls, WALL));
   }
   const circles = rooms.filter((room) => room.shape === 'round');
@@ -272,7 +273,7 @@ export function toSvg(map, colours = COLOURS) {
   const roofs = map.houses.map(roof);
   parts.push(shape(roofs.map((r) => r.outline).join(''), 1.4), line(roofs.map((r) => r.ridge).join(''), 0.7));
   // In a cave, the walls people add are as rough as the rest.
-  const corner = (x, y) => (kind === 'indoors-natural' ? pushed(x, y, { wobble: 0.2, width, height, still }) : [x, y]).map((n) => round(n * S)).join(' ');
+  const corner = (x, y) => (kind === 'indoors-natural' ? pushed(x, y, { wobble: 0.2, width, height, still, sharp }) : [x, y]).map((n) => round(n * S)).join(' ');
   parts.push(line(map.walls.map(({ x, y, side }) => `M${corner(x, y)}L${side === 'west' ? corner(x, y + 1) : corner(x + 1, y)}`).join(''), WALL));
   parts.push(line(map.doors.map(jambs).join(''), WALL), shape(map.doors.map(door).join(''), 1.2));
   const bridges = map.bridges.map(bridge);

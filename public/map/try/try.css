@@ -1,0 +1,29 @@
+/* Only for the try-out. */
+#map > svg { touch-action: none; }
+/* The toolbox is beside the map, or above it on a narrow screen. The options for a tool open under it. */
+.layout { grid-template-columns: 12.5rem minmax(0, 1fr); align-items: start; }
+.toolbox { position: sticky; top: 5.75rem; }
+#tools > li > button { width: 100%; text-align: left; }
+#tools [aria-pressed="true"] { background: var(--fore); color: var(--back); }
+.choices { display: grid; gap: 0.5rem; margin: 0.25rem 0 0.75rem; padding-left: 0.6rem; border-left: 2px dotted var(--fore); }
+.choices > div { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; }
+.choices span { width: 100%; }
+.choices .bracketed { margin-left: 0; min-height: 1.75rem; }
+.choices input { font: inherit; color: inherit; background: none; border: 2px solid var(--fore); min-height: 2.25rem; padding: 0 0.5rem; width: 100%; min-width: 0; }
+@media (max-width: 700px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .toolbox { position: relative; top: 0; }
+  #tools { display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
+  #tools > li { display: contents; }
+  #tools > li > button { width: auto; }
+  .choices { order: 1; width: 100%; margin-bottom: 0; }
+  .choices > div { align-items: center; }
+  .choices span { width: auto; }
+}
+.thing { fill: var(--back); stroke: var(--fore); stroke-width: 1.1; stroke-linejoin: round; }
+.thing .solid { fill: var(--fore); stroke: none; }
+.thing .fine { fill: none; stroke-width: 0.7; }
+.name-text { font: italic 700 12px Georgia, "Times New Roman", serif; fill: var(--fore); stroke: var(--back); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; text-anchor: middle; dominant-baseline: central; }
+.aim { fill: none; stroke: var(--fore); stroke-width: 1.6; pointer-events: none; }
+.aim.erase { stroke-dasharray: 4 3; }
+.aim.line { stroke-width: 6; stroke-linecap: round; }

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try-out: toolbox</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/maps/maps.css">
+  <link rel="stylesheet" href="/try/try.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" src="/try/try.js"></script>
+</head>
+<body>
+  <header class="menu">
+    <div class="commands">
+      <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="blank" aria-keyshortcuts="b"><u>B</u>lank map</button>
+      <button type="button" id="undo" aria-keyshortcuts="Control+z">Undo</button>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <section class="window toolbox" aria-labelledby="toolbox-title">
+      <h2 id="toolbox-title">Toolbox</h2>
+      <ul id="tools"></ul>
+    </section>
+    <main>
+      <section class="window">
+        <h2>Try-out: nothing here is saved</h2>
+        <div id="map" class="map"></div>
+        <p id="hint"></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

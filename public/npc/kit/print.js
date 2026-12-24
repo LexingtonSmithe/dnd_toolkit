@@ -43,7 +43,8 @@ function build(box, start, end) {
   const copy = box.node.cloneNode(true);
   if (start) {
     copy.removeAttribute('id');
-    copy.querySelector('h3').textContent = `${box.title} (continued)`;
+    copy.classList.add('continued');
+    copy.querySelector('h3').textContent += ' (continued)';
   }
   return copy;
 }
@@ -97,14 +98,15 @@ function arrange(ordered) {
       const y = topOf(placed, item);
       const room = HEIGHT - y;
       const place = (h, end) => placed.push({ item, part, page, x, y, w, h, start, end });
-      const { units } = boxes.get(id);
+      const { units, whole } = boxes.get(id);
       const natural = measure(id, w, start);
       if (natural <= room) {
         // Stretched boxes give up the extra before they move to another page.
         place(Math.max(natural, Math.min(item.h ?? 0, room)));
         continue;
       }
-      let end = units && (y === 0 || room >= SMALLEST_SPLIT) ? fitUnits(item, start, room) : start;
+      const canSplit = units && (y === 0 || (room >= SMALLEST_SPLIT && !(whole && natural <= HEIGHT)));
+      let end = canSplit ? fitUnits(item, start, room) : start;
       if (y === 0 && end === start) end = start + 1; // too big for any page, so it has to go somewhere
       if (units && end > start) {
         place(Math.min(measure(id, w, start, end), room), end);
@@ -131,7 +133,7 @@ function commit(ordered = inOrder(items), { keep = true } = {}) {
   draw(arrange(inOrder(items)));
   if (!keep) return;
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(items));
+    sessionStorage.setItem(storageKey, JSON.stringify({ items, seen: [...boxes.keys()] }));
   } catch {
     // Storage is blocked, so the layout lasts until the page is left.
   }
@@ -187,14 +189,24 @@ function level() {
   }
 }
 
+/** Everything in order: once a row goes on to the next page, so does whatever comes after it. */
 function defaults() {
-  items = rows.flatMap((row, y) => {
-    let x = 0;
-    return row.filter((id) => boxes.has(id)).map((id) => {
-      const item = { ...newItem(id), x, y };
-      x += item.w;
-      return item;
-    });
+  items = [];
+  let page = 0;
+  rows.forEach((row, y) => {
+    const ids = row.filter((id) => boxes.has(id));
+    const at = (onto) => {
+      let x = 0;
+      return ids.map((id) => {
+        const item = { ...newItem(id), page: onto, x, y };
+        x += item.w;
+        return item;
+      });
+    };
+    const pagesOf = (parts) => parts.filter((part) => ids.includes(part.item.id));
+    const starts = pagesOf(arrange([...items, ...at(page)])).filter(({ part }) => part === 0);
+    items = [...items, ...at(Math.max(page, ...starts.map((part) => part.page)))];
+    page = Math.max(page, ...pagesOf(arrange(items)).map((part) => part.page));
   });
   level();
 }
@@ -206,11 +218,13 @@ function restore() {
   } catch {
     // Nothing usable is saved.
   }
-  if (!Array.isArray(saved)) {
+  if (!saved?.items) {
     defaults();
     return;
   }
-  items = saved.filter((item) => boxes.has(item.id));
+  items = saved.items.filter((item) => boxes.has(item.id));
+  // There may be more to print since, such as after a change on the sheet.
+  for (const id of rows.flat()) if (boxes.has(id) && !saved.seen.includes(id)) add(id);
   level();
 }
 
@@ -299,8 +313,8 @@ function drawList() {
   };
   list.replaceChildren(...[...groups].map(([group, members]) => el('fieldset', {},
     el('legend', { textContent: group }),
-    ...members.map(({ id, title }) => {
-      const [input, label] = check(title, false, (checked) => toggle(id, checked));
+    ...members.map(({ id, title, short = title }) => {
+      const [input, label] = check(short, false, (checked) => toggle(id, checked));
       input.dataset.id = id;
       label.addEventListener('pointerdown', (event) => {
         if (event.pointerType === 'mouse' && !input.checked) startDrag(event, newItem(id), { fromList: true });
@@ -623,9 +637,11 @@ async function ready() {
 }
 
 /**
- * `boxes` are `{ id, group, title, node, size: { w, min, h }, flow, credit }`. Widths are in columns, of which there are 24: `w` is where
+ * `boxes` are `{ id, group, title, node, size: { w, min, h }, short, flow, whole, credit }`. Widths are in columns, of which there are 24: `w` is where
  * a box starts out and `min` is as narrow as its contents go. `h` gives a box for writing in some room.
+ * `short` is a shorter title for the list, where the group is already named.
  * `flow` is the element in `node` whose children can be split between pages, if there is one.
+ * With `whole` it is only split if it is longer than a page.
  * `credit` is small print for the foot of any page with that box.
  * `rows` are the ids of those that start on the page. The layout is kept under `key` until the tab is closed, once it is changed.
  */

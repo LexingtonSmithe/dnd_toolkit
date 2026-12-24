@@ -43,7 +43,7 @@ import { generateEncounter } from './encounters/encounter.js';
 const fight = generateEncounter({ level: 5, partySize: 4, danger: 'high', faction: 'goblins' });
 ```
 
-Rapid One-Shot Maker is where this started, and still has its own encounter code.
+Rapid One-Shot Maker is where this started. It keeps a copy of `public/encounters/` for its enemies and balancing: run `npm run update-encounters` there after changing anything here.
 
 ## Host it on Cloudflare Pages
 

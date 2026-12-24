@@ -6,7 +6,7 @@ import statblocks from './library/statblocks.js';
 import descriptions from './library/descriptions.js';
 import { aims, starts, twists } from './library/moments.js';
 import { CHECKS } from './library/levels.js';
-import { adjustments, dangers, groupsWithin, isTooStrong, limits, mixes, mixFor, nearest, rate, totalXp } from './balance.js';
+import { adjustments, dangers, groupsWithin, isTooStrong, mixes, mixFor, nearest, rangeFor, rate, totalXp } from './balance.js';
 import { newSeed, pick, pickFit } from './random.js';
 import { render } from './template.js';
 
@@ -29,8 +29,9 @@ export const creatures = new Map();
 for (const { members } of factions) {
   for (const { name, block: blockName = name, beast, swims, unique } of members) {
     const block = blocks.get(blockName);
-    const talks = !(beast ?? BEASTS.test(block.type)) && block.scores[3] >= 5;
-    creatures.set(slug(name), { id: slug(name), name, cr: block.cr, talks, swims: Boolean(swims), unique: Boolean(unique), description: descriptions[name], statblock: block });
+    const isBeast = beast ?? BEASTS.test(block.type);
+    const talks = !isBeast && block.scores[3] >= 5;
+    creatures.set(slug(name), { id: slug(name), name, cr: block.cr, beast: isBeast, talks, swims: Boolean(swims), unique: Boolean(unique), description: descriptions[name], statblock: block });
   }
 }
 export const membersOf = (faction) => faction.members.map(({ name }) => creatures.get(slug(name)));
@@ -77,17 +78,17 @@ const MIX_DECK = ['leader', 'leader', 'horde', 'few', 'leader', 'few', 'solo'];
 /** The members of a faction that could be in this fight, and every group of them that is as hard as was asked for. */
 function choicesFor(faction, { place, level, partySize, danger }) {
   const members = membersOf(faction).filter((m) => (!m.swims || place.deep) && !isTooStrong(m.cr, level));
-  const limit = limits(level, partySize);
-  const upTo = limit[danger];
-  const below = { low: limit.low / 2, moderate: limit.low, high: limit.moderate, deadly: limit.high }[danger];
-  return { members, upTo, groups: groupsWithin(members, { partySize, over: below, upTo }) };
+  const { over, upTo } = rangeFor(level, partySize, danger);
+  return { members, upTo, groups: groupsWithin(members, { partySize, over, upTo }) };
 }
 
-// One group with this mix. Which leads comes first, so that rare combinations aren't drowned out by common ones.
-function chooseGroup(seed, groups, turn) {
+/** One of these groups. Which leads comes first, so that rare combinations aren't drowned out by common ones. Those close to `upTo` are preferred, so that it isn't only just that hard. */
+export function chooseGroup(seed, all, { upTo, turn = 0, key = 'enemies' }) {
+  const full = all.filter((group) => totalXp(group) >= upTo * 0.85);
+  const groups = full.length ? full : all;
   const leads = [...new Set(groups.map(([first]) => first.id))];
-  const lead = pick(seed, 'enemies:lead', leads, turn);
-  return pick(seed, `enemies:${lead}`, groups.filter(([first]) => first.id === lead), Math.floor(turn / leads.length) + turn);
+  const lead = pick(seed, `${key}:lead`, leads, turn);
+  return pick(seed, `${key}:${lead}`, groups.filter(([first]) => first.id === lead), Math.floor(turn / leads.length) + turn);
 }
 
 function rollEnemies(seed, params, turns) {
@@ -119,9 +120,7 @@ function rollEnemies(seed, params, turns) {
     return { ...choice, groups: nearest(members.length ? members : membersOf(choice.faction).filter((m) => !m.swims || place.deep), { partySize, upTo }) };
   }
   const mix = params.mix && byMix[params.mix] ? params.mix : pickFit(seed, 'mix', MIX_DECK, (m) => byMix[m], turns.mix);
-  // Closer to the top of what was asked for, where there is a choice, so that it isn't only just that hard.
-  const full = byMix[mix].filter((group) => totalXp(group) >= upTo * 0.85);
-  return { ...choice, groups: chooseGroup(seed, full.length ? full : byMix[mix], turns.enemies ?? 0) };
+  return { ...choice, groups: chooseGroup(seed, byMix[mix], { upTo, turn: turns.enemies }) };
 }
 
 /** The group that most of these belong to, so that they fight like themselves. `usual` wins a draw. */

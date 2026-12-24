@@ -21,6 +21,12 @@ export function limits(level, partySize) {
   return { low, moderate, high, deadly: Math.round(high * 1.3) };
 }
 
+/** The XP a fight of this danger has: more than the danger below allows, and no more than its own limit. */
+export function rangeFor(level, partySize, danger) {
+  const limit = limits(level, partySize);
+  return { over: { low: limit.low / 2, moderate: limit.low, high: limit.moderate, deadly: limit.high }[danger], upTo: limit[danger] };
+}
+
 const xpOf = (group) => CR_XP[group.cr] * group.count;
 export const totalXp = (groups) => groups.reduce((sum, group) => sum + xpOf(group), 0);
 const headcount = (groups) => groups.reduce((sum, group) => sum + group.count, 0);

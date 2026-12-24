@@ -1,6 +1,6 @@
 // Draws a map. Unlike maps/map-svg.js, one map can have smooth and rough walls, and any mix of floors.
 import { hatching, outlines, pushed, roundness, scatter } from '../maps/map-lines.js';
-import { at, entranceLine, isBarrier, isOpenGround, keyOf, layout, levelOf, readLine, squaresIn, squaresOfRound, styleOf, TRAPS } from './floor.js';
+import { at, entranceLine, isBarrier, isOpenGround, keyOf, layout, levelOf, readLine, squaresIn, squaresOfRound, styleOf, TRAPS, withoutSecrets } from './floor.js';
 import { drawThing } from './things.js';
 
 const S = 20; // units to a square
@@ -88,18 +88,27 @@ function slants({ width, height }) {
  */
 export const PATTERNS = { crosshatch, dapple, halftone, lines: slants };
 
-/** What the players shouldn't see: traps, labels and room numbers. */
-export const isSecret = ({ kind }) => Boolean(TRAPS[kind]) || kind === 'label';
+/** What the players shouldn't see. The same goes for room numbers. */
+const isSecret = ({ kind }) => Boolean(TRAPS[kind]) || kind === 'label';
+
+/** The map as the players know it, for them to keep: nothing in it says what has been left out. */
+export function forPlayersOnly(before) {
+  const state = structuredClone(withoutSecrets(before));
+  state.things = state.things.filter((thing) => !isSecret(thing));
+  return { ...state, seed: 'players' }; // a generated map could be made again from its own
+}
 
 /**
  * The map as SVG text, in two colours, with a margin of one square. `forPlayers` leaves out what is secret.
  * `name` keeps its ids apart from those of other maps on the same page.
  */
-export function toSvg(state, { fore, back, pattern: kind = 'crosshatch', background = REACH.background, shadow = REACH.shadow, forPlayers = false, isFramed = true, name: idName = 'map' }) {
+export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', background = REACH.background, shadow = REACH.shadow, forPlayers = false, isFramed = true, name: idName = 'map' }) {
+  const state = forPlayers ? withoutSecrets(given) : given;
   const { width, height } = state;
   const { rooms, walls, doors, windows, fittings } = layout(state);
   const line = (d, size = 0.9, extra = '') => (d ? `<path fill="none" stroke="${fore}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round" ${extra}d="${d}"/>` : '');
   const shape = (d, size) => (d ? `<path fill="${back}" stroke="${fore}" stroke-width="${size}" stroke-linejoin="round" d="${d}"/>` : '');
+  const letter = (text, x, y, size, more = '') => `<text ${more}x="${x}" y="${y}" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${size}" font-weight="700">${text}</text>`;
   const blank = (d) => (d ? `<path fill="${back}" d="${d}"/>` : '');
 
   const all = squaresIn({ x: 0, y: 0, width, height });
@@ -227,16 +236,25 @@ export function toSvg(state, { fore, back, pattern: kind = 'crosshatch', backgro
       const along = (color, size, dashes = 'none') => `<path fill="none" stroke="${color}" stroke-width="${size}" stroke-dasharray="${dashes}" d="${turf}"/>`;
       cover.push(`<clipPath id="${idName}-grass-${name}"><path d="${box(4, 4, width * S - 8, height * S - 8)}"/></clipPath><g clip-path="url(#${idName}-grass-${name})">${along(back, 2.4)}${blades.map(([size, dashes]) => along(fore, size, dashes)).join('')}</g>`);
     }
+    // Those on or beside some ground, as paint can go a little past its squares
+    const near = (ground) => all.filter(([x, y]) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => groundAt(x + dx, y + dy) === ground)));
     const deck = region('wood', true);
     if (deck) {
       // Three boards to a square, each with an end every few squares
-      const isNear = (x, y) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => groundAt(x + dx, y + dy) === 'wood'));
-      const boards = all.filter(([x, y]) => isNear(x, y)).flatMap(([x, y]) => [0, 1, 2].map((n) => {
+      const boards = near('wood').flatMap(([x, y]) => [0, 1, 2].map((n) => {
         const top = round((y + n / 3) * S);
         const end = (x + Math.floor(scatter(n, y, 90) * 4)) % 4 === 0 ? `M${round((x + 0.5) * S)} ${top}v${round(S / 3)}` : '';
         return `M${x * S} ${top}h${S}${end}`;
       })).join('');
       cover.push(`<clipPath id="${idName}-wood-${name}"><path d="${deck}"/></clipPath><g clip-path="url(#${idName}-wood-${name})">${line(boards, 0.5)}</g>`, line(deck, 0.9));
+    }
+    const roof = region('roof', true);
+    if (roof) {
+      // Rounded tiles, two across and four down to a square, with every other row moved along by half a tile
+      const tile = `a${S / 4} ${S / 4} 0 0 0 ${S / 2} 0`;
+      const tiles = near('roof').map(([x, y]) => [0, 1, 2, 3].map((n) => `M${(x + (n % 2) / 4) * S} ${(y + n / 4) * S}${tile}${tile}`).join('')).join('');
+      // It covers the grid, and the edges of any grass or dirt beside it.
+      cover.push(`<clipPath id="${idName}-roof-${name}"><path d="${roof}"/></clipPath><g clip-path="url(#${idName}-roof-${name})">${blank(roof)}${line(tiles, 0.5)}</g>`, line(roof, 1.4));
     }
     const shore = region('water');
     if (shore) {
@@ -305,10 +323,10 @@ export function toSvg(state, { fore, back, pattern: kind = 'crosshatch', backgro
   }
   parts.push(`<g clip-path="url(#${idName}-floor)">${line(reach, WALL)}</g>`);
   const along = ({ x, y, side }, from, to) => (side === 'west' ? `M${x * S} ${y * S + from}V${y * S + to}` : `M${x * S + from} ${y * S}H${x * S + to}`);
-  parts.push(...fittings.map((fitting) => fittingAt(fitting, { line, shape, along, solid: (d) => `<path fill="${fore}" d="${d}"/>`, blank })));
+  parts.push(...fittings.map((fitting) => fittingAt(fitting, { line, shape, along, letter, solid: (d) => `<path fill="${fore}" d="${d}"/>`, blank })));
 
   parts.push(...[...state.things].filter((thing) => !forPlayers || !isSecret(thing)).sort((a, b) => levelOf(a) - levelOf(b)).map((thing) => drawThing(thing, { fore, back })));
-  if (!forPlayers) parts.push(...rooms.map(({ id, number, label }) => `<text data-room="${id}" x="${(label.x + 0.5) * S}" y="${(label.y + 0.5) * S + 6}" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700">${number}</text>`));
+  if (!forPlayers) parts.push(...rooms.map(({ id, number, label }) => letter(number, (label.x + 0.5) * S, (label.y + 0.5) * S + 6, 17, `data-room="${id}" `)));
   if (state.entrance) {
     const { x, y, side } = state.entrance;
     const [dx, dy, turn] = { west: [-1, 0, 0], east: [1, 0, 180], north: [0, -1, 90], south: [0, 1, 270] }[side];
@@ -329,7 +347,7 @@ export function toSvg(state, { fore, back, pattern: kind = 'crosshatch', backgro
 }
 
 /** A door or window of any length, in the line of its wall. */
-function fittingAt({ kind, x, y, side, length }, { line, shape, along, solid, blank }) {
+function fittingAt({ kind, x, y, side, length }, { line, shape, along, letter, solid, blank }) {
   const long = length * S;
   const edge = { x, y, side };
   // Something `thick` across the wall, from one place along it to another
@@ -345,6 +363,11 @@ function fittingAt({ kind, x, y, side, length }, { line, shape, along, solid, bl
     // Thinner and longer than a door, with glass down the middle and a bar at each square
     const bars = Array.from({ length: length - 1 }, (_, i) => across((i + 1) * S, (i + 1) * S, 4.4)).join('');
     return line(along(edge, 0, 2) + along(edge, long - 2, long), WALL) + shape(across(1.5, long - 1.5, 4.4), 0.9) + line(along(edge, 1.5, long - 1.5) + bars, 0.8);
+  }
+  if (kind === 'secret') {
+    // Only a wall, with the usual S on it
+    const [x1, y1] = side === 'west' ? [x * S, y * S + long / 2] : [x * S + long / 2, y * S];
+    return line(along(edge, 0, long), WALL) + letter('S', x1, y1 + 5, 15);
   }
   if (kind === 'gate') {
     // Posts at the ends, and rails with bars across them

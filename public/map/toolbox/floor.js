@@ -15,9 +15,9 @@ export const STEPS = { stairs: [1, 1], slope: [1, 1] };
 /** What is drawn first, and so is underneath. Traps, stairs and slopes are part of the floor, so objects can stand on them. */
 export const levelOf = ({ kind }) => (TRAPS[kind] || STEPS[kind] ? 0 : OBJECTS[kind] ? 1 : 2);
 
-export const DOORS = ['door', 'gate', 'portcullis'];
+export const DOORS = ['door', 'gate', 'portcullis', 'secret'];
 /** Stone is the plain floor, which rooms have unless they are drawn with another. */
-export const GROUNDS = ['stone', 'wood', 'dirt', 'grass', 'water'];
+export const GROUNDS = ['stone', 'wood', 'dirt', 'grass', 'water', 'roof'];
 
 const lineOf = ([ax, ay], [bx, by]) => (ay === by ? `${Math.max(ax, bx)},${ay},west` : `${ax},${Math.max(ay, by)},north`);
 export const readLine = (key) => {
@@ -32,6 +32,19 @@ const beside = ([x, y]) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
 const grid = (width, height, value) => Array.from({ length: height }, () => Array(width).fill(value));
 
 export const SIZE = { width: 30, height: 20, least: 10, most: 60 }; // in squares
+/** The size for a map that fills a space so many times wider than it is tall. It has about as many squares as the usual size. */
+export function sizeFor(shape) {
+  const within = (n) => Math.max(SIZE.least, Math.min(SIZE.most, Math.round(n)));
+  const height = within(Math.sqrt((SIZE.width * SIZE.height) / shape));
+  // The view has a little over half a square to spare round the map.
+  return { width: within((height + 0.6) * shape - 0.6), height };
+}
+
+/** The usual sizes of widescreen TV, by the inches across their diagonal, with how many one-inch squares fit, to the nearest square. */
+export const SCREENS = [32, 43, 50, 55, 65].map((inches) => {
+  const [width, height] = [16, 9].map((side) => Math.round((inches * side) / Math.hypot(16, 9)));
+  return { inches, width, height };
+});
 
 /**
  * `owner` has the id of the room or passage on each square, or 0 for rock. `opens` are gaps between two of them.
@@ -56,14 +69,20 @@ function boxOf(squares) {
 /** The whole squares of a curved piece of floor. */
 export const squaresOfRound = (piece) => squaresIn(piece).filter(([x, y]) => piece.shape !== 'round' || inRound(piece, x, y));
 
-/** A dungeon to start from. A bigger map has more rooms. */
-export function generated(seed, width = SIZE.width, height = SIZE.height) {
+/** The kinds of map that can be generated, as the generator describes them. */
+const KINDS = {
+  dungeon: { environment: 'indoors', origin: 'construct' }, cave: { environment: 'indoors', origin: 'natural' },
+  town: { environment: 'outdoors', origin: 'construct' }, forest: { environment: 'outdoors', origin: 'natural' },
+};
+
+/** A map to start from. A bigger one has more rooms. */
+export function generated(seed, width = SIZE.width, height = SIZE.height, kind = 'dungeon') {
   const rooms = Math.max(1, Math.min(20, maxRooms(width, height), Math.round((width * height) / 120)));
-  return fromGenerator(openMap({ seed, width, height, rooms, environment: 'indoors', origin: 'construct' }).save());
+  return fromGenerator(openMap({ seed, width, height, rooms, ...KINDS[kind] }).save(), { keepNumbers: kind !== 'dungeon' });
 }
 
-/** What the squares of the generator's maps become. Anything else is plain floor, or grass outdoors. */
-const PAINTED = { '~': 'water', ':': 'dirt', '=': 'wood', _: 'stone', H: 'stone' };
+/** What the squares of the generator's maps become. Anything else is plain floor, or grass outdoors. H is a house that is shut. */
+const PAINTED = { '~': 'water', ':': 'dirt', '=': 'wood', _: 'stone', H: 'roof', O: 'dirt' };
 const STANDING = { o: 'pillar', '*': 'rock', T: 'tree', O: 'barrel' };
 
 /** Turns one of the generator's maps, as it is written to a file, into one of these. It can be of any kind. */
@@ -665,6 +684,54 @@ export function stretch({ x, y, width, height }, handle, [px, py], step = 1) {
   if (handle.includes('n')) top = Math.min(snapTo(py), bottom - step);
   if (handle.includes('s')) bottom = Math.max(snapTo(py), top + step);
   return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+// ---------- What the players see ----------
+
+/** The spaces that can only be got to by a secret door. */
+function hiddenSpaces(state) {
+  const secret = new Set(state.fittings.filter(({ kind }) => kind === 'secret').flatMap(({ lines }) => lines));
+  // A window counts as a way through, as it can be seen through.
+  const links = borders(state).filter((line) => state.opens.has(line) || state.doors.has(line) || state.windows.has(line));
+  /** The spaces that are joined together by some lines, as one set for each group of them. */
+  const groups = (lines) => {
+    const pairs = [...new Set(lines.map((line) => String(floors(state, line))))].map((pair) => pair.split(',').map(Number));
+    const left = new Set(Object.keys(state.spaces).map(Number));
+    return [...left].filter((id) => left.has(id)).map((id) => {
+      const group = new Set([id]);
+      for (const one of group) {
+        left.delete(one);
+        for (const pair of pairs) if (pair.includes(one)) pair.forEach((other) => group.add(other));
+      }
+      return group;
+    });
+  };
+  const sizes = {};
+  for (const id of state.owner.flat()) sizes[id] = (sizes[id] ?? 0) + 1;
+  const size = (ids) => [...ids].reduce((sum, id) => sum + sizes[id], 0);
+  const start = state.entrance && at(state, [state.entrance.x, state.entrance.y]);
+  const known = groups(links.filter((line) => !secret.has(line)));
+  // The players know the part with the way in. Anywhere that isn't joined to that, they know the biggest part.
+  return new Set(groups(links).flatMap((whole) => {
+    const parts = known.filter((part) => whole.has([...part][0]));
+    const seen = parts.find((part) => part.has(start)) ?? parts.reduce((best, part) => (size(part) > size(best) ? part : best));
+    return [...whole].filter((id) => !seen.has(id));
+  }));
+}
+
+/** The map without its secret doors, or anything that can only be got to by one. The rest is just as it was. */
+export function withoutSecrets(before) {
+  if (!before.fittings.some(({ kind }) => kind === 'secret')) return before;
+  const state = structuredClone(before);
+  const hidden = hiddenSpaces(state);
+  state.fittings = state.fittings.filter(({ kind }) => kind !== 'secret');
+  state.things = state.things.filter(({ kind, x, y }) => kind !== 'label' || !hidden.has(at(state, [Math.floor(x), Math.floor(y)])));
+  for (const [x, y] of squaresIn({ x: 0, y: 0, width: state.width, height: state.height })) if (hidden.has(state.owner[y][x])) {
+    state.owner[y][x] = 0;
+    state.rough[y][x] = false;
+    state.ground[y][x] = 'stone';
+  }
+  return tidy(state);
 }
 
 // ---------- For drawing ----------

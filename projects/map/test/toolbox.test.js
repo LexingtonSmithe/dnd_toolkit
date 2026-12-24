@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openMap } from '../public/maps/map.js';
-import { toSvg } from '../public/toolbox/draw.js';
-import { addThing, at, blank, boxOfRoom, canEnter, changeEntrance, changeOpening, drawFloor, entranceLine, eraseFloor, fill, fits, generated, layout, moveNumber, moveRoom, objectAt, resizeRoom, roomAt, stretch } from '../public/toolbox/floor.js';
-import { MapFileError, readMapText, writeMap } from '../public/toolbox/map-file.js';
+import { forPlayersOnly, toSvg } from '../public/toolbox/draw.js';
+import { addThing, at, blank, boxOfRoom, canEnter, changeEntrance, changeOpening, drawFloor, entranceLine, eraseFloor, fill, fits, generated, GROUNDS, layout, moveNumber, moveRoom, objectAt, resizeRoom, roomAt, SCREENS, SIZE, sizeFor, stretch } from '../public/toolbox/floor.js';
+import { isLink, MapFileError, readLink, readMapText, writeLink, writeMap } from '../public/toolbox/map-file.js';
 import { printed, sheetsOf } from '../public/toolbox/paper.js';
 
 const INK = { fore: '#000', back: '#fff' };
@@ -94,6 +94,16 @@ test('a map comes back from its file as it was', () => {
   assert.doesNotMatch(toSvg(full, INK), /<b>/);
 });
 
+test('every floor can be drawn and kept, in rooms and in the open', () => {
+  for (const ground of GROUNDS) {
+    const state = fill(drawFloor(fill(blank(), [0, 0], ground), box(5, 5, 5, 5), { ground }), [0, 0], ground);
+    assert.ok(state.ground.flat().every((name) => name === ground), ground);
+    assert.deepEqual(readMapText(writeMap(state, { look })).state.ground, state.ground, ground);
+    assert.doesNotMatch(toSvg(state, INK), /NaN|undefined/, ground);
+  }
+  assert.match(toSvg(drawFloor(blank(), box(5, 5, 5, 5), { ground: 'roof' }), INK), /map-roof-rooms/);
+});
+
 test('the generator’s files open too, whatever kind of map they hold', () => {
   for (const environment of ['indoors', 'outdoors']) for (const origin of ['natural', 'construct']) for (let i = 0; i < 6; i++) {
     const { state } = readMapText(JSON.stringify(openMap({ seed: `t${i}`, width: 36, height: 26, rooms: 5, environment, origin }).save()));
@@ -151,4 +161,103 @@ test('full-size sheets cover every square of floor once', () => {
   }
   assert.deepEqual(sheetsOf(blank()), []);
   assert.match(printed(pair().state, { full: true, look })[0].svg, /width="(7|10)\.2in"/);
+});
+
+/** The pair of rooms, with the second only reached by a secret door. It has a label and a trap in it. */
+function withSecret() {
+  let { state, room, passage } = pair();
+  state = changeOpening(state, [line(15, 7, 'west')], 'secret');
+  state = changeEntrance(state, line(4, 5, 'north'));
+  state = addThing(state, { kind: 'label', text: 'Vault', x: 17, y: 6 });
+  state = addThing(state, objectAt('pit', 17.5, 8.5));
+  return { state, room, passage };
+}
+
+test('players see nothing of a secret door, or of what is behind it', () => {
+  const { state, room, passage } = withSecret();
+  const theirs = forPlayersOnly(state);
+  sound(theirs);
+  assert.ok(theirs.spaces[passage] && !theirs.spaces[room]);
+  assert.deepEqual(theirs.fittings.map(({ kind }) => kind), ['door']);
+  assert.ok(theirs.owner.every((row) => row.every((id) => id !== room)));
+  const text = writeMap(theirs, { look });
+  for (const word of ['secret', 'Vault', 'pit', state.seed]) assert.ok(!text.includes(`"${word}"`), word);
+  // The drawing gives nothing away either: it is the same as if the room had never been there.
+  const never = changeOpening(eraseFloor(state, box(15, 5, 5, 5)), [line(15, 7, 'west')], 'secret');
+  assert.equal(toSvg(state, { ...INK, forPlayers: true }), toSvg(never, { ...INK, forPlayers: true }));
+  assert.match(toSvg(state, INK), />S<\/text>/);
+  assert.deepEqual(sheetsOf(state, { forPlayers: true }), sheetsOf(never, { forPlayers: true }));
+});
+
+test('a room with another way in is not secret, and nor is one that can be seen into', () => {
+  const { state, room } = withSecret();
+  let round = drawFloor(drawFloor(drawFloor(state, box(4, 10, 1, 3)), box(4, 12, 14, 1)), box(17, 10, 1, 3));
+  for (const x of [4, 17]) round = changeOpening(round, [line(x, 10, 'north')], 'door');
+  assert.ok(forPlayersOnly(round).spaces[room]);
+  assert.ok(!round.fittings.every(({ kind }) => kind !== 'secret') && forPlayersOnly(round).fittings.every(({ kind }) => kind !== 'secret'));
+  assert.ok(forPlayersOnly(changeOpening(round, [line(17, 10, 'north')], 'window')).spaces[room]);
+  assert.ok(!forPlayersOnly(changeOpening(round, [line(17, 10, 'north')], 'secret')).spaces[room]);
+});
+
+test('without a way in, players see the bigger side of a secret door', () => {
+  let state = drawFloor(drawFloor(blank(), box(2, 2, 3, 3)), box(5, 2, 6, 6));
+  state = changeOpening(state, [line(5, 3, 'west')], 'secret');
+  assert.deepEqual([[3, 3], [7, 3]].map((square) => Boolean(roomAt(forPlayersOnly(state), square))), [false, true]);
+});
+
+test('every kind of map can be generated at any size', () => {
+  for (const kind of ['dungeon', 'cave', 'town', 'forest']) for (const [width, height] of [[10, 10], [30, 20], [60, 25]]) for (const seed of ['a', 'b']) {
+    const state = generated(seed, width, height, kind);
+    assert.deepEqual([state.width, state.height], [width, height]);
+    sound(state);
+    assert.deepEqual(readMapText(writeMap(state, { look })).state.owner, state.owner);
+  }
+});
+
+test('a new town has roofs on the buildings without a door, and nowhere else', () => {
+  let roofs = 0;
+  for (const kind of ['dungeon', 'cave', 'town', 'forest']) for (const [width, height] of [[10, 10], [33, 18], [40, 30]]) for (let seed = 0; seed < 4; seed++) {
+    const state = generated(`r${seed}`, width, height, kind);
+    const entered = new Set([...state.doors].flatMap((key) => {
+      const [x, y, side] = key.split(',');
+      return [[+x, +y], side === 'west' ? [x - 1, +y] : [+x, y - 1]].map((square) => at(state, square));
+    }));
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const id = at(state, [x, y]);
+      const isShut = kind === 'town' && id > 0 && !state.spaces[id].open && !entered.has(id);
+      assert.equal(state.ground[y][x] === 'roof', isShut, `${kind} r${seed}, ${width} by ${height}, at ${x},${y}`);
+      roofs += isShut;
+    }
+  }
+  assert.ok(roofs > 0);
+});
+
+test('a link holds the whole map', async () => {
+  const text = writeMap(withSecret().state, { title: 'Crypte oubliée 🗝️', look });
+  const link = await writeLink(text);
+  assert.match(link, /^#map=[\w-]+$/);
+  assert.ok(isLink(link) && !isLink('#rooms') && !isLink(''));
+  assert.equal(await readLink(link), text);
+});
+
+test('a damaged link is refused', async () => {
+  const link = await writeLink(writeMap(pair().state, { look }));
+  const huge = await writeLink('0'.repeat(5_000_000)); // small until it is unpacked
+  assert.ok(huge.length < 10_000);
+  for (const bad of ['#map=', '#map=!!', '#map=abc', link.slice(0, -40), `${link}<script>`, huge]) await assert.rejects(async () => readMapText(await readLink(bad)), MapFileError, bad.slice(0, 20));
+});
+
+test('a new map can be made to the shape of a window', () => {
+  for (const shape of [0.9, 1.2, 1.5, 1.85, 2.4]) {
+    const { width, height } = sizeFor(shape);
+    assert.ok(Math.abs((width + 0.6) / (height + 0.6) / shape - 1) < 0.04, `${shape}: ${width} by ${height}`);
+    assert.ok(Math.abs(width * height - 600) < 60, `${shape}: ${width * height} squares`);
+  }
+  for (const shape of [0.05, 40]) for (const size of Object.values(sizeFor(shape))) assert.ok(size >= SIZE.least && size <= SIZE.most);
+});
+
+test('a screen size gives the one-inch squares that fit it', () => {
+  const at32 = SCREENS.find(({ inches }) => inches === 32);
+  assert.deepEqual([at32.width, at32.height], [28, 16]);
+  for (const { width, height } of SCREENS) assert.ok(Math.min(width, height) >= SIZE.least && Math.max(width, height) <= SIZE.most);
 });

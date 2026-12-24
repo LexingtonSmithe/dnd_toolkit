@@ -5,11 +5,12 @@ import { PATTERNS, REACH } from './draw.js';
 import { DOORS, fromGenerator, keyOf, OBJECTS, readLine, SIZE, STEPS, tidy, TRAPS } from './floor.js';
 
 export { MapFileError };
+export const FILE_MOST = 1_000_000; // characters, far more than the biggest map needs
 const FORMAT = 'rapid-map';
 const VERSION = 2;
 export const TITLE_MOST = 64;
 export const LABEL_MOST = 40;
-const LETTERS = { s: 'stone', b: 'wood', d: 'dirt', g: 'grass', w: 'water' }; // b is for boards
+const LETTERS = { s: 'stone', b: 'wood', d: 'dirt', g: 'grass', w: 'water', r: 'roof' }; // b is for boards
 const letterOf = Object.fromEntries(Object.entries(LETTERS).map(([letter, ground]) => [ground, letter]));
 
 /** The text of a file. `look` is how it is drawn: the pattern, and how far that and the shadow reach. */
@@ -24,6 +25,42 @@ export function writeMap(state, { title = '', look }) {
     rough: state.rough.map((row) => row.map(Number).join('')),
     opens: [...state.opens], walls: [...state.walls], styles: state.styles, rounds: state.rounds, fittings: state.fittings, things: state.things,
   });
+}
+
+// ---------- Links. The whole map is in the part after the #, which browsers don't send to the site ----------
+
+const LINK = /^#map=([\w-]+)$/;
+export const isLink = (hash) => hash.startsWith('#map=');
+
+/** The end of a link to a map, from the text of its file. */
+export async function writeLink(text) {
+  const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let raw = '';
+  for (const byte of bytes) raw += String.fromCharCode(byte);
+  return `#map=${btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}`;
+}
+
+/** The text of the file in a link, which still has to be checked. */
+export async function readLink(hash) {
+  const broken = new MapFileError('That link is damaged. Part of it may be missing.');
+  const packed = hash.length <= FILE_MOST && LINK.exec(hash)?.[1];
+  if (!packed) throw broken;
+  let text = '';
+  try {
+    const bytes = Uint8Array.from(atob(packed.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(new TextDecoderStream()).getReader();
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      text += next.value;
+      // A short link can unpack to something huge.
+      if (text.length > FILE_MOST) {
+        await reader.cancel();
+        throw broken;
+      }
+    }
+  } catch {
+    throw broken;
+  }
+  return text;
 }
 
 /** Checks the text of a file, which could have come from anywhere. Returns { state, title, look }, or throws a MapFileError. */

@@ -1,5 +1,6 @@
 // The map for the table: as pages to print, and as a picture for a virtual tabletop.
 import { toSvg } from './draw.js';
+import { withoutSecrets } from './floor.js';
 
 const S = 20; // units to a square, as in draw.js
 const INK = { fore: '#000', back: '#fff' };
@@ -22,7 +23,8 @@ function needed(state, forPlayers) {
 }
 
 /** The map at an inch to a square, cut into as few sheets as it can be. Sheets that would be blank are left out. */
-export function sheetsOf(state, { forPlayers = false } = {}) {
+export function sheetsOf(whole, { forPlayers = false } = {}) {
+  const state = forPlayers ? withoutSecrets(whole) : whole;
   const has = needed(state, forPlayers);
   const rows = has.map((row, y) => (row.includes(true) ? y : -1)).filter((y) => y >= 0);
   const columns = has[0].map((_, x) => (has.some((row) => row[x]) ? x : -1)).filter((x) => x >= 0);

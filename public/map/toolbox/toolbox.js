@@ -1,41 +1,45 @@
 // The page: the toolbox, what the mouse does with each tool, and keeping maps. What each tool does to a map is in floor.js.
 import { bracketButton, el, recall, saveFile, say, setupMenu, setupMode, setupShortcuts, store, titleField } from '../kit/kit.js';
 import { newSeed } from '../maps/random.js';
-import { PATTERNS, REACH, toSvg } from './draw.js';
-import { LABEL_MOST, MapFileError, readMapText, TITLE_MOST, writeMap } from './map-file.js';
+import { forPlayersOnly, PATTERNS, REACH, toSvg } from './draw.js';
+import { FILE_MOST, isLink, LABEL_MOST, MapFileError, readLink, readMapText, TITLE_MOST, writeLink, writeMap } from './map-file.js';
 import { pictureOf, printed } from './paper.js';
 import { drawThing } from './things.js';
-import { addThing, at, blank, boxOfRoom, canEnter, canOpen, changeEntrance, changeOpening, changeThing, changeWalls, DOORS, drawFloor, edgeOf, entranceLine, eraseFloor, fill, fits, fittingOn, generated, GROUNDS, isBarrier, isPassage, keyOf, linesAlong, moveNumber, moveRoom, objectAt, objectOver, OBJECTS, paint, readLine, removeRoom, removeThing, resize, resizeRoom, roomAt, runAlong, SIZE, snap, squaresIn, STEPS, stretch, TRAPS, turnThing } from './floor.js';
+import { addThing, at, blank, boxOfRoom, canEnter, canOpen, changeEntrance, changeOpening, changeThing, changeWalls, DOORS, drawFloor, edgeOf, entranceLine, eraseFloor, fill, fits, fittingOn, generated, GROUNDS, isBarrier, isPassage, keyOf, linesAlong, moveNumber, moveRoom, objectAt, objectOver, OBJECTS, paint, readLine, removeRoom, removeThing, resize, resizeRoom, roomAt, runAlong, SCREENS, SIZE, sizeFor, snap, squaresIn, STEPS, stretch, TRAPS, turnThing } from './floor.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 20; // units to a square, with a margin of one square, as draw.js draws it
 const INK = { fore: 'var(--fore)', back: 'var(--back)' };
+const NEW_SIZES = ['match window', 'this size'];
+const NEW_SIZE_KEY = 'toolbox-new-size';
 const TOOLS = {
   room: { name: 'Make room', hint: 'Drag out a room. Overlap another to join it. One square wide makes a passage, which opens into the rooms it is drawn through.', options: { shape: ['Room shape', ['square', 'round']], walls: ['Wall type', ['smooth', 'rough']], floor: ['Floor type', GROUNDS] } },
   wall: { name: 'Wall', hint: 'Drag along the grid to add a wall across some floor. Click a wall between two floors to take it away, or to change it to the other type.', options: { wall: ['Wall type', ['smooth', 'rough']] } },
-  door: { name: 'Door', hint: 'Click a wall for a door, or drag along it for a wider one. Click a door to take it away, or to change it to another type.', options: { door: ['Door type', DOORS] } },
+  door: { name: 'Door', hint: 'Click a wall for a door, or drag along it for a wider one. Click a door to take it away, or to change it to another type. Players see a secret door as plain wall, and nothing that can only be reached through one.', options: { door: ['Door type', DOORS] } },
   window: { name: 'Window', hint: 'Click a wall for a window, or drag along it for a wider one. Click a window to take it away.' },
   paint: { name: 'Paint floor', hint: 'Drag to paint. On empty rock, this makes open ground with no walls. Stone is plain floor. None takes paint away, which leaves stone in a room. Fill spreads from where you click until it meets a wall, door, window or a different floor.', options: { ground: ['Floor', [...GROUNDS, 'none']], brush: ['Paint', ['squares', 'area', 'fill']] } },
-  steps: { name: 'Stairs or slope', hint: 'Drag the way it goes down, over as many squares as you like. Click one to take it away, or to change it to the other type. R turns the one under the mouse.', options: { steps: ['Type', Object.keys(STEPS)] } },
-  object: { name: 'Object', hint: 'Click where the object goes, or drag to make it any size. Click an object to take it away, or to change it to another type. R turns the one under the mouse.', options: { object: ['Object', Object.keys(OBJECTS)], facing: ['Chair faces', ['up', 'right', 'down', 'left']] } },
-  trap: { name: 'Trap', hint: 'Click where the trap goes, or drag to make it any size. Click a trap to take it away, or to change it to another type. Objects can stand on traps.', options: { trap: ['Trap', Object.keys(TRAPS)] } },
-  label: { name: 'Label', hint: 'Type a name, then click where it goes. Click a label to take it away.' },
+  steps: { name: 'Stairs or slope', hint: 'Drag the way it goes down, over as many squares as you like. Drag one that is there to move it, or click it to take it away or change it to the other type. R turns the one under the mouse.', options: { steps: ['Type', Object.keys(STEPS)] } },
+  object: { name: 'Object', hint: 'Click where the object goes, or drag to make it any size. Drag one that is there to move it, or click it to take it away or change it to another type. R turns the one under the mouse.', options: { object: ['Object', Object.keys(OBJECTS)], facing: ['Chair faces', ['up', 'right', 'down', 'left']] } },
+  trap: { name: 'Trap', hint: 'Click where the trap goes, or drag to make it any size. Drag one that is there to move it, or click it to take it away or change it to another type. Objects can stand on traps.', options: { trap: ['Trap', Object.keys(TRAPS)] } },
+  label: { name: 'Label', hint: 'Type a name, then click where it goes. Drag a label to move it, or click it to take it away.' },
   entrance: { name: 'Entrance', hint: 'Click the outside of a wall for the way in, or drag the arrow along to another. Click the arrow to take it away.' },
   select: { name: 'Move', hint: 'Drag a room, an object, a room’s number or a label to move it. Click a room or object, then drag a square at its corner or side to resize it. R turns the selected object, and Delete removes what is selected.' },
   erase: { name: 'Erase', hint: 'Drag over floor to take it away.' },
   background: { name: 'Background', hint: 'Choose a pattern for the rock, and set how far it and the shadow reach from the walls. At the far right, they fill all the rock.', options: { pattern: ['Background type', Object.keys(PATTERNS)] }, sliders: { background: 'Background distance', shadow: 'Shadow distance' } },
-  size: { name: 'Map size', hint: `From ${SIZE.least} to ${SIZE.most} squares each way. The right and bottom edges move, and anything past them is cut off. New maps are made this size too.`, sizes: { width: 'Width (squares)', height: 'Height (squares)' } },
+  size: { name: 'Map size', hint: `From ${SIZE.least} to ${SIZE.most} squares each way. The right and bottom edges move, and anything past them is cut off. New maps match the shape of your window, until you choose a size. Pick a screen size to fill a widescreen TV with 1 inch squares.`, hasScreens: true, options: { newSize: ['New maps', NEW_SIZES] }, sizes: { width: 'Width (squares)', height: 'Height (squares)' } },
 };
 /** The way a chair faces, for each quarter turn. */
 const FACINGS = ['down', 'left', 'up', 'right'];
 /** What is chosen for each tool, which it keeps while others are in use. */
-const chosen = { pattern: 'crosshatch', wall: 'smooth', steps: 'stairs', door: 'door', shape: 'square', walls: 'smooth', floor: 'stone', ground: 'grass', brush: 'squares', object: 'pillar', facing: 'down', trap: 'spike' };
+const chosen = { newSize: NEW_SIZES.includes(recall(NEW_SIZE_KEY)) ? recall(NEW_SIZE_KEY) : 'match window', pattern: 'crosshatch', wall: 'smooth', steps: 'stairs', door: 'door', shape: 'square', walls: 'smooth', floor: 'stone', ground: 'grass', brush: 'squares', object: 'pillar', facing: 'down', trap: 'spike' };
 /** How far the background and shadow reach, which stays the same from one new map to the next. */
 const reach = { background: REACH.background, shadow: REACH.shadow };
 const holder = document.getElementById('map');
 const toolbox = document.getElementById('tools');
 let state;
 let past = [];
+let future = []; // what has been undone, with the latest last
+let isVisiting = false; // whether this is a map from a link, with no changes made to it yet
 let tool = null; // none, until one is picked
 let selected = null; // the id of an object, label or room, which never share one
 let drag = null; // { from, latest, and what is being dragged: thing, room, number, handle, area, lines or squares }
@@ -45,6 +49,10 @@ let forPlayers = false; // whether what is secret is hidden
 let hover = null;
 let hoverLabel = null; // the label under the mouse, for the label tool
 let waiting = 0;
+let tap = null; // what to do when the mouse or finger is lifted, for tools that aren't dragged
+let hand = null; // where the map was last held, while it is being dragged about
+const fingers = new Map(); // where each finger on the map is
+let isPinching = false; // from when a second finger goes down until all of them are lifted
 
 // ---------- Drawing ----------
 
@@ -58,9 +66,166 @@ const rect = (x, y, width, height, more) => svgEl('rect', { x, y, width, height,
 const parse = (svg) => document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true);
 const look = () => ({ pattern: chosen.pattern, ...reach });
 
+// ---------- The camera ----------
+
+const ZOOM_MOST = 8; // times bigger than when all of the map can be seen
+/** The middle of the view, in units, and how many pixels there are to a unit. */
+const camera = { zoom: 1, x: 0, y: 0, scale: 1 };
+const zoomer = document.getElementById('zoom'); // goes up in doublings, so that each step looks the same
+const stage = document.getElementById('stage');
+let isFull = false; // whether only the map is shown, over the whole screen
+let isTrueSize = false; // whether its squares are an inch on that screen
+let inches = null; // from corner to corner of the screen, once they are known
+
+/** How many pixels there are to an inch, on a screen of the size they have said. */
+const perInch = () => (document.fullscreenElement ? Math.hypot(innerWidth, innerHeight) : Math.hypot(screen.width, screen.height)) / inches;
+
+/** Points the camera at the map as it is drawn now, without going past its edges. */
+function aim(shown = state) {
+  const { clientWidth: across, clientHeight: down } = holder;
+  if (!across || !down) return;
+  // Only a side that people come in by needs its margin, for the arrow. Full screen leaves them all out, so that a map
+  // made to fit a screen fills it. This is by the map as it was before a drag, or it would shift under the mouse.
+  const way = state.entrance;
+  const spare = (side, isEdge) => (isFull ? S : way?.side === side && isEdge ? 0 : S * 0.75);
+  const [left, top] = [spare('west', way?.x === 0), spare('north', way?.y === 0)];
+  const width = (shown.width + 2) * S - left - spare('east', way?.x === state.width - 1);
+  const height = (shown.height + 2) * S - top - spare('south', way?.y === state.height - 1);
+  const whole = Math.min(across / width, down / height);
+  if (isFull && isTrueSize) camera.zoom = perInch() / S / whole;
+  camera.scale = whole * camera.zoom;
+  const [wide, high] = [across / camera.scale, down / camera.scale];
+  const within = (middle, view, size, from) => from + (view >= size ? size / 2 : Math.max(view / 2, Math.min(size - view / 2, middle - from)));
+  camera.x = within(camera.x, wide, width, left);
+  camera.y = within(camera.y, high, height, top);
+  holder.querySelector('svg').setAttribute('viewBox', `${camera.x - wide / 2} ${camera.y - high / 2} ${wide} ${high}`);
+  zoomer.value = Math.log2(camera.zoom);
+  const percent = `${Math.round(camera.zoom * 100)}%`;
+  document.getElementById('zoom-shown').textContent = percent;
+  zoomer.setAttribute('aria-valuetext', percent);
+}
+
+/** Moves whatever is at one place on the screen to another, and zooms in or out round it. */
+function moveCamera(from, to = from, factor = 1) {
+  const { left, top } = holder.getBoundingClientRect();
+  const middle = [left + holder.clientWidth / 2, top + holder.clientHeight / 2];
+  // Squares that are an inch stay that way.
+  const zoom = isFull && isTrueSize ? camera.zoom : Math.max(1, Math.min(ZOOM_MOST, camera.zoom * factor));
+  const scale = (camera.scale * zoom) / camera.zoom;
+  camera.x += (from[0] - middle[0]) / camera.scale - (to[0] - middle[0]) / scale;
+  camera.y += (from[1] - middle[1]) / camera.scale - (to[1] - middle[1]) / scale;
+  camera.zoom = zoom;
+  aim();
+}
+
+/** Zooms round the middle of the view. */
+function zoomTo(zoom) {
+  camera.zoom = zoom;
+  aim();
+}
+zoomer.addEventListener('input', () => zoomTo(2 ** Number(zoomer.value)));
+document.getElementById('whole').addEventListener('click', () => zoomTo(1));
+new ResizeObserver(() => { if (state) aim(drag?.latest); }).observe(holder);
+
+holder.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  const turned = event.deltaY * [1, 16, 400][event.deltaMode];
+  // A pinch on a trackpad comes as a wheel with Ctrl held, in much smaller steps.
+  moveCamera([event.clientX, event.clientY], undefined, Math.exp(-(event.ctrlKey ? Math.max(-30, Math.min(30, turned)) * 0.01 : Math.max(-200, Math.min(200, turned)) * 0.002)));
+  if (hover) hover = locate(event);
+  if (!drag) mark();
+}, { passive: false });
+
+// ---------- Full screen ----------
+
+const INCHES_KEY = 'toolbox-screen';
+const inchesInput = document.getElementById('inches');
+const trueSize = document.getElementById('true-size');
+let resting = 0;
+let viewBefore = false; // whether it was the players' view before
+
+function setInches(wanted) {
+  if (!(wanted >= 10 && wanted <= 120)) return false;
+  inches = wanted;
+  inchesInput.value = wanted;
+  store(INCHES_KEY, JSON.stringify(wanted));
+  return true;
+}
+setInches(recall(INCHES_KEY));
+
+function setTrueSize(wanted) {
+  isTrueSize = wanted;
+  trueSize.setAttribute('aria-pressed', wanted);
+  if (!wanted) camera.zoom = 1;
+  aim();
+}
+
+/** Shows the bar, until nothing has moved for a moment. It stays while the mouse is over it. */
+function wake() {
+  stage.classList.add('awake');
+  clearTimeout(resting);
+  resting = setTimeout(() => stage.classList.remove('awake'), 1500);
+}
+
+/** Shows only the map, as the players should see it, since it may be on a screen in front of them. */
+async function fillScreen() {
+  if (isFull) return;
+  viewBefore = forPlayers;
+  setView(true);
+  isFull = true;
+  stage.classList.add('full');
+  setTrueSize(Boolean(inches));
+  wake();
+  try {
+    await stage.requestFullscreen({ navigationUI: 'hide' });
+    if (!isFull) await document.exitFullscreen();
+  } catch {
+    // Some phones don't allow it. The map still fills the page.
+  }
+  if (isFull) aim();
+}
+
+function leaveScreen() {
+  if (!isFull) return;
+  isFull = false;
+  stage.classList.remove('full', 'awake');
+  clearTimeout(resting);
+  if (document.fullscreenElement) document.exitFullscreen();
+  letGo();
+  setTrueSize(false);
+  setView(viewBefore);
+  document.getElementById('full').focus();
+}
+
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leaveScreen(); });
+for (const type of ['pointermove', 'pointerdown', 'focusin']) stage.addEventListener(type, () => { if (isFull) wake(); });
+inchesInput.addEventListener('change', () => {
+  if (setInches(Number(inchesInput.value))) setTrueSize(true);
+  else inchesInput.value = inches ?? '';
+});
+trueSize.addEventListener('click', () => {
+  if (inches) setTrueSize(!isTrueSize);
+  else inchesInput.focus();
+});
+document.getElementById('full-whole').addEventListener('click', () => setTrueSize(false));
+document.getElementById('full-view').addEventListener('click', () => setView(!forPlayers));
+document.getElementById('leave').addEventListener('click', leaveScreen);
+// The other shortcuts change the map or open menus, which can't be seen from here.
+window.addEventListener('keydown', (event) => {
+  if (!isFull) return;
+  wake();
+  const key = event.key.toLowerCase();
+  if (event.target === inchesInput && key !== 'escape') return;
+  if (key === 'escape' || (key === 'f' && !event.ctrlKey && !event.metaKey)) leaveScreen();
+  if (key !== 'v') event.stopPropagation();
+}, { capture: true });
+
 function draw(shown = state) {
   holder.replaceChildren(parse(toSvg(shown, { ...INK, ...look(), forPlayers })));
+  aim(shown);
   for (const [key, input] of Object.entries(sizeInputs)) input.value = shown[key];
+  const screen = SCREENS[screenSelect.selectedIndex - 1];
+  if (screen && (screen.width !== shown.width || screen.height !== shown.height)) screenSelect.value = '';
   mark(shown);
 }
 
@@ -101,6 +266,7 @@ function mark(shown = state) {
   const svg = holder.querySelector('svg');
   svg.querySelectorAll('.aim').forEach((node) => node.remove());
   if (tool === 'select') markSelected(shown, svg);
+  holder.classList.toggle('over', Boolean(drag?.there || (hover && !drag && ((isPlacing() && thingAt(hover)) || (tool === 'label' && hoverLabel)))));
   if (drag?.area) svg.append(outline(drag.area, tool));
   else if (drag?.lines) svg.append(stroke(drag.lines));
   else if (hover && !drag) {
@@ -146,6 +312,7 @@ const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 function keep(next, message) {
   if (next === state) return false;
+  future = [];
   past = [...past, { state }].slice(-200);
   state = next;
   draw();
@@ -155,32 +322,47 @@ function keep(next, message) {
 }
 
 /** Puts another map in place of this one, which can be undone too. */
-function start(next, message, { title: name = '', id = null, look: wanted } = {}) {
+function start(next, message, { title: name = '', id = null, look: wanted, isShared = false } = {}) {
   abandon();
+  future = [];
   if (state) past = [...past, { state, title, savedAs, look: look() }].slice(-200);
   selected = null;
   state = next;
+  camera.zoom = 1;
   [title, savedAs] = [name, id];
   if (wanted) setLook(wanted);
   draw();
   drawTitle();
   say(message);
-  remember();
+  if (!isShared) remember();
 }
 
-function undo() {
-  if (!past.length) return say('Nothing to undo.');
-  const last = past.pop();
+/** Goes back to the last map in one list, and puts this one in the other. */
+function step(from, to) {
+  abandon();
+  const last = from.pop();
+  to.push(last.look ? { state, title, savedAs, look: look() } : { state });
   state = last.state;
   if (last.look) {
+    camera.zoom = 1;
     ({ title, savedAs } = last);
     if (savedAs && !savedMaps.some(({ id }) => id === savedAs)) savedAs = null;
     setLook(last.look);
     drawTitle();
   }
   draw();
-  say(last.look ? 'Back to the map before.' : 'Change undone.');
   remember();
+  return Boolean(last.look);
+}
+
+function undo() {
+  if (!past.length) return say('Nothing to undo.');
+  say(step(past, future) ? 'Back to the map before.' : 'Change undone.');
+}
+
+function redo() {
+  if (!future.length) return say('Nothing to redo.');
+  say(step(future, past) ? 'Forward to the map after.' : 'Change redone.');
 }
 
 function setLook({ pattern, ...distances }) {
@@ -194,7 +376,6 @@ function setLook({ pattern, ...distances }) {
 
 const NOW_KEY = 'toolbox-map'; // the map on the page, so that it is still there next time
 const SAVED_KEY = 'toolbox-saved';
-const FILE_MOST = 1_000_000; // characters, far more than the biggest map needs
 let savedMaps = recall(SAVED_KEY); // as { id, name, summary, map }, newest first, with each map as the text of a file
 if (!Array.isArray(savedMaps)) savedMaps = [];
 savedMaps = savedMaps.filter((one) => typeof one?.id === 'string' && typeof one.map === 'string');
@@ -204,6 +385,11 @@ const shownTitle = () => title || 'Untitled map';
 const asText = () => writeMap(state, { title, look: look() });
 
 function remember() {
+  if (isVisiting) {
+    // It is theirs from here on, so the link would no longer be to this map.
+    isVisiting = false;
+    history.replaceState(null, '', location.pathname);
+  }
   if (store(NOW_KEY, JSON.stringify({ map: asText(), savedAs })) || isWarned) return;
   isWarned = true;
   say('This browser won’t keep the map, so download it before you leave.');
@@ -230,20 +416,53 @@ function save() {
   if (!writeSaved([entry, ...savedMaps.filter((other) => other.id !== id)])) return;
   savedAs = id;
   remember();
-  say(`Saved ${entry.name} in this browser.`);
+  say(`Saved ${entry.name} in this browser. Open has a list of what is saved.`);
 }
 
 /** Opens the text of a file. Returns whether it could be. */
-function openText(text, id = null) {
+function openText(text, id = null, isShared = false) {
   try {
     const file = readMapText(text);
-    start(file.state, `Opened ${file.title || 'the map'}.`, { title: file.title, look: file.look, id });
+    start(file.state, `Opened ${file.title || 'the map'}.`, { title: file.title, look: file.look, id, isShared });
     return true;
   } catch (error) {
     if (!(error instanceof MapFileError)) throw error;
     say(error.message);
     return false;
   }
+}
+
+/**
+ * Opens the map in the address, if there is one. The map that was here is still kept in this browser until something
+ * is changed, so that looking at someone else's doesn't lose it. After that, undo goes back to it.
+ */
+async function visit() {
+  const { hash } = location;
+  if (!isLink(hash)) return;
+  let text;
+  try {
+    text = await readLink(hash);
+  } catch (error) {
+    if (!(error instanceof MapFileError)) throw error;
+    return say(error.message);
+  }
+  if (hash !== location.hash || !openText(text, null, true)) return;
+  isVisiting = true;
+  say(`Opened ${shownTitle()} from a link. Undo goes back to your own map.`);
+}
+
+/** Copies a link with all of the map in it. From the players' view, it is only what they can see. */
+async function share() {
+  const hash = await writeLink(writeMap(forPlayers ? forPlayersOnly(state) : state, { title, look: look() }));
+  const link = `${location.origin}${location.pathname}${hash}`;
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    // It isn't put in the address bar, as that would still be there after the next change.
+    return say('This browser won’t copy the link. Download the map file and send that instead.');
+  }
+  const what = forPlayers ? 'Link for players copied, without anything secret.' : 'Link copied, with everything on the map. For players, copy it from the player view.';
+  say(link.length > 2000 ? `${what} It’s ${link.length.toLocaleString('en-GB')} characters, which some chat apps cut short.` : what);
 }
 
 async function openFile(file) {
@@ -257,11 +476,16 @@ async function openFile(file) {
   openText(text);
 }
 
+const savedBox = document.getElementById('saved');
+
 function drawSaved() {
-  document.getElementById('saved').hidden = !savedMaps.length;
+  if (!savedMaps.length) savedBox.close();
   document.getElementById('saved-list').replaceChildren(...savedMaps.map(({ id, name, summary, map }) => {
     const open = el('button', { type: 'button', className: 'saved-map' }, el('b', { textContent: name }), el('span', { textContent: summary }));
-    open.addEventListener('click', () => openText(map, id));
+    open.addEventListener('click', () => {
+      savedBox.close();
+      openText(map, id);
+    });
     const remove = el('button', { type: 'button', className: 'bracketed', textContent: 'Remove', 'aria-label': `Remove ${name}` });
     let isSure = false;
     const ask = (sure) => {
@@ -308,21 +532,21 @@ async function savePicture(size) {
   }
 }
 
-let isFull = false; // whether to print at an inch to a square
+let isFullSize = false; // whether to print at an inch to a square
 const paper = document.getElementById('paper');
 window.addEventListener('beforeprint', () => {
-  const sheets = printed(state, { full: isFull, look: look(), forPlayers });
+  const sheets = printed(state, { full: isFullSize, look: look(), forPlayers });
   paper.replaceChildren(...sheets.map(({ svg, wide, row, column }) => el('section', { className: `sheet${wide ? ' wide' : ''}` },
-    isFull ? null : el('h2', { textContent: shownTitle() }), parse(svg),
-    isFull ? el('p', { textContent: `${shownTitle()}: row ${row}, column ${column}` }) : null)));
+    isFullSize ? null : el('h2', { textContent: shownTitle() }), parse(svg),
+    isFullSize ? el('p', { textContent: `${shownTitle()}: row ${row}, column ${column}` }) : null)));
 });
 window.addEventListener('afterprint', () => {
   paper.replaceChildren();
-  isFull = false;
+  isFullSize = false;
 });
 function print(full) {
   if (full && !state.owner.some((row) => row.some(Boolean))) return say('There’s nothing on the map to print.');
-  isFull = full;
+  isFullSize = full;
   window.print();
 }
 
@@ -331,6 +555,7 @@ function setView(players) {
   forPlayers = players;
   if (players) pick(null);
   document.getElementById('other-view').textContent = players ? 'GM' : 'Player';
+  document.getElementById('full-view').textContent = players ? 'GM view' : 'Player view';
   draw();
 }
 
@@ -339,9 +564,10 @@ function describe(before, after) {
   const [was, now] = [rooms(before), rooms(after)];
   if (isOpening()) {
     const kind = openingKind();
+    const name = kind === 'secret' ? 'Secret door' : capital(kind);
     const added = after.fittings.find((fitting) => !before.fittings.some((other) => other.kind === fitting.kind && String(other.lines) === String(fitting.lines)));
-    if (!added) return `${capital(kind)} removed.`;
-    return `${kind === 'door' && added.lines.length > 1 ? 'Double doors' : capital(kind)} added.`;
+    if (!added) return `${name} removed.`;
+    return `${kind === 'door' && added.lines.length > 1 ? 'Double doors' : name} added.`;
   }
   if (isPlacing() && after.things.length === before.things.length && after.things.every((thing, i) => thing.kind === before.things[i].kind)) return 'Chair turned.';
   if (isPlacing()) return `${capital(chosen[tool])}${tool === 'trap' ? ' trap' : ''} ${after.things.length < before.things.length ? 'removed' : 'added'}.`;
@@ -405,17 +631,48 @@ function areaTo([ax, ay], [bx, by]) {
 
 const half = (n) => Math.round(n * 2) / 2;
 
+/** Lets go of whatever is held, without changing the map. */
+function letGo() {
+  tap = null;
+  hand = null;
+  holder.classList.remove('moving');
+  abandon();
+}
+
+holder.addEventListener('mousedown', (event) => { if (event.button === 1) event.preventDefault(); }); // or the page would start to scroll
+
 holder.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || !event.isPrimary) return;
+  const place = [event.clientX, event.clientY];
+  if (event.pointerType === 'touch') {
+    holder.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, place);
+    if (fingers.size > 1) {
+      // The first finger was the start of a pinch, so whatever it had begun is dropped.
+      isPinching = true;
+      letGo();
+    }
+    if (isPinching) return;
+  }
+  const isMoving = event.button === 1 || (event.button === 0 && !tool);
+  if ((event.button !== 0 && !isMoving) || !event.isPrimary || drag) return;
   event.preventDefault(); // or it would select the numbers
+  if (isMoving) {
+    hand = place;
+    hover = null;
+    mark();
+    holder.classList.add('moving');
+    holder.setPointerCapture(event.pointerId);
+    return;
+  }
   if (document.activeElement !== document.body) document.activeElement.blur?.();
   const point = locate(event);
   hover = event.pointerType === 'mouse' ? point : null;
   const square = point.map(Math.floor);
   if (tool === 'paint' && chosen.brush === 'fill') {
-    if (!keep(fill(state, square, chosen.ground), chosen.ground === 'none' ? 'Paint removed.' : `Filled with ${chosen.ground}.`)) say(noPaint());
+    holder.setPointerCapture(event.pointerId);
+    tap = () => { if (!keep(fill(state, square, chosen.ground), chosen.ground === 'none' ? 'Paint removed.' : `Filled with ${chosen.ground}.`)) say(noPaint()); };
   } else if (isPlacing() || isOpening() || ['room', 'erase', 'wall', 'paint'].includes(tool)) {
-    drag = { from: point, latest: state };
+    drag = { from: point, latest: state, there: isPlacing() ? thingAt(point) : null };
     if (isOpening()) {
       drag.wall = lineNear(point);
       if (!drag.wall) {
@@ -451,21 +708,39 @@ holder.addEventListener('pointerdown', (event) => {
     const input = toolbox.querySelector('input');
     const label = labelUnder(event);
     const text = input.value.replace(/\s+/g, ' ').trim();
-    if (label) {
-      hoverLabel = null;
-      keep(removeThing(state, label.id), 'Label removed.');
-    } else if (!text) {
-      input.focus();
-      say('Type a name first.');
-    } else {
-      keep(addThing(state, { kind: 'label', text, x: half(point[0]), y: half(point[1]) }), 'Label added.');
-      input.value = '';
-    }
+    holder.setPointerCapture(event.pointerId);
+    if (label) drag = { from: point, latest: state, there: label };
+    else tap = () => {
+      if (!text) {
+        input.focus();
+        say('Type a name first.');
+      } else {
+        keep(addThing(state, { kind: 'label', text, x: half(point[0]), y: half(point[1]) }), 'Label added.');
+        input.value = '';
+      }
+    };
   }
 });
 
+/** What a click does to something that is there already, with the tool for it. */
+function clickOn(there) {
+  if (there.kind === 'label') {
+    hoverLabel = null;
+    return keep(removeThing(state, there.id), 'Label removed.');
+  }
+  // The same kind is taken away, and any other kind is swapped. A chair that faces another way is turned.
+  const isSame = there.kind === chosen[tool] && (!isChair() || (there.turn ?? 0) === facing().turn);
+  const next = isSame ? removeThing(state, there.id) : changeThing(state, there.id, { kind: chosen[tool], ...facing() });
+  return keep(next, describe(state, next));
+}
+
 /** Shows the map as it would be if the drag stopped here. */
 function follow(point) {
+  if (drag.there && !drag.thing) {
+    // It is only a click until the mouse has gone far enough to move it, which is further for an unsteady finger.
+    if (Math.hypot(point[0] - drag.from[0], point[1] - drag.from[1]) < Math.max(0.25, 6 / (S * camera.scale))) return;
+    drag.thing = drag.there;
+  }
   if (drag.handle) {
     const step = drag.thing && !STEPS[drag.thing.kind] ? 0.5 : 1;
     // It goes as far as the mouse has, wherever on the handle that took hold.
@@ -503,17 +778,10 @@ function follow(point) {
     if (next === state) return;
     drag.latest = next;
   } else if (isPlacing()) {
-    const there = thingAt(drag.from);
     if (!drag.isStretched && Math.hypot(point[0] - drag.from[0], point[1] - drag.from[1]) > 0.4) Object.assign(drag, { isStretched: true, latest: state });
-    if (there && !drag.isStretched) {
-      // The same kind is taken away, and any other kind is swapped. A chair that faces another way is turned.
-      const isSame = there.kind === chosen[tool] && (!isChair() || (there.turn ?? 0) === facing().turn);
-      drag.latest = isSame ? removeThing(state, there.id) : changeThing(state, there.id, { kind: chosen[tool], ...facing() });
-    } else {
-      // A click puts it down at its usual size. If it doesn't fit, it waits at the last size that did.
-      const next = addThing(state, { ...(drag.isStretched ? objectOver(chosen[tool], drag.from, point) : objectAt(chosen[tool], ...drag.from)), ...facing() });
-      if (next !== state) drag.latest = next;
-    }
+    // A click puts it down at its usual size. If it doesn't fit, it waits at the last size that did.
+    const next = addThing(state, { ...(drag.isStretched ? objectOver(chosen[tool], drag.from, point) : objectAt(chosen[tool], ...drag.from)), ...facing() });
+    if (next !== state) drag.latest = next;
   } else if (isOpening()) {
     drag.latest = changeOpening(state, runAlong(state, drag.wall, point), openingKind());
   } else if (tool === 'wall') {
@@ -547,21 +815,61 @@ function follow(point) {
   waiting = requestAnimationFrame(() => draw(shown));
 }
 
+/** The middle of the first two fingers, and how far apart they are. */
+function pinch() {
+  const [[ax, ay], [bx, by]] = [...fingers.values()];
+  return { middle: [(ax + bx) / 2, (ay + by) / 2], apart: Math.max(1, Math.hypot(ax - bx, ay - by)) };
+}
+
 holder.addEventListener('pointermove', (event) => {
+  const place = [event.clientX, event.clientY];
+  if (isPinching) {
+    if (!fingers.has(event.pointerId)) return;
+    const before = fingers.size > 1 ? pinch() : null;
+    fingers.set(event.pointerId, place);
+    if (!before) return;
+    const after = pinch();
+    moveCamera(before.middle, after.middle, after.apart / before.apart);
+    return;
+  }
+  if (hand) {
+    moveCamera(hand, place);
+    hand = place;
+    return;
+  }
   hover = event.pointerType === 'mouse' ? locate(event) : null;
   hoverLabel = hover && tool === 'label' ? labelUnder(event) : null;
   if (drag) follow(locate(event));
   else mark();
 });
 
+/** Takes a finger off the map. Returns whether it was part of a pinch. */
+function lift(event) {
+  fingers.delete(event.pointerId);
+  const wasPinching = isPinching;
+  if (!fingers.size) isPinching = false;
+  return wasPinching;
+}
+
 holder.addEventListener('pointerup', (event) => {
+  if (lift(event)) return;
+  if (hand) return letGo();
+  if (tap) {
+    const act = tap;
+    tap = null;
+    act();
+    return;
+  }
   if (!drag) return;
   follow(locate(event));
   cancelAnimationFrame(waiting);
-  const { latest, thing, handle, room, number, last } = drag;
+  const { latest, there, thing, handle, room, number, last } = drag;
+  const goal = drag.x === undefined ? null : { x: drag.x, y: drag.y };
   const wasTried = room && (last || drag.x || drag.y);
   drag = null;
-  if (tool === 'entrance') {
+  if (there && !thing) {
+    if (!clickOn(there)) say('There’s no space for that there.');
+  } else if (tool === 'entrance') {
     if (!keep(latest, latest.entrance ? (state.entrance ? 'Way in moved.' : 'Way in added.') : 'Way in removed.')) draw();
   } else if (handle || room) {
     if (!keep(latest, handle ? 'Resized.' : isPassage(state, room) ? 'Passage moved.' : 'Room moved.')) {
@@ -576,7 +884,10 @@ holder.addEventListener('pointerup', (event) => {
   } else if (thing) {
     const { x, y } = latest.things.find(({ id }) => id === thing.id);
     if (x !== thing.x || y !== thing.y) keep(latest, 'Moved.');
-    else draw();
+    else {
+      draw();
+      if (goal && (goal.x !== x || goal.y !== y)) say('There’s no space for that there.');
+    }
   } else if (!keep(latest, describe(state, latest))) {
     draw();
     if (tool === 'wall') say('A wall goes across floor. Rooms already have walls round them.');
@@ -591,7 +902,10 @@ function abandon() {
   drag = null;
   draw();
 }
-holder.addEventListener('pointercancel', abandon);
+holder.addEventListener('pointercancel', (event) => {
+  lift(event);
+  letGo();
+});
 holder.addEventListener('pointerleave', () => {
   hover = null;
   if (!drag) mark();
@@ -614,7 +928,9 @@ function pick(id) {
     item.firstChild.setAttribute('aria-pressed', isOn);
     if (item.children[1]) item.children[1].hidden = !isOn;
   }
-  document.getElementById('hint').textContent = TOOLS[id]?.hint ?? 'Choose a tool from the toolbox.';
+  document.getElementById('hint').textContent = TOOLS[id]?.hint ?? 'Choose a tool from the toolbox. Drag the map to move it, and scroll or pinch to zoom. With a tool in use, drag with the middle mouse button or two fingers to move it.';
+  document.getElementById('hint').scrollTop = 0;
+  if (id) toolbox.querySelector(`[data-tool="${id}"]`).lastChild.scrollIntoView({ block: 'nearest' });
   if (id === 'label') toolbox.querySelector('input').focus();
   mark();
 }
@@ -632,6 +948,7 @@ function choose(key, value) {
     draw();
     remember();
   }
+  if (key === 'newSize') store(NEW_SIZE_KEY, JSON.stringify(value));
   if (key === 'object') groups.facing.hidden = value !== 'chair';
 }
 
@@ -671,6 +988,16 @@ function slider(key, name) {
 }
 
 const sizeInputs = {};
+/** Sets both sides of the map at once. It goes back to 'Any' when the map is made another size. */
+const screenSelect = el('select', {}, new Option('Any', ''), ...SCREENS.map(({ inches, width, height }) => new Option(`${inches}″ (${width} × ${height})`, inches)));
+screenSelect.addEventListener('change', () => {
+  const screen = SCREENS[screenSelect.selectedIndex - 1];
+  if (screen) {
+    setInches(screen.inches); // for full screen
+    choose('newSize', 'this size');
+  }
+  if (screen && !keep(resize(state, screen.width, screen.height), `The map is ${screen.width} by ${screen.height} squares, for a ${screen.inches} inch screen.`)) say('The map is that size already.');
+});
 
 /** A side of the map, in squares. It waits until the number is finished, as part of one could cut off most of the map. */
 function sizeInput(key, name) {
@@ -678,20 +1005,22 @@ function sizeInput(key, name) {
   sizeInputs[key] = input;
   input.addEventListener('change', () => {
     const wanted = Math.max(SIZE.least, Math.min(SIZE.most, Math.round(Number(input.value))));
+    if (input.value !== '') choose('newSize', 'this size');
     const next = input.value === '' ? state : resize(state, ...(key === 'width' ? [wanted, state.height] : [state.width, wanted]));
     if (!keep(next, `The map is ${next.width} by ${next.height} squares.`)) draw();
   });
   return el('label', {}, `${name}: `, input);
 }
 
-function toolItem([id, { name, options = {}, sliders: distances = {}, sizes = {} }]) {
+function toolItem([id, { name, options = {}, sliders: distances = {}, sizes = {}, hasScreens }]) {
   const choices = [
     ...Object.entries(options).map(([key, about]) => choice(key, about)),
     ...Object.entries(distances).map(([key, about]) => slider(key, about)),
+    ...(hasScreens ? [el('label', {}, 'Screen size: ', screenSelect)] : []),
     ...Object.entries(sizes).map(([key, about]) => sizeInput(key, about)),
   ];
   if (id === 'label') choices.push(el('input', { type: 'text', maxLength: LABEL_MOST, 'aria-label': 'Name for the label', placeholder: 'Name' }));
-  const item = el('li', {}, el('button', { type: 'button', textContent: name }), choices.length ? el('div', { className: 'choices' }, ...choices) : null);
+  const item = el('li', {}, el('button', { type: 'button', textContent: name }), choices.length ? el('div', { className: 'choices', hidden: true }, ...choices) : null);
   item.dataset.tool = id;
   item.firstChild.addEventListener('click', () => pick(tool === id ? null : id)); // clicking it again puts it away
   return item;
@@ -704,13 +1033,14 @@ function turn(thing) {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (savedBox.open) return;
   if (event.target.closest?.('input, [contenteditable]')) return;
   const key = event.key.toLowerCase();
   if (key === 'escape') abandon();
-  if (key === 'z' && (event.ctrlKey || event.metaKey)) {
+  if (['z', 'y'].includes(key) && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
-    abandon();
-    undo();
+    if (key === 'y' || event.shiftKey) redo();
+    else undo();
   }
   if (key === 'r' && !drag && isPlacing() && hover && !event.ctrlKey && !event.metaKey) {
     const there = thingAt(hover);
@@ -732,23 +1062,39 @@ document.addEventListener('keydown', (event) => {
 toolbox.append(...Object.entries(TOOLS).map(toolItem));
 for (const key of Object.keys(groups)) choose(key, chosen[key]);
 const on = (id, action) => document.getElementById(id).addEventListener('click', action);
-on('generate', () => start(generated(newSeed(), state.width, state.height), 'New map. Undo brings back the last one.'));
-on('blank', () => start(blank(state.width, state.height), 'Blank map. Make a room to begin, or undo to go back.'));
-on('undo', () => {
-  abandon();
-  undo();
-});
+/** The width and height for a new map. */
+function newSize() {
+  const { width, height } = chosen.newSize === 'match window' && holder.clientHeight ? sizeFor(holder.clientWidth / holder.clientHeight) : state ?? SIZE;
+  return [width, height];
+}
+const generate = (kind) => () => start(generated(newSeed(), ...newSize(), kind), `New ${kind}. Undo brings back the last map.`);
+setupMenu(document.getElementById('generate'), document.getElementById('generate-menu'), Object.fromEntries(['dungeon', 'cave', 'town', 'forest'].map((kind) => [kind, generate(kind)])));
+on('blank', () => start(blank(...newSize()), 'Blank map. Make a room to begin, or undo to go back.'));
+on('undo', undo);
+on('redo', redo);
 on('save', save);
+on('copy', share);
 const picker = document.getElementById('file');
-on('open', () => picker.click());
+on('open', () => (savedMaps.length ? savedBox.showModal() : picker.click()));
+on('choose-file', () => {
+  savedBox.close();
+  picker.click();
+});
+on('close-saved', () => savedBox.close());
+savedBox.addEventListener('click', (event) => {
+  // A click outside the box is on the box itself, as far as the page can tell.
+  const { left, right, top, bottom } = savedBox.getBoundingClientRect();
+  if (event.target === savedBox && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)) savedBox.close();
+});
 picker.addEventListener('change', async () => {
   const [file] = picker.files;
   if (file) await openFile(file);
   picker.value = ''; // so that the same file can be opened again
 });
+on('full', fillScreen);
 on('view', () => {
   setView(!forPlayers);
-  say(forPlayers ? 'The players’ map: no traps, labels or room numbers. Prints and pictures are the same.' : 'The GM’s map, with everything on it.');
+  say(forPlayers ? 'The players’ map: no traps, labels, room numbers or secret doors. Prints, pictures and links are the same.' : 'The GM’s map, with everything on it.');
 });
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   file: () => saveFile(asText(), 'application/json', shownTitle(), 'json'),
@@ -756,7 +1102,7 @@ setupMenu(document.getElementById('download'), document.getElementById('download
 });
 setupMenu(document.getElementById('print'), document.getElementById('print-menu'), { page: () => print(false), full: () => print(true) });
 setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
-setupShortcuts({ g: 'generate', b: 'blank', s: 'save', o: 'open', d: 'download', p: 'print', v: 'view', m: 'mode' });
+setupShortcuts({ g: 'generate', b: 'blank', s: 'save', o: 'open', c: 'copy', d: 'download', p: 'print', v: 'view', f: 'full', m: 'mode' });
 
 // The generator had this address first, so its links and saved maps still come here.
 if (['seed', 'file', 'edits'].some((name) => new URLSearchParams(location.search).has(name))) location.replace(`/generator/${location.search}`);
@@ -769,5 +1115,11 @@ try {
   // Whatever is wrong with it, a new map is better than none.
 }
 if (isBack) say('Here’s your map as you left it.');
-else start(generated(newSeed()), 'Choose a tool from the toolbox.');
+else {
+  // The space for the map isn't settled until the font is here.
+  await document.fonts.load('1em Handjet').catch(() => {});
+  start(generated(newSeed(), ...newSize()), 'Choose a tool from the toolbox.');
+}
 pick(null);
+visit();
+window.addEventListener('hashchange', visit); // a link pasted into this same tab

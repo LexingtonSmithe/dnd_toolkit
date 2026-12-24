@@ -1,6 +1,6 @@
 # Rapid Map Maker
 
-Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stairs, traps, furniture and open ground, in black line art that prints well. It can start you off with a dungeon. It looks and works like Rapid Character Maker.
+Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stairs, traps, furniture and open ground, in black line art that prints well. It can start you off with a dungeon, cave, town or forest. It looks and works like Rapid Character Maker.
 
 ## Run it locally
 
@@ -13,20 +13,24 @@ npm test
 
 ## The site
 
-- **Toolbox**: choose a tool, then click or drag on the map. The line under the map says what each one does. Most tools take away what they put down, and Undo or Ctrl+Z goes back, even past **Generate** and **Blank map**.
+- **Toolbox**: choose a tool, then click or drag on the map. The line under the map says what each one does. Most tools take away what they put down, and Undo or Ctrl+Z goes back, even past **Generate** and **Blank map**. Redo or Ctrl+Y goes forward again.
+- **Generate** makes a dungeon, cave, town or forest. New maps match the shape of your window, until you choose a size under **Map size**.
 - **Move** drags rooms, objects, labels and room numbers. A selected room or object has squares to resize it by. Passages and doors follow a room while it is still in line with them.
-- **Save** keeps the map in this browser, in a list under the map. The map on the page is always kept too, so closing the page loses nothing but the undo history.
-- **Download** gives a map file, to open again with **Open file**, or a PNG with squares of 70, 100 or 140 pixels for a virtual tabletop. Pictures have a margin of one square, so a grid still lines up.
+- **Zoom** with the slider above the map, the mouse wheel or a pinch. To move around, drag with the middle mouse button or two fingers, or with the left button or one finger when no tool is chosen. **Whole map** goes back to all of it.
+- **Save** keeps the map in this browser, in the list that **Open** shows. The map on the page is always kept too, so closing the page loses nothing but the undo history.
+- **Download** gives a map file, to open again with **Open**, or a PNG with squares of 70, 100 or 140 pixels for a virtual tabletop. Pictures have a margin of one square, so a grid still lines up.
 - **Print** fits the map on one A4 page, or prints it at an inch to a square over several.
-- **Player view** hides traps, labels and room numbers, in prints and pictures too. A map file always has everything.
+- **Copy link** copies a link with the whole map in it, after the `#`, so it isn't sent to the site. Opening one doesn't replace your own map until you change something, and undo goes back to it. Links to big maps can be too long for some chat apps.
+- **Player view** hides traps, labels, room numbers and secret doors, and whatever can only be reached by a secret door. Prints, pictures and links copied from it are the same. A map file always has everything.
+- **Full screen** shows only the map, as the players see it, for a TV on the table. With the size of the screen in inches, which **Screen size** under Map size sets too, its squares are an inch across. A map that doesn't fit can be dragged about. `V` shows the GM's map, and `F` or Escape goes back.
 - **Title**: click it to type your own.
-- Shortcuts: `G` generate, `B` blank map, `S` save, `O` open, `D` download, `P` print, `V` player view, `M` dark or light mode. `R` turns an object, and `Delete` removes what is selected with Move.
+- Shortcuts: `G` generate, `B` blank map, `S` save, `O` open, `C` copy link, `D` download, `P` print, `V` player view, `F` full screen, `M` dark or light mode. `R` turns an object, and `Delete` removes what is selected with Move.
 
-The code is in `public/toolbox/`: `floor.js` has the rules, `draw.js` and `things.js` the drawing, `map-file.js` the files, `paper.js` prints and pictures, and `toolbox.js` the page.
+The code is in `public/toolbox/`: `floor.js` has the rules, `draw.js` and `things.js` the drawing, `map-file.js` the files and links, `paper.js` prints and pictures, and `toolbox.js` the page.
 
 ### The generator
 
-`/generator/` is the earlier page, which also makes caves, towns and forests. Download a map file there and open it in the map maker to go on with it. Links and saved maps from before the toolbox open there, and store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change. The rest of this file is about the generator, but for map files.
+`/generator/` is the earlier page. Download a map file there and open it in the map maker to go on with it. Links and saved maps from before the toolbox open there, and store a seed and your changes, so changing the generator can change what an old link shows. Map files don't change. The rest of this file is about the generator, but for map files.
 
 ## Use it in another project
 
@@ -44,10 +48,13 @@ document.body.append(maps.element);
 
 Other sites can't show this page in a frame yet, as `public/_headers` doesn't allow it.
 
-## Host it on Cloudflare Pages
+## Hosting
 
-- Build command: none
-- Build output directory: `public`
+Live at **https://rapid-map-maker.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder, using Rewind TV's copy of wrangler:
+
+```powershell
+& "..\Splunk\web\node_modules\.bin\wrangler.cmd" deploy
+```
 
 Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
 

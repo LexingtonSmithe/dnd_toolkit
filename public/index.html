@@ -17,8 +17,11 @@
 <body>
   <header class="menu">
     <div class="commands">
+      <button type="button" id="backup" aria-keyshortcuts="b"><u>B</u>ack up</button>
+      <button type="button" id="restore" aria-keyshortcuts="r"><u>R</u>estore</button>
       <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
     </div>
+    <input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
   <div class="layout">

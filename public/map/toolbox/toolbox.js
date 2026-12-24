@@ -497,7 +497,7 @@ function drawSaved() {
     };
     remove.addEventListener('click', () => {
       if (!isSure) return ask(true);
-      if (!writeSaved(savedMaps.filter((other) => other.id !== id))) return;
+      if (!writeSaved(readSaved().filter((other) => other.id !== id))) return; // another tab may have saved something since
       if (savedAs === id) savedAs = null;
       say(`Removed ${name}.`);
     });

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { BackupError, mergeBackup, readBackup, writeBackup } from '../public/toolkit/backup.js';
 import { TOOLS } from '../public/toolkit/tools.js';
 import { adapt, adaptPage, checkTools, modulesOf } from '../scripts/update-tools.js';
 import { behind, differences } from '../scripts/sync.js';
@@ -136,4 +137,74 @@ test('a project that is missing commits is noticed, on its own branch and behind
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   }
+});
+
+// ---------- Backups ----------
+
+const SETTINGS = ['print-borders', 'print-borders-character', 'toolbox-new-size', 'toolbox-screen']; // not in a backup
+const reader = (kept) => (key) => structuredClone(kept[key] ?? null);
+const map = (title) => JSON.stringify({ format: 'rapid-map', title });
+const full = () => ({
+  'saved-npcs': [{ name: 'Nim', summary: 'Halfling', query: { seed: 'a1', age: 40 } }],
+  'saved-characters': [{ name: 'Bul', summary: 'Dwarf', query: { seed: 'b1' } }],
+  'saved-maps': [{ name: 'Town', summary: '', query: { file: 'f1' } }],
+  'toolbox-saved': [{ id: 'm1', name: 'Cave', summary: '', map: map('Cave') }],
+  'toolbox-map': { map: map('Not saved'), savedAs: null },
+  'opened-maps': [['f1', 'text']],
+  'npc-notes': { a1: 'Owes money' },
+  theme: 'dark',
+});
+let made = 0;
+const merge = (from, here) => mergeBackup(TOOLS, readBackup(writeBackup(TOOLS, reader(from)).text), reader(here), () => `new${made++}`);
+
+test('everything a tool stores is either in a backup or known to be a setting', () => {
+  const known = [...SETTINGS, ...TOOLS.flatMap(({ saved = [], keeps = [] }) => [...saved, ...keeps].map(({ key }) => key))];
+  const code = files.filter((file) => file.endsWith('.js') && TOOLS.some(({ id }) => file.startsWith(`${id}/`)));
+  const used = new Set(code.flatMap((file) => [...read(file).matchAll(/_KEY = '([^']+)'|createSaved\('([^']+)'\)|\b(?:store|recall|setItem|getItem)\('([^']+)'/g)].map(([, a, b, c]) => a ?? b ?? c)));
+  used.delete('theme');
+  assert.ok(used.size > 8);
+  assert.deepEqual([...used].filter((key) => !known.includes(key)), []);
+});
+
+test('a backup puts everything back in an empty browser, and only once', () => {
+  const { theme: _theme, ...wanted } = full();
+  assert.equal(writeBackup(TOOLS, reader(full())).count, 6); // the opened file belongs to the saved map
+  const { changes, ...counts } = merge(full(), {});
+  assert.deepEqual(changes, wanted);
+  assert.deepEqual(counts, { added: 6, same: 0, damaged: 0 });
+  const again = merge(full(), changes);
+  assert.deepEqual([again.changes, again.added, again.same], [{}, 0, 6]);
+});
+
+test('restoring never replaces what is here, and repeating it changes nothing', () => {
+  const here = {
+    'saved-npcs': [{ name: 'Maro', summary: '', query: { seed: 'z9' } }],
+    'toolbox-saved': [{ id: 'm1', name: 'Cave', summary: '', map: map('Cave, changed') }],
+    'toolbox-map': { map: map('Being drawn'), savedAs: null },
+    'npc-notes': { a1: 'Is a spy', z9: 'Friendly' },
+  };
+  const { changes } = merge(full(), here);
+  assert.deepEqual(changes['saved-npcs'].map(({ name }) => name), ['Maro', 'Nim']);
+  assert.deepEqual(changes['toolbox-saved'].map(({ name }) => name), ['Cave', 'Cave (from backup)', 'Not saved']);
+  assert.equal(new Set(changes['toolbox-saved'].map(({ id }) => id)).size, 3);
+  assert.deepEqual(changes['toolbox-saved'][0], here['toolbox-saved'][0]);
+  assert.ok(!('toolbox-map' in changes));
+  assert.equal(changes['npc-notes'].z9, 'Friendly');
+  assert.match(changes['npc-notes'].a1, /^Is a spy[^]*Owes money$/);
+  assert.deepEqual(merge(full(), { ...here, ...changes }).changes, {});
+});
+
+test('damaged and unknown things in a backup are left out', () => {
+  const kept = JSON.parse(`{ "theme": "dark", "other": [1], "__proto__": { "x": 1 }, "saved-npcs": [null, 5, { "name": "No query" }, { "name": "Deep", "query": { "a": { "b": 1 } } }, { "name": "Good", "query": { "seed": "a" } }],
+    "saved-characters": "text", "toolbox-saved": [{ "id": "../x", "name": "Bad id", "map": "" }], "toolbox-map": { "map": "not json" }, "npc-notes": { "a": 5, "__proto__": "odd" }, "opened-maps": [["f"]] }`);
+  const { changes, added, damaged } = mergeBackup(TOOLS, kept, () => null, () => 'n');
+  assert.deepEqual(Object.keys(changes).sort(), ['npc-notes', 'saved-npcs']);
+  assert.deepEqual(changes['saved-npcs'].map(({ name }) => name), ['Good']);
+  assert.equal(Object.getPrototypeOf(changes['npc-notes']), Object.prototype);
+  assert.deepEqual([added, damaged], [2, 9]);
+});
+
+test('other files are refused', () => {
+  for (const text of ['', 'null', '[]', '{}', '{"format":"rapid-map"}', '{"format":"dnd-toolkit-backup","version":1}', '{"format":"dnd-toolkit-backup","version":"1","kept":{}}']) assert.throws(() => readBackup(text), BackupError, text);
+  assert.throws(() => readBackup('{"format":"dnd-toolkit-backup","version":2,"kept":{}}'), /newer/);
 });

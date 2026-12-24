@@ -11,6 +11,15 @@ npm start     # http://localhost:4178 (set PORT or HOST to change)
 npm test
 ```
 
+## Backups
+
+Everything the tools save is only in the browser it was saved in. On the front page:
+
+- **Back up** (`B`) downloads one file with everything saved in every tool, notes, opened map files and the map left open in the toolbox. Settings such as dark mode are not in it. The file isn't encrypted, so anybody who has it can read the notes.
+- **Restore** (`R`) adds a backup to what is in this browser. Nothing here is replaced or removed. What is already here is skipped, two sets of notes on the same thing are joined, and a map that is different here is added beside it. If there isn't room for all of it, nothing is changed.
+
+The code is `public/toolkit/backup.js`.
+
 ## Changing a tool
 
 `public/one-shot/`, `encounter/`, `npc/`, `map/`, `character/` and `kit/` are copies. **Don't change them here.** Change the tool in its own project, then:
@@ -43,6 +52,7 @@ npm run check-tools    # only says what would change
      summary: 'What is in the chest.',
      project: 'rapid_loot_maker',
      saved: [{ key: 'saved-loot' }], // the name it gives createSaved, if it saves anything
+     keeps: [{ key: 'loot-notes', kind: 'notes' }], // anything else to back up
    },
    ```
 3. Run `npm run update-tools`, then `npm test`. It is now on the bar in every tool, and on the front page.
@@ -58,7 +68,7 @@ What a tool has to do to fit:
 - Each tool is a normal page at its own address, such as `/npc/?seed=…`, and not a frame. So links, the Back button, printing and full screen all work as they do in the tool by itself.
 - `scripts/update-tools.js` makes the copies and adds the bar to their HTML, so there is no build step when deploying. It also swaps each tool’s copy of the font for the one in `public/kit/`, and lists each page’s modules, so that changing tool is quick and nothing jumps.
 - A one-shot can use saved NPCs, encounters and maps, from dropdowns on its tabs. That is part of Rapid One-Shot Maker (`public/saved.js` there), and only has anything to offer here, where the tools share storage.
-- `public/toolkit/home.js` reads what each tool has saved. It never changes it.
+- `public/toolkit/home.js` reads what each tool has saved. It only changes it to restore a backup.
 
 ## Hosting
 

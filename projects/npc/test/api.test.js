@@ -6,6 +6,7 @@ import { ancestries, generateNpc, people, places, REROLLABLE, rollNpc, TEXTS, tr
 import { villainNames } from '../public/npcs/library/names.js';
 import drives from '../public/npcs/library/drives.js';
 import details from '../public/npcs/library/details.js';
+import looks from '../public/npcs/library/looks.js';
 import { CHOICES } from '../public/npcs/params.js';
 import { ATTRIBUTION, statblock } from '../public/statblocks.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -31,9 +32,12 @@ test('the library is consistent', () => {
   for (const { blocks } of trades) assert.ok(blocks.length === 3 && blocks.every(statblock));
   for (const { trade } of villains.types) assert.ok(trades.some((t) => t.id === trade));
   for (const { moods } of people.roles) for (const mood of moods) assert.ok(people.moods.some((m) => m.id === mood));
-  for (const list of [...Object.values(drives).map((d) => d.map((e) => e.want)), ...Object.values(details)]) {
+  for (const list of [...Object.values(drives).map((d) => d.map((e) => e.want)), ...Object.values(details),
+    ...[looks, looks.hairless, looks.workClothes, looks.workSmells].flatMap((part) => Object.values(part)).filter(Array.isArray)]) {
     assert.equal(new Set(list.map(textOf)).size, list.length);
   }
+  for (const { id } of ancestries) assert.ok(looks.bodies[id], id);
+  for (const { id } of trades) assert.ok(looks.workClothes[id] && looks.workSmells[id], id);
   for (const { want } of Object.values(drives).flat()) assert.match(want, /^to /);
   const names = [...ancestries, villainNames].flatMap((a) => [a.she, a.he, a.any].flatMap((list) => list ?? []));
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) < i), []);
@@ -97,13 +101,19 @@ test('anything can be given instead of rolled', () => {
 
 test('people make sense', () => {
   for (const npc of many(1500)) {
-    if (['dragonborn', 'goblin'].includes(npc.ancestry.id)) assert.doesNotMatch(npc.look, /hair|plait|eyebrows/);
-    if (npc.age.id === 'young') assert.doesNotMatch(`${npc.occupation} ${npc.look}`, /retired|grey/);
+    if (['dragonborn', 'goblin'].includes(npc.ancestry.id)) assert.match(npc.hair, /^none, but /);
+    if (npc.ancestry.id === 'dragonborn') assert.doesNotMatch(npc.face, /freckle|sunburnt|dimples/);
+    if (npc.age.id === 'young') assert.doesNotMatch(`${npc.occupation} ${npc.hair}`, /retired|grey|white, /);
     if (npc.age.id === 'elderly') assert.doesNotMatch(npc.occupation, /apprentice wizard/);
     // The motive is one story.
-    const same = Object.values(drives).flat().filter((d) => d.fear === rollNpc({ seed: npc.seed }).raw.fear);
-    assert.ok(same.some((d) => d.want === rollNpc({ seed: npc.seed }).raw.want));
+    const { raw } = rollNpc({ seed: npc.seed });
+    assert.ok(Object.values(drives).flat().some((d) => d.fear === raw.fear && d.want === raw.want));
   }
+  // Heights and ages suit the ancestry.
+  for (const npc of many(200, { ancestry: 'halfling' })) assert.match(npc.height, /^[23] ft \d+ in, .* for a halfling$/);
+  for (const npc of many(200, { ancestry: 'elf', age: 'young' })) assert.ok(parseInt(npc.years, 10) > 150, npc.years);
+  for (const npc of many(200, { age: 'young' })) assert.ok(parseInt(npc.years, 10) >= 18 || npc.type?.id === 'cursed', npc.years);
+  assert.match(generateNpc({ role: 'villain', type: 'cursed' }).years, /centuries/);
   for (const npc of many(300, { role: 'villain', pronouns: 'she' })) assert.doesNotMatch(npc.name, /^(Lord|Brother|Father|Mister) /);
   assert.equal(generateNpc({ role: 'villain', name: 'Old Moth' }).short, 'Old Moth');
   assert.equal(generateNpc({ name: 'Wren Ashdown' }).short, 'Wren');
@@ -121,7 +131,7 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
-  for (const key of ['name', 'look', 'voice', 'habit', 'trait', 'flaw', 'bond', 'knows', 'drive']) {
+  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'voice', 'habit', 'trait', 'flaw', 'bond', 'knows', 'drive']) {
     const next = generateNpc({ seed: 'r', rerolls: { [key]: 1 } });
     const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);

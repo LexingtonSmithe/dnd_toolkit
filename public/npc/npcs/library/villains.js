@@ -10,7 +10,7 @@ export default {
     { id: 'parent', name: 'Grieving parent', trade: 'labour', past: 'did everything the priests asked, and it changed nothing' },
     { id: 'survivor', name: 'Only survivor', trade: 'land', past: 'walked out of the ruins alone, and was never asked how' },
     { id: 'entertainer', name: 'Jealous entertainer', trade: 'stage', past: 'was second on the bill for twenty years' },
-    { id: 'cursed', name: 'Cursed immortal', trade: 'court', past: 'made a bargain so long ago that nobody else remembers the language' },
+    { id: 'cursed', name: 'Cursed immortal', trade: 'court', years: 'Nobody living knows, and the portraits go back centuries', past: 'made a bargain so long ago that nobody else remembers the language' },
     { id: 'criminal', name: 'Crime lord', trade: 'crime', past: 'began as a lookout, and remembers everybody who was rude about it' },
     { id: 'servant', name: 'Faithful servant', trade: 'court', past: 'buried the last master, and carries on as if nothing had changed' },
   ],

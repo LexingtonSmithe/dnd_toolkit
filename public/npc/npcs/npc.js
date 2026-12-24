@@ -6,13 +6,16 @@ import trades from './library/trades.js';
 import villains from './library/villains.js';
 import drives from './library/drives.js';
 import details from './library/details.js';
+import looks from './library/looks.js';
 import { ancestries, villainEpithets, villainNames, villainNicknames, villainTitles } from './library/names.js';
 
 export { ancestries, people, places, trades, villains };
 
 /** The parts that are plain text. Each can be given instead of rolled. */
 export const TEXTS = {
-  name: 'Name', occupation: 'Occupation', build: 'Build', look: 'Looks', doing: 'Doing', greeting: 'Says first', voice: 'Voice', habit: 'Habit',
+  name: 'Name', occupation: 'Occupation', doing: 'Doing', greeting: 'Says first',
+  height: 'Height', build: 'Build', years: 'Years', face: 'Face', eyes: 'Eyes', hair: 'Hair', clothes: 'Clothes', grooming: 'Cleanliness', smell: 'Smells of', look: 'Stands out',
+  voice: 'Voice', habit: 'Habit',
   trait: 'Good side', flaw: 'Bad side', past: 'Past', bond: 'Close to', want: 'Wants', secret: 'Secret', fear: 'Fears',
   reason: 'Why here', knows: 'Knows', offers: 'Can offer', carries: 'Carries',
 };
@@ -26,6 +29,11 @@ const article = (text) => (/^[aeiou]/i.test(text) ? 'an' : 'a');
 const allTitles = Object.values(villainTitles).flat();
 /** What to call somebody for short: "Morwen", or "Old Moth" for a title and a nickname. */
 const shorten = (name) => name.split(' ').slice(0, allTitles.includes(name.split(' ')[0]) ? 2 : 1).join(' ');
+
+/** Rolls are from 0 to 10, and the middle comes up most. */
+const SCALE = [0, 1, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 10];
+const between = ([low, high], roll) => Math.round(low + ((high - low) * roll) / 10);
+const tallness = (roll) => (roll < 1 ? 'very short' : roll < 4 ? 'short' : roll < 7 ? 'about average' : roll < 10 ? 'tall' : 'very tall');
 
 /** Fills in {{they}}, {{their}} and the rest, with a capital at the start of a sentence. Anything else in brackets is left as it is. */
 function render(text, words) {
@@ -59,7 +67,7 @@ export function rollNpc(params = {}) {
   const moods = params.moods ?? role.moods;
   const mood = chosen('mood', people.moods, ({ id }) => moods.includes(id));
   const type = villain ? chosen('type', villains.types) : null;
-  const suits = (entry) => (!entry.ages || entry.ages.includes(age.id)) && !(entry.hair && ancestry.hairless);
+  const suits = (entry) => (!entry.ages || entry.ages.includes(age.id)) && !entry.not?.includes(ancestry.id);
 
   // Quest givers and villains aren't locals, so theirs are from the general lists.
   const everywhere = trades.flatMap((trade) => trade.occupations.map((job) => ({ ages: job.ages, name: textOf(job), trade })));
@@ -82,11 +90,25 @@ export function rollNpc(params = {}) {
 
   const drive = choose('drive', villain ? drives.villain : [...drives.any, ...(drives[role.id] ?? []), ...(drives[role.id] ?? [])]); // twice, so that they come up often enough
   const from = villain ? villains : trade;
+  const body = looks.bodies[ancestry.id];
+  const heightOf = (roll) => {
+    const inches = between(body.height, roll);
+    return `${Math.floor(inches / 12)} ft ${inches % 12} in, ${tallness(roll)} for ${article(ancestry.name)} ${ancestry.name.toLowerCase()}`;
+  };
+  const yearsOf = (roll) => `${between(looks.spans[age.id].map((part) => part * body.lifespan), roll)} years old, ${choose('years', looks.years, suits).text}`;
   const rolled = {
     name: () => naming[villain ? choose('naming', ['plain', 'known', 'titled'], undefined, 'name') : 'person'](),
     occupation: () => job.name,
-    build: () => choose('build', details.builds),
-    look: () => choose('look', share('look', details.looks), suits) ?? pick(seed, `${slot}:look`, details.looks, turn('look'), suits),
+    height: () => heightOf(choose('height', SCALE)),
+    build: () => choose('build', looks.builds),
+    years: () => type?.years ?? yearsOf(choose('years-number', SCALE, undefined, 'years')),
+    face: () => choose('face', looks.faces, suits),
+    eyes: () => choose('eyes', looks.eyes, suits),
+    hair: () => choose('hair', looks.hairless[ancestry.id] ?? looks.hair, suits),
+    clothes: () => choose('clothes', [...looks.workClothes[trade.id], ...looks.clothes]),
+    grooming: () => choose('grooming', looks.grooming),
+    smell: () => choose('smell', [...looks.workSmells[trade.id], ...looks.smells]),
+    look: () => choose('look', share('look', looks.looks)),
     doing: () => choose('doing', from.doing),
     greeting: () => choose('greeting', mood.greets),
     voice: () => choose('voice', share('voice', details.voices)),
@@ -106,7 +128,7 @@ export function rollNpc(params = {}) {
   const raw = Object.fromEntries(Object.keys(TEXTS).map((key) => [key, params[key] || textOf(rolled[key]())]));
   const text = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, render(value, pronouns.words)]));
 
-  const { they, are } = pronouns.words;
+  const { they, are, s } = pronouns.words;
   const kind = [text.build, age.id === 'adult' ? null : age.name.toLowerCase()].filter(Boolean).join(', ');
   const label = ({ id, name }) => ({ id, name });
   const npc = {
@@ -114,7 +136,7 @@ export function rollNpc(params = {}) {
     role: label(role), type: type && label(type), ancestry: label(ancestry), pronouns: label(pronouns), age: label(age), place: label(place), trade: label(trade), power: label(power),
     mood: { ...label(mood), text: render(mood.text, pronouns.words) },
     // Ready to read out.
-    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
+    impression: `In front of you is ${article(kind)} ${kind} ${ancestry.name.toLowerCase()} with ${text.look}. ${capital(they)} ${are} wearing ${text.clothes}, and smell${s} of ${text.smell}. ${capital(they)} ${are} ${text.doing}.\n\n“${text.greeting}”`,
     statblock: trade.blocks[people.powers.indexOf(power)],
   };
   return { npc, raw };

@@ -3,8 +3,9 @@ export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const stop = (text) => (/[.?!”]$/.test(text) ? text : `${text}.`);
 
 export const WINDOWS = [
-  ['First impression', ['build', 'look', 'doing', 'greeting']],
+  ['First impression', ['doing', 'greeting']],
   ['How to play them', ['voice', 'habit', 'trait', 'flaw']],
+  ['Looks', ['height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look']],
   ['What drives them', ['want', 'secret', 'fear']],
   ['Their life', ['occupation', 'past', 'bond']],
   ['What the party can get', ['reason', 'knows', 'offers', 'carries']],

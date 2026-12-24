@@ -60,7 +60,7 @@ For example, `/api/v1/npcs?role=rival&ancestry=gnome&place=harbour-ship`. Anythi
 | --- | --- |
 | `role`, `ancestry`, `pronouns`, `age`, `place`, `trade`, `mood`, `power` | Chosen from a list |
 | `type` | The kind of villain, for that role only |
-| `name`, `occupation`, `build`, `look`, `doing`, `greeting`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `knows`, `offers`, `carries` | Your own text, up to 200 characters (64 for a name) |
+| `name`, `occupation`, `doing`, `greeting`, `height`, `build`, `years`, `face`, `eyes`, `hair`, `clothes`, `grooming`, `smell`, `look`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `knows`, `offers`, `carries` | Your own text, up to 200 characters (64 for a name) |
 | `seed` | The same seed and options always give the same person |
 | `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
 
@@ -71,11 +71,12 @@ The result also has `short` (what to call them), `impression` (ready to read out
 Everything is in `public/npcs/library/`. Add an entry and reload. Restart the server for the API.
 
 - `people.js`: roles, pronouns, ages and moods. A role lists the moods that suit it.
-- `names.js`: names for each ancestry. No name can be in two lists. `hairless` leaves out looks with hair.
+- `names.js`: names for each ancestry. No name can be in two lists.
 - `places.js`: where people are met, who works there and why they are there. The one-shot maker's settings use the same ids.
 - `trades.js`: kinds of work. Each decides what somebody is busy with, carries and can offer, and their three stat blocks.
 - `drives.js`: a want, a secret and a fear that make one story.
-- `details.js`: looks, voices, habits and the rest. `ages` limits an entry to those ages.
+- `looks.js`: height, build, years, face, eyes, hair, clothes, cleanliness, smell and what stands out. Heights and lifespans are set for each ancestry, and some clothes and smells for each trade.
+- `details.js`: voices, habits and the rest. `ages` limits an entry to those ages.
 - `villains.js`: kinds of villain, and what they do and offer.
 
 Write `{{they}}`, `{{their}}` and so on for whoever it is about. After giving a trade a new stat block, run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).

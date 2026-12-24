@@ -172,7 +172,7 @@ function line(key) {
     else own[key] = raw[key];
     update(`${locked ? 'Unlocked' : 'Locked'} ${label.toLowerCase()}.`, `[data-line="${key}"]`);
   });
-  const again = DRIVE.includes(key) || (key === 'reason' && ['patron', 'villain'].includes(npc.role.id)) || (npc.type && ['past', 'occupation'].includes(key)) ? null
+  const again = DRIVE.includes(key) || (key === 'reason' && ['patron', 'villain'].includes(npc.role.id)) || (npc.type && ['past', 'occupation'].includes(key)) || (key === 'years' && npc.type?.id === 'cursed') ? null
     : bracketButton('New', () => {
       reroll(key);
       update(`New: ${label.toLowerCase()}.`, `[data-new="${key}"]`);
@@ -206,11 +206,16 @@ function notesBox() {
 function render() {
   document.title = `${npc.name} - Rapid NPC Maker`;
   document.getElementById('attribution').textContent = ATTRIBUTION;
-  const windows = WINDOWS.map(([title, keys]) => section(title, el('div', { className: 'stack' },
-    keys.includes('look') ? el('div', { className: 'read' }, ...npc.impression.split('\n\n').map((text) => el('p', { textContent: text }))) : null,
-    keys.includes('voice') ? el('p', { textContent: `${npc.mood.name}. ${npc.mood.text}.` }) : null,
-    el('dl', { className: 'stack' }, ...keys.map(line)),
-    keys.includes('want') ? motiveButton() : null)));
+  const windows = WINDOWS.map(([title, keys]) => {
+    const wide = keys.length > 5; // long lists take the whole row, in two columns
+    const box = section(title, el('div', { className: 'stack' },
+      keys.includes('greeting') ? el('div', { className: 'read' }, ...npc.impression.split('\n\n').map((text) => el('p', { textContent: text }))) : null,
+      keys.includes('voice') ? el('p', { textContent: `${npc.mood.name}. ${npc.mood.text}.` }) : null,
+      el('dl', { className: 'stack' }, ...keys.map(line)),
+      keys.includes('want') ? motiveButton() : null));
+    box.classList.toggle('wide', wide);
+    return box;
+  });
   const block = statblock(npc.statblock);
   sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows, notesBox()),
     statBlock(block, `In a fight: ${block.name}`, `${npc.short} uses the ${block.name} stat block.`));

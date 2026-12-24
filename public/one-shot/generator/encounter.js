@@ -1,5 +1,5 @@
 // The fights in a one-shot. How hard they are, and who is in them, comes from Rapid Encounter Maker.
-import { byId, dangers, factions, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
+import { byId, dangers, factions, groupBy, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
 import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf } from '../encounters/encounter.js';
 import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../encounters/balance.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
@@ -51,7 +51,7 @@ function chooseEnemies({ seed, faction, setting, level, partySize, danger, share
   const leads = (m) => !talker || !members.some(talks) || talks(m);
   const groups = groupsWithin(members, { partySize, over, upTo }).filter(([first]) => leads(first));
   if (!groups.length) return { groups: nearest(members.filter(leads), { partySize, upTo }), upTo };
-  const byMix = Object.groupBy(groups, (group) => mixFor(group, partySize));
+  const byMix = groupBy(groups, (group) => mixFor(group, partySize));
   const allowed = (MIXES[role] ?? MIXES.other).map((mixes) => mixes.filter((mix) => byMix[mix])).find((mixes) => mixes.length);
   const mix = pick(seed, `mix:${role}`, allowed, turn);
   return { groups: chooseGroup(seed, byMix[mix], { upTo, turn, key: `encounter:${role}` }), upTo };

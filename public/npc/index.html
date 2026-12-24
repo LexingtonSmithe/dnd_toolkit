@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid NPC Maker</title>
+  <meta name="description" content="Generate an NPC for D&amp;D, keep the parts you like and write the rest yourself.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="menu">
+    <div class="commands">
+      <button type="submit" form="options" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+      <div class="dropdown">
+        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+          <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+        </div>
+      </div>
+      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <form id="options">
+      <details id="choices" class="window">
+        <summary>Options</summary>
+        <div class="fields" id="fields"></div>
+      </details>
+    </form>
+    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">Saved</h2>
+      <ul id="saved-list"></ul>
+    </section>
+    <main>
+      <article id="sheet"></article>
+      <noscript>This page needs JavaScript to generate NPCs.</noscript>
+    </main>
+    <footer>
+      <p id="attribution"></p>
+      <p>Everything but the stat blocks is original to this site.</p>
+    </footer>
+  </div>
+</body>
+</html>

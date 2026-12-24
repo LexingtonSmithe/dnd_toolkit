@@ -1,0 +1,83 @@
+# Rapid NPC Maker
+
+Generates people for D&D: who they are, how to play them, what they want and what they hide. Keep the lines you like, roll the others again, or write your own. It looks and works like Rapid Character Maker.
+
+## Run it locally
+
+Needs Node 22 or later and has no dependencies.
+
+```
+npm start     # http://localhost:4175 (set PORT or HOST to change)
+npm test
+```
+
+## The site
+
+- **Generate** makes somebody new. Anything picked under Options, or locked, is kept.
+- **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. Click the text to write your own, which locks it. Clear it to go back to what was rolled.
+- **New motive** rolls the want, the secret and the fear together, as they are one story.
+- **Pronouns, age and strength** can be changed beside the name. The text follows the pronouns.
+- **Dice**: click anything with a dotted underline to roll it.
+- **Notes** are kept in this browser for each person.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.
+
+Links and saved people store a seed and your changes, so changing the library can change who an old link shows. Locked lines don't change.
+
+## Use it in another project
+
+`public/npcs/` is the whole generator, and other projects keep a copy of it. It needs nothing outside the folder, and runs in a browser or in Node. **Change it here, then update the copies**: Rapid One-Shot Maker has `npm run update-npcs` for that.
+
+```js
+import { generateNpc } from './npcs/npc.js';
+
+const guide = generateNpc({ role: 'ally', place: 'swamp', want: 'to find {{their}} brother', secret: 'the brother does not want to be found' });
+```
+
+- **Leave out what you don't need.** The result has everything, and nothing in it depends on being shown.
+- **Give what your story decides.** Any text can be passed in and is used as it is, in place of what would be rolled. `{{they}}`, `{{them}}`, `{{their}}`, `{{are}}`, `{{have}}` and `{{s}}` (for "know{{s}}") follow the pronouns. Give the want, the secret and the fear together, or the ones that are rolled may tell a different story.
+- **For several people in one story**, use the same `seed` with a `slot` for each, and `cast: { index, size }` so that nobody shares a name, a look, a voice or a habit. `moods` limits the mood to a list of ids, and `turn` rolls everything again. These four aren't in the API.
+
+`statblock` is only the name of a stat block. The blocks are in `public/statblocks.js`, outside the folder, and the API puts the whole one in.
+
+## Host it on Cloudflare Pages
+
+- Build command: none
+- Build output directory: `public`
+
+Security headers are set in `public/_headers`. The JSON API is not part of the hosted site.
+
+## Local JSON API
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET` or `POST /api/v1/npcs` | One person, with a stat block |
+| `GET /api/v1/options` | Every option and its allowed values |
+| `GET /api/v1/openapi.json` | OpenAPI 3 description |
+
+For example, `/api/v1/npcs?role=rival&ancestry=gnome&place=harbour-ship`. Anything left out is rolled, and unknown values return a 400 error.
+
+| Option | What it is |
+| --- | --- |
+| `role`, `ancestry`, `pronouns`, `age`, `place`, `trade`, `mood`, `power` | Chosen from a list |
+| `type` | The kind of villain, for that role only |
+| `name`, `occupation`, `build`, `look`, `doing`, `greeting`, `voice`, `habit`, `trait`, `flaw`, `past`, `bond`, `want`, `secret`, `fear`, `reason`, `knows`, `offers`, `carries` | Your own text, up to 200 characters (64 for a name) |
+| `seed` | The same seed and options always give the same person |
+| `rerolls` | `name:1,drive:2` rolls those parts again. `drive` is the want, the secret and the fear |
+
+The result also has `short` (what to call them), `impression` (ready to read out) and `statblock`.
+
+## Changing the content
+
+Everything is in `public/npcs/library/`. Add an entry and reload. Restart the server for the API.
+
+- `people.js`: roles, pronouns, ages and moods. A role lists the moods that suit it.
+- `names.js`: names for each ancestry. No name can be in two lists. `hairless` leaves out looks with hair.
+- `places.js`: where people are met, who works there and why they are there. The one-shot maker's settings use the same ids.
+- `trades.js`: kinds of work. Each decides what somebody is busy with, carries and can offer, and their three stat blocks.
+- `drives.js`: a want, a secret and a fear that make one story.
+- `details.js`: looks, voices, habits and the rest. `ages` limits an entry to those ages.
+- `villains.js`: kinds of villain, and what they do and offer.
+
+Write `{{they}}`, `{{their}}` and so on for whoever it is about. After giving a trade a new stat block, run `npm run statblocks`. It fetches them from dnd5eapi.co (it needs the internet).
+
+`public/kit/` is shared with the other Rapid makers, and Handjet is used under the SIL Open Font License (`public/kit/fonts/handjet-LICENSE.txt`). The SRD credit at the foot of the site, and in the downloads, has to stay there.

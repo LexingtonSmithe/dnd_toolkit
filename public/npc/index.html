@@ -15,7 +15,7 @@
 <body>
   <header class="menu">
     <div class="commands">
-      <button type="submit" form="options" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
       <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
       <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
       <div class="dropdown">
@@ -32,12 +32,6 @@
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
   <div class="layout">
-    <form id="options">
-      <details id="choices" class="window">
-        <summary>Options</summary>
-        <div class="fields" id="fields"></div>
-      </details>
-    </form>
     <section id="saved" class="window" aria-labelledby="saved-title" hidden>
       <h2 id="saved-title">Saved</h2>
       <ul id="saved-list"></ul>

@@ -1,8 +1,9 @@
 /* Only what is particular to NPCs. The shared look is in kit/kit.css. */
 .locks { align-content: center; }
-#sheet header { grid-template-columns: minmax(0, 1fr) 19rem; align-items: center; min-height: 0; }
+#sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.locks:not(.villain) > :first-child { grid-column: auto; } /* an odd one out only for villains */
+.naming .bracketed { margin: 0 0 0 1rem; }
 .title { margin-bottom: 0.5rem; }
-.quick { display: grid; gap: 0.6rem; }
 .group { font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 3px dotted var(--fore); }
 
 /* Two windows to a row, always the same height */
@@ -43,10 +44,6 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 .entry { white-space: pre-line; }
 .entries, .lines { break-inside: avoid; }
 
-@media screen and (max-width: 1200px) {
-  #sheet header { grid-template-columns: minmax(0, 1fr); }
-  .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media screen and (max-width: 1050px) {
   .boxes, .wide dl { grid-template-columns: minmax(0, 1fr); }
   .wide dl { grid-template-rows: none; grid-auto-flow: row; }
@@ -55,7 +52,8 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
-  .quick { grid-template-columns: minmax(0, 1fr); }
+  .locks div { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .locks .lock { width: auto; padding-inline: 0.25rem; }
   .line { grid-template-columns: minmax(0, 1fr) auto; }
   .line dd:not(:last-child) { grid-row: 2; grid-column: 1 / -1; }
 }
@@ -64,7 +62,6 @@ textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }
   .line dd:last-child, .drive { display: none; }
   .boxes { gap: 1.2rem; }
   .entry { break-inside: avoid; }
-  select { min-height: 0; padding: 0; border: 0; background: none; font-weight: 700; }
   .dice { text-decoration: none; font-weight: inherit; }
   textarea { border: 0; }
   textarea::placeholder { color: transparent; }

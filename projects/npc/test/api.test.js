@@ -77,7 +77,7 @@ test('every choice is kept, and the rest is rolled fairly', () => {
 test('locking what was rolled changes nothing else', () => {
   const keys = Object.keys(CHOICES);
   for (let i = 0; i < 300; i++) {
-    const rerolls = { name: i % 4, occupation: i % 7, look: i % 5, mood: i % 3 };
+    const rerolls = { name: i % 4, occupation: i % 7, look: i % 5, mood: i % 3, power: i % 3 };
     const { npc, raw } = rollNpc({ seed: `l${i}`, rerolls });
     const pinned = Object.fromEntries(keys.filter((key) => npc[key]).map((key) => [key, npc[key].id]));
     assert.deepEqual(generateNpc({ seed: `l${i}`, rerolls, ...pinned }), npc);
@@ -136,6 +136,9 @@ test('rolling a part again leaves the rest alone', () => {
     const changed = Object.keys(TEXTS).filter((text) => next[text] !== plain[text]);
     assert.deepEqual(changed, key === 'drive' ? ['want', 'secret', 'fear'] : [key]);
   }
+  assert.deepEqual([0, 1, 2, 3].map((power) => generateNpc({ seed: 'r', role: 'ally', rerolls: { power } }).power.id), ['capable', 'dangerous', 'harmless', 'capable']);
+  // Everything that can be chosen can be rolled again. What they work in goes with their occupation.
+  assert.deepEqual(Object.keys(CHOICES).filter((key) => !REROLLABLE.includes(key)), ['trade']);
   assert.ok(REROLLABLE.every((key) => /^[a-z]+$/.test(key)));
 });
 

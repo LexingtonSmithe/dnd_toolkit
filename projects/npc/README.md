@@ -13,10 +13,10 @@ npm test
 
 ## The site
 
-- **Generate** makes somebody new. Anything picked under Options, or locked, is kept.
-- **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. Click the text to write your own, which locks it. Clear it to go back to what was rolled.
+- **Generate** makes somebody new. Anything locked is kept. **Unlock all** lets everything go.
+- **Every line** has **New**, to roll it again, and **Lock**, to keep it for the next person. In the windows, click the text to write your own, which locks it. Clear it to go back to what was rolled.
+- **A villain's** work, occupation, past and reason for being here come with the villain or the place, so they have no **New**.
 - **New motive** rolls the want, the secret and the fear together, as they are one story.
-- **Pronouns, age and strength** can be changed beside the name. The text follows the pronouns.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Notes** are kept in this browser for each person.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P` or `M`), `P` print, `M` dark or light mode.

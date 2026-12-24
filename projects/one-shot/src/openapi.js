@@ -31,7 +31,6 @@ export const openapi = {
   paths: {
     '/api/v1/oneshots': generator('oneshots', 'Generate a complete one-shot'),
     '/api/v1/encounters': generator('encounters', 'Generate a single encounter'),
-    '/api/v1/npcs': generator('npcs', 'Generate an NPC'),
     '/api/v1/options': read('Every option and its allowed values'),
     '/api/v1/scripts': read('The intro and outro templates'),
     '/api/v1/openapi.json': read('This document'),

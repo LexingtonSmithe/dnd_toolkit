@@ -9,6 +9,8 @@ const person = (title, n) => [
   `### ${title}: ${n.name}`,
   `${n.ancestry} ${n.occupation}, with ${n.look}.`,
   lead('Mood', `${n.mood.name}. ${n.mood.text}.`),
+  lead('Voice', `${n.voice}.`),
+  lead('Habit', `${n.habit}.`),
   lead('Wants', `${capital(n.want)}.`),
   lead('Secret', `${capital(n.secret)}.`),
   ...(n.scene ? [lead(n.scene.name, `This comes up in room ${n.scene.room}.`)] : []),

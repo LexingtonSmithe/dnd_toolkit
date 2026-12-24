@@ -43,7 +43,6 @@ Security headers are set in `public/_headers`. The JSON API is not part of the h
 | --- | --- |
 | `GET` or `POST /api/v1/oneshots` | A full one-shot |
 | `GET` or `POST /api/v1/encounters` | One fight, from party level, size, danger and setting |
-| `GET` or `POST /api/v1/npcs` | One person, by role, ancestry, setting, mood and faction. What they want and hide depends on a story, so only a full one-shot has that |
 | `GET /api/v1/options` | Every option and its allowed values |
 | `GET /api/v1/scripts` | The intro and outro templates |
 | `GET /api/v1/openapi.json` | OpenAPI 3 description |
@@ -84,7 +83,8 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 
   `rollShape` in `oneshot.js` picks the kinds. There are always one or two fights, and no room is the same kind as the one before it. That only holds until a kind is chosen or a room is rolled again.
 - Room 2 has `obstacles` (skill checks as a group), `roleplay` (social, one person or a `crowd`) and `puzzles`. Each has something to `read` out, ways through and a cost. Setbacks and endings have a `read` too. Put [[double brackets]] round whatever should be underlined.
-- Nobody wants or hides anything that isn't in the story. `stakes.js` has the quest giver's side: a line for the intro, a want, a secret and the room where it turns up. Each social challenge in `rooms.js` has a `person` with their own (unless it is a `crowd`, or in `entrances.js`), and `npcs.js` has the villain's.
+- People come from the NPC maker, as below: their names, ancestries, occupations, looks, moods, voices and habits. The one-shot decides the rest.
+- Nobody wants or hides anything that isn't in the story. `stakes.js` has the quest giver's side: a line for the intro, a want, a secret and the room where it turns up. Each social challenge in `rooms.js` has a `person` with their own (unless it is a `crowd`, or in `entrances.js`), and `villains.js` has the villain's: why they are doing it, by kind of villain, what they hide and what they say.
 - `trap: true` on a setback means somebody set it, so it always comes with one from `traps.js`. Those have to work in every setting.
 - One hazard runs through the whole one-shot. In `hazards.js`, `seen` has a line for each of rooms 1 to 4. Weather is only felt in the rooms listed under a setting's `outdoors`, and only heard in the others. With `traps`, room 3 and one or two others each get a different trap. `none` leaves it out and is never rolled. Setbacks that mention `{{hazard}}` have `calm` wording for that.
 - Each quest in `goals.js` has its own `win` and `lose` for the outros. `fate` says what losing does to the party (`die`, `watch` or `live`), and `scripts.js` has an outro for each.
@@ -93,6 +93,12 @@ Everything is in `public/generator/library/`. Add an entry and reload, and it ap
 - The time of day can be anything, so a scene can't count on daylight or darkness.
 - `wits: true` on an entry means it needs enemies who can think and talk. Factions marked `mindless` never get it, and nor do groups with nobody who can talk at that level. `only` on a faction lists the settings it lives in, and an enemy that `swims` needs deep water.
 - For a new enemy, add a line about it to `descriptions.js`, use `block` if its stat block has a different name, then run `npm run statblocks`. It fetches the blocks from dnd5eapi.co (it needs the internet) and rewrites `statblocks.js`. It stops if one isn't in the open rules.
+
+## The people
+
+`public/npcs/` is a copy of the generator from Rapid NPC Maker, which is a project of its own. **Change it there, then run `npm run update-npcs`.** It looks for `rapid_npc_maker` beside this project, or give it the path: `npm run update-npcs -- path/to/rapid_npc_maker`.
+
+It returns much more than a one-shot uses. `npc` in `oneshot.js` picks out the fields to keep, and wants and secrets are always from the story here. To use another field, such as `past`, add it there and to `personBox` in `app.js` and `person` in `markdown.js`. Every setting here needs a place with the same id there, and every kind of villain there needs a line in `plans` in `villains.js`.
 
 ## Making another app like this
 

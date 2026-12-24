@@ -7,13 +7,12 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describeOptions, ParamError, parse, REROLLABLE } from '../public/generator/params.js';
 import { generateEncounter } from '../public/generator/encounter.js';
-import { generateNpc } from '../public/generator/npc.js';
 import { generateOneShot } from '../public/generator/oneshot.js';
 import { scripts } from '../public/generator/tables.js';
 import { openapi } from './openapi.js';
 
 const MAX_BODY = 32 * 1024;
-const GENERATORS = { oneshots: generateOneShot, encounters: generateEncounter, npcs: generateNpc };
+const GENERATORS = { oneshots: generateOneShot, encounters: generateEncounter };
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' };
 // Listed once at the start, so that no request path ever reaches the disk.
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));

@@ -1,4 +1,5 @@
-import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, npcs, rooms, settings, threats, times } from './tables.js';
+import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, settings, threats, times } from './tables.js';
+import { villains } from '../npcs/npc.js';
 
 const choice = (label, entries, fallback) => ({
   type: 'choice', label, fallback,
@@ -20,7 +21,7 @@ export const SCHEMAS = {
   oneshots: {
     level, partySize, danger, threat, setting, faction,
     goal: choice('Quest', goals),
-    villain: choice('Villain', npcs.villains),
+    villain: choice('Villain', villains.types),
     hook: choice('Hook', hooks),
     time: choice('Time of day', times),
     hazard,
@@ -45,14 +46,6 @@ export const SCHEMAS = {
     level, partySize, danger, threat, setting, faction, hazard,
     role: choice('Fight type', [{ id: 'guardian', name: 'Guardian' }, { id: 'climax', name: 'Climax' }], 'climax'),
     seed,
-  },
-  npcs: {
-    role: choice('Role', npcs.roles),
-    ancestry: choice('Ancestry', npcs.ancestries),
-    setting,
-    mood: choice('Mood', npcs.moods),
-    villain: choice('Villain, for that role', npcs.villains),
-    level, faction, seed,
   },
 };
 

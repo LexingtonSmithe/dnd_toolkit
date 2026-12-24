@@ -21,7 +21,7 @@
 .rule b, .lead b, .swap b, .who b, .statblock b { font-weight: 750; letter-spacing: 0.05em; }
 .who { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; }
 /* Read down, a column at a time */
-.person { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem 2rem; padding: 0.3rem 0; }
+.person { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem 2rem; padding: 0.3rem 0; }
 textarea { display: block; width: 100%; min-height: 10rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
 textarea::placeholder { color: inherit; opacity: 0.6; }
 textarea:focus { outline: 2px solid var(--fore); outline-offset: 2px; }

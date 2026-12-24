@@ -1,13 +1,14 @@
 import {
-  ATTRIBUTION, byId, challenges, entrances, factions, goals, hazards, hooks, inPlace, levels, livesIn, npcs, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure,
+  ATTRIBUTION, byId, challenges, entrances, factions, goals, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure, villains,
 } from './tables.js';
 import { newSeed, pick, pickFit, pickGrouped } from './random.js';
 import { render, renderAll, renderParts } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, spokenGroup, talks } from './encounter.js';
-import { generateNpc } from './npc.js';
+import { generateNpc } from '../npcs/npc.js';
 
 const withArticle = (noun) => `${/^only /.test(noun) ? 'the' : /^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
-const firstName = (name) => name.split(' ').slice(0, npcs.villainTitles.includes(name.split(' ')[0]) ? 2 : 1).join(' ');
+// Everybody in a one-shot, so that no two of them share a name or a look.
+const CAST = ['patron', 'villain', 'challenge-npc'];
 
 // What changes from one intro to the next, underlined on the page. Whole sentences are left out.
 const INTRO_FACTS = ['title', 'patron', 'patronOccupation', 'patronOccupationA', 'patronLook', 'faction', 'factionLower', 'setting', 'settingName', 'villain', 'villainShort', 'villainOccupation', 'goal', 'gold', 'level', 'partySize', 'timeName'];
@@ -86,16 +87,19 @@ export function generateOneShot(params) {
   const diff = difficulty(level, danger, threat);
   const lever = byId(threats, threat);
 
-  // Reasons for being here come from the plot instead of the setting.
+  // Who they are comes from the NPC maker. What they want and hide comes from the plot, further down, so its own are left out.
+  // The scenes call everybody "they", so the names can be anybody's.
   const npc = (role, slot, key, moods) => {
-    const { seed: _seed, statblock: _block, connection: _connection, setting: _setting, faction: _faction, ...rest } = generateNpc({ moods, seed, level, role, slot, turn: turn(key), faction: faction.id, setting: setting.id, villain: params.villain });
-    return rest;
+    const { name, short, ancestry, occupation, type, look, mood, voice, habit, ...person } = generateNpc({
+      seed, slot, role, moods, place: setting.id, pronouns: 'they', turn: turn(key), cast: { index: CAST.indexOf(slot), size: CAST.length }, ...(role === 'villain' && { type: params.villain }),
+    });
+    return { name, short, role: person.role, ancestry: ancestry.name, occupation, ...(type && { type }), look, mood, voice, habit };
   };
   const stake = pick(seed, 'stake', suits(stakes, who), turn('patron'));
   const patron = npc('patron', 'patron', 'patron', stake.moods);
   const villain = npc('villain', 'villain', 'villain');
-  const villainSecret = pick(seed, 'villain-secret', suits(npcs.villainSecrets, who), turn('villain')).text;
-  const speech = pick(seed, 'speech', npcs.speeches, turn('villain'));
+  const villainSecret = pick(seed, 'villain-secret', suits(villains.secrets, who), turn('villain')).text;
+  const speech = pick(seed, 'speech', villains.speeches, turn('villain'));
   const gold = levels[level].gold * partySize;
   const inGold = (n) => n.toLocaleString('en-GB');
 
@@ -107,7 +111,7 @@ export function generateOneShot(params) {
     hook: hook.text, payoff: hook.payoff ? ` ${hook.payoff}` : '',
     timeName: time.name, timeLight: time.light,
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
-    villain: villain.name, villainShort: firstName(villain.name), villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
+    villain: villain.name, villainShort: villain.short, villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
     speechStart: speech.start,
     hazardAfter: hazard?.after ? ` ${hazard.after}` : '',
     dc: diff.dc, dcHard: diff.dcHard, damage: diff.damage, extraDamage: diff.extraDamage,
@@ -116,7 +120,7 @@ export function generateOneShot(params) {
   values.title = params.title ?? render(pick(seed, 'title', scripts.titles, turn('title')), values);
   const fill = (entry) => renderAll(entry, values);
   Object.assign(patron, fill({ want: stake.want, secret: stake.secret, scene: { room: stake.room, name: stake.name } }));
-  Object.assign(villain, fill({ want: `to {{goal}}, ${byId(npcs.villains, villain.type.id).why}`, secret: villainSecret }));
+  Object.assign(villain, fill({ want: `to {{goal}}, ${byId(villains.plans, villain.type.id).why}`, secret: villainSecret }));
 
   // The hazard runs through rooms 1 to 4. Traps are in room 3 and one or two others, each of them different.
   const describeHazard = (h) => ({ id: h.id, name: h.name, trap: traps.includes(h), effect: hazardText(h, diff) });

@@ -290,6 +290,8 @@ function personBox(role, part, person, name) {
   const details = facts([
     ['Looks', `${capital(person.look)}.`],
     ['Mood', `${person.mood.name}. ${person.mood.text}.`],
+    ['Voice', `${person.voice}.`],
+    ['Habit', `${person.habit}.`],
     ['Wants', `${capital(person.want)}.`],
     ['Secret', `${capital(person.secret)}.`],
   ]);

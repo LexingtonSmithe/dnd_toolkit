@@ -1,0 +1,67 @@
+// `she` and `he` are for those pronouns, and `any` suits everybody. No name is in two lists, so that no two people in a cast share one.
+const words = (text) => text.trim().split(/\s+/);
+
+export const ancestries = [
+  { id: 'human', name: 'Human',
+    she: words('Bettany Dessa Isolde Keziah Rosalind Tamsin Maud Hester Agnes Philippa Winifred Lettice Joan'),
+    he: words('Anselm Dunstan Garrick Ulric Godwin Hugh Osbert Rafe Walter Tobias Edmund Giles Barnaby'),
+    any: words('Alder Cass Corrow Fenwick Finch Hollis Kestrel Maro Quill Rook Sable Wren'),
+    last: words('Ashdown Dunmarrow Fairweather Greyholt Hollowell Larkspur Ravensworth Thornbury Applewhite Drinkwater Eversley Farthing Gathercole Saltmarsh Winterbourne Pennywhistle') },
+  { id: 'elf', name: 'Elf',
+    she: words('Aelith Caerwen Elowen Ilvane Lunet Mirielle Naevys Sylwen Thalassa Ysolde Vaelira Orlaith'),
+    he: words('Aerandir Caladis Edrin Faelar Ivellan Lorien Maelor Sylvar Thamior Vaeril Erevis Riven'),
+    any: words('Ashar Eirwen Linnet Liriel Ferren Vesper Yarrow Solenne Tavi Isael'),
+    last: words('Moonbrook Silverbough Dawnwhisper Nightbloom Starfallow Greenmantle Windrider Oakhurst Evenwood Rainsong Leafturn Summerfield') },
+  { id: 'dwarf', name: 'Dwarf',
+    she: words('Brunna Dagna Eldris Gunnhild Hilda Kathra Marta Sigrun Torva Vistra Helga Audhild'),
+    he: words('Baldrik Brannic Dolgrim Eberk Gimble Harbek Orsik Rurik Thorin Ulfgar Grundi Korin'),
+    any: words('Agate Bryn Dorn Flint Garnet Hespa Kolm Ore Tarn Skald'),
+    last: words('Copperkettle Ironbrook Stonehand Deepdelver Hammerfall Coalbeard Goldvein Anvilson Graniteborn Underhay Barrelbrow Steelpenny') },
+  { id: 'halfling', name: 'Halfling',
+    she: words('Callie Bramblina Cora Euphemia Lidda Merla Nedda Posy Seraphina Verna Dilly Pansy'),
+    he: words('Alton Cade Eldon Garret Lyle Milo Osborn Roscoe Wellby Corrin Bungo Perkin'),
+    any: words('Clover Merrit Pim Perrin Tansy Teasel Button Nim Barley Pip'),
+    last: words('Bracegirdle Candlewick Nettlebed Goodbarrel Tealeaf Highhill Thorngage Underbough Butterworth Quickbeck Applecart Warmhearth') },
+  { id: 'gnome', name: 'Gnome',
+    she: words('Bimpnottin Breena Caramip Donella Ellywick Lilli Loopmottin Nissa Roywyn Tana Zanna Wrenna'),
+    he: words('Alston Boddynock Dimble Fonkin Gerbo Jebeddo Namfoodle Orryn Seebo Warryn Zook Wimble'),
+    any: words('Bixby Cog Fizz Gadget Jinx Odo Pockets Sprocket Tock Whistle'),
+    last: words('Beren Daergel Folkor Garrickson Nackle Ningel Raulnor Scheppen Turen Fiddlefen Copperspool Brightlens') },
+  { id: 'half-elf', name: 'Half-elf', from: ['human', 'elf'] },
+  { id: 'half-orc', name: 'Half-orc', from: ['human', 'orc'] },
+  { id: 'orc', name: 'Orc',
+    she: words('Baggi Emen Engong Kansif Myev Neega Ovak Ownka Shautha Sutha Vola Volen'),
+    he: words('Dench Feng Gell Henk Holg Imsh Keth Krusk Mhurren Ront Shump Thokk'),
+    any: words('Argh Brug Grath Karg Mok Ruk Skag Tharn Urz Yurk'),
+    last: words('Ironjaw Longstride Redhand Skullsplit Stonefist Bearkiller Greyback Drumheart Two-Rivers Ashwalker Broadback Thunderstep') },
+  { id: 'goliath', name: 'Goliath',
+    she: words('Gaethi Ilikai Kuoria Manneola Nalla Orilona Paavuna Thalai Vaunea Uthala'),
+    he: words('Aukan Eglath Gauthak Keothi Lobuk Maveith Thavion Vimak Ghorak Apuneth'),
+    any: words('Avalanche Boulder Cairn Crag Ridge Scree Summit Tor Peak Shale'),
+    last: words('Bearhunter Dawncaller Fearless Flintfinder Horncarver Keeneye Lonehunter Longleaper Rootsmasher Skywatcher Steadyhand Threadtwister') },
+  { id: 'tiefling', name: 'Tiefling',
+    she: words('Akta Bryseis Criella Damaia Kallista Lerissa Makaria Nemeia Orianna Rieta Philae Zaria'),
+    he: words('Akmenos Amnon Barakas Damakos Ekemon Iados Kairon Leucis Melech Mordai Therai Pelaios'),
+    any: words('Carrion Creed Despair Excellence Glory Nowhere Patience Reverence Temerity Torment'),
+    last: words('Blackwater Emberly Mossgrave Cinderfell Duskwarden Hallow Hellebore Nightingale Ravenscar Smoke Thornfield Vane') },
+  { id: 'dragonborn', name: 'Dragonborn', hairless: true,
+    she: words('Akra Biri Daar Farideh Harann Jheri Kava Korinn Mishann Nala Raiann Surina'),
+    he: words('Arjhan Balasar Bharash Donaar Ghesh Heskan Kriv Medrash Nadarr Pandjed Rhogar Torinn'),
+    any: words('Ember Garnesh Ixen Krath Onyx Sorax Tazhak Veth Zhar Ozrin'),
+    last: words('Clethtinthiallor Daardendrian Delmirev Drachedandion Kepeshkmolik Kerrhylon Kimbatuul Linxakasendalor Myastan Nemmonis Norixius Turnuroth') },
+  { id: 'goblin', name: 'Goblin', hairless: true,
+    she: words('Blixa Drizzik Grenda Mizzle Nackra Snibba Vexa Yagga Zibbet Pogga'),
+    he: words('Boggin Droop Grubnik Klarg Nug Splug Vrazzle Yeemik Zog Mogget'),
+    any: words('Bramble Bucket Crumb Gristle Lump Rattle Snag Soot Twitch Gnat'),
+    last: words('Biteknee Candlethief Eightfingers Foulpocket Mudlark Nosebleed Onetooth Quickrun Ratfriend Sneezewort Spoonbender Wetboots') },
+];
+
+// A villain has a name, a name and something people call them, or a title and a nickname.
+export const villainNames = {
+  she: words('Drusilla Evandra Grizel Iskandra Jezmira Jocasta Kravenna Leocadia Lucasta Malvolia Narcissa Nyxara Phaedra Ragna Ravenna Seraphine Tindra Vashti Xanthe Zephrine'),
+  he: words('Azgrith Balthus Belloc Cazimir Dravik Galt Gharrow Grimshaw Hargrim Kaspar Korvath Lazlo Malachar Mordaunt Osric Tarquin Tiberon Vorrick Yorrick Zoltan'),
+  any: words('Bol Crall Duskmaw Ezzerin Fell-Tongue Hexis Morwen Rhaz Skarn Thessaly Ur-Vakk Ombra Yssa Cinder Zarek Aldreth Anjou Brakka Calavere Corvane Eskarne Fenris Feverfew Halcyon Hemlock Kethry Nettle Noctis Octavane Orsolo Pandrake Peregrine Quorra Rusk Scathe Sorrel Strake Ulthane Umbriel Valerian Veska Wormwood Xerith'),
+};
+export const villainEpithets = ['the Patient', 'the Hollow', 'the Kind', 'Nine-Fingers', 'the Unburied', 'the Well-Dressed', 'the Quiet', 'the Twice-Crowned', 'the Forgiven', 'Half-Heart', 'the Pale', 'the Punctual', 'of the Long Table', 'the Last', 'the Unthanked', 'Honey-Voice', 'the Grateful', 'the Uninvited', 'the Sleepless', 'Bone-Counter', 'the Gentle', 'the Late', 'of the Empty House', 'the Thirsty', 'the Unsmiling', 'Crow-Friend', 'the Generous', 'the Drowned', 'the Second', 'the Unfinished', 'Salt-Hand', 'the Polite', 'the Borrowed', 'of the Locked Door', 'the Merciful', 'Candle-Eater'];
+export const villainTitles = { she: ['Lady', 'Sister', 'Mother'], he: ['Lord', 'Brother', 'Father', 'Mister'], any: ['Old', 'Doctor', 'Captain'] };
+export const villainNicknames = ['Tatter', 'Moth', 'Smile', 'Ash', 'Tally', 'Wick', 'Thimble', 'Marrow', 'Vinegar', 'Sixpence', 'Rag', 'Lantern', 'Needle', 'Gallows', 'Pepper', 'Velvet', 'Bones', 'Lament', 'Teeth', 'Buttons', 'Fathom', 'Mildew', 'Sorrow', 'Plum', 'Hush', 'Tallow', 'Knuckle', 'Winter', 'Mercy', 'Ribbon', 'Cobweb', 'Nightjar', 'Pocket', 'Spindle', 'Gravel', 'Whisper', 'Thorn', 'Magpie', 'Copper', 'Dregs'];

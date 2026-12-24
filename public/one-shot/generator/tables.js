@@ -5,7 +5,6 @@ import hazards from './library/hazards.js';
 import traps from './library/traps.js';
 import hooks from './library/hooks.js';
 import levels from './library/levels.js';
-import npcs from './library/npcs.js';
 import roomLists from './library/rooms.js';
 import scripts from './library/scripts.js';
 import settings from './library/settings.js';
@@ -15,8 +14,9 @@ import descriptions from './library/descriptions.js';
 import threats from './library/threats.js';
 import times from './library/times.js';
 import treasure from './library/treasure.js';
+import villains from './library/villains.js';
 
-export { factions, goals, hazards, hooks, levels, npcs, scripts, settings, threats, times, traps, treasure };
+export { factions, goals, hazards, hooks, levels, scripts, settings, threats, times, traps, treasure, villains };
 
 const blocks = new Map(statblocks.map((block) => [block.name, block]));
 export const statblock = (name) => blocks.get(name);

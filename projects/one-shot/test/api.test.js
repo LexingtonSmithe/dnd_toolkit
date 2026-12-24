@@ -2,8 +2,9 @@ import test, { after, before } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/server.js';
-import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, npcs, rooms, scripts, settings, stakes, statblock, threats, traps, treasure } from '../public/generator/tables.js';
+import { challenges, CR_XP, dangers, describe, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, statblock, threats, traps, treasure, villains } from '../public/generator/tables.js';
 import { generateEncounter, partyBudget, spokenGroup } from '../public/generator/encounter.js';
+import { places, villains as villainTypes } from '../public/npcs/npc.js';
 import { details, vitals } from '../public/stats.js';
 import { generateOneShot, spokenItem } from '../public/generator/oneshot.js';
 import { toMarkdown } from '../public/markdown.js';
@@ -34,9 +35,11 @@ test('data tables are consistent', () => {
       assert.ok(CR_XP[block.cr], `${m.name} CR ${block.cr}`);
     }
   }
-  for (const list of [factions, goals, hooks, settings, challenges, npcs.villains, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
-  for (const { items, allyBlock } of Object.values(levels)) {
-    assert.ok(statblock(allyBlock));
+  for (const list of [factions, goals, hooks, settings, challenges, villains.plans, ...Object.values(rooms)]) assert.equal(new Set(list.map((e) => e.id)).size, list.length);
+  // The people come from the NPC maker, which has to know every setting, and every kind of villain needs a reason of its own.
+  for (const { id } of settings) assert.ok(places.some((place) => place.id === id), id);
+  assert.deepEqual(villains.plans.map((plan) => plan.id).sort(), villainTypes.types.map((type) => type.id).sort());
+  for (const { items } of Object.values(levels)) {
     for (const [rarity, count] of Object.entries(items)) assert.ok(treasure[rarity].items.length > count);
   }
 });
@@ -56,7 +59,7 @@ test('every placeholder in the library is filled in', () => {
   const each = (key, list, extra) => { for (const { id } of list) shots.push(oneShot({ [key]: id, ...extra })); };
   each('setting', settings); each('goal', goals); each('hook', hooks); each('faction', factions);
   each('guardianPick', rooms.guardianTactics); each('challengePick', challenges); each('setbackPick', rooms.setbacks);
-  each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', npcs.villains);
+  each('climaxPick', rooms.climaxTactics); each('rewardPick', rooms.rewards); each('villain', villains.plans);
   for (let i = 0; i < 40; i++) shots.push(oneShot({ seed: `fill${i}`, rerolls: { villain: i, title: i } }));
   for (const shot of shots) assert.doesNotMatch(JSON.stringify(shot), /\{\{|\[\w+\](?!\()|undefined/);
 });
@@ -244,30 +247,22 @@ test('custom scripts are filled in and unknown placeholders stay visible', async
   assert.notEqual(body.scripts.outro.success, body.scripts.outro.failure);
 });
 
-test('standalone encounter and NPC endpoints', async () => {
+test('standalone encounter endpoint', async () => {
   const e = await get('/api/v1/encounters?level=5&partySize=5&danger=high&setting=catacombs');
   assert.equal(e.status, 200);
   assert.equal(e.body.setting.id, 'catacombs');
-  const n = await get('/api/v1/npcs?role=villain&ancestry=elf');
-  assert.equal(n.body.role.id, 'villain');
-  assert.equal(n.body.ancestry, 'Elf');
 });
 
-test('NPC setting and mood shape the character', async () => {
-  const at = (extra) => get(`/api/v1/npcs?seed=a&role=ally&${extra}`);
-  for (const s of settings) {
-    const { body } = await at(`setting=${s.id}&mood=hostile`);
-    assert.equal(body.setting.id, s.id);
-    assert.equal(body.mood.id, 'hostile');
-    assert.ok(s.people.occupations.includes(body.occupation));
-    assert.ok(s.people.reasons.includes(body.connection));
+test('what people want and hide comes from the story', () => {
+  for (let i = 0; i < 100; i++) {
+    const { setup, rooms } = oneShot({ seed: `own${i}`, challenge: 'roleplay' });
+    const { patron, villain } = setup;
+    assert.ok(stakes.some((stake) => stake.name === patron.scene.name));
+    assert.ok(villain.want.endsWith(villains.plans.find((plan) => plan.id === villain.type.id).why));
+    const cast = [patron, villain, rooms[1].challenge.npc].filter(Boolean);
+    // The NPC maker has its own ideas about these, which would clash with the plot.
+    for (const person of cast) for (const key of ['fear', 'reason', 'past', 'knows', 'statblock']) assert.ok(!Object.hasOwn(person, key), key);
   }
-  for (const role of npcs.roles) {
-    const { body } = await get(`/api/v1/npcs?seed=a&role=${role.id}`);
-    assert.ok(role.moods.includes(body.mood.id));
-    assert.ok(body.connection);
-  }
-  assert.deepEqual(Object.keys((await at('mood=purple&setting=moon')).body.error.fields).sort(), ['mood', 'setting']);
 });
 
 test('there is something to read out in every room', () => {
@@ -328,14 +323,11 @@ test('no two people in a one-shot are alike', () => {
   for (let i = 0; i < 200; i++) {
     const { setup, rooms } = oneShot({ seed: `cast${i}`, challengePick: 'the-trial' });
     const cast = [setup.patron, setup.villain, rooms[1].challenge.npc];
-    for (const key of ['name', 'look', 'want', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
+    for (const key of ['name', 'look', 'voice', 'habit', 'want', 'secret']) assert.equal(new Set(cast.map((n) => n[key])).size, 3, key);
   }
 });
 
 test('villains have plenty of different names, and a new one each time', () => {
-  const lists = [npcs.villainNames, npcs.villainEpithets, npcs.villainTitles, npcs.villainNicknames];
-  for (const list of lists) assert.equal(new Set(list).size, list.length);
-  assert.ok(!npcs.villainNames.some((name) => npcs.firstNames.includes(name)));
   const count = {};
   for (let i = 0; i < 1000; i++) { const { name } = oneShot({ seed: `name${i}` }).setup.villain; count[name] = (count[name] ?? 0) + 1; }
   assert.ok(Object.keys(count).length > 500 && Math.max(...Object.values(count)) < 20);
@@ -347,11 +339,11 @@ test('bad input gives a clear 4xx', async () => {
   const bad = await get('/api/v1/oneshots?level=4&partySize=99&nope=1&rerolls=x&seed=%3Cb%3E');
   assert.equal(bad.status, 400);
   assert.deepEqual(Object.keys(bad.body.error.fields).sort(), ['level', 'nope', 'partySize', 'rerolls', 'seed']);
-  assert.equal((await post('/api/v1/npcs', '{oops')).status, 400);
-  assert.equal((await post('/api/v1/npcs', '[]')).status, 400);
-  assert.equal((await post('/api/v1/npcs', { role: { a: 1 } })).status, 400);
-  assert.equal((await post('/api/v1/npcs', '{}', 'text/plain')).status, 415);
-  assert.equal((await post('/api/v1/npcs', { seed: 'a'.repeat(40000) })).status, 413);
+  assert.equal((await post('/api/v1/encounters', '{oops')).status, 400);
+  assert.equal((await post('/api/v1/encounters', '[]')).status, 400);
+  assert.equal((await post('/api/v1/encounters', { role: { a: 1 } })).status, 400);
+  assert.equal((await post('/api/v1/encounters', '{}', 'text/plain')).status, 415);
+  assert.equal((await post('/api/v1/encounters', { seed: 'a'.repeat(40000) })).status, 413);
   assert.equal((await post('/api/v1/options', {})).status, 405);
   assert.equal((await get('/api/v1/__proto__')).status, 404);
   assert.equal((await get('/..%2fpackage.json')).status, 404);

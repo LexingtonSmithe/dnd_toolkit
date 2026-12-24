@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node src/server.js", "dev": "node --watch src/server.js", "test": "node --test", "statblocks": "node tools/fetch-statblocks.js" }
+  "scripts": { "start": "node src/server.js", "dev": "node --watch src/server.js", "test": "node --test \"test/*.test.js\"", "update-npcs": "node scripts/update-npcs.js", "statblocks": "node tools/fetch-statblocks.js" }
 }

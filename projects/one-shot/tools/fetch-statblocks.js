@@ -1,8 +1,7 @@
-// Writes the stat blocks the enemies and allies use to public/generator/library/statblocks.js.
+// Writes the stat blocks the enemies use to public/generator/library/statblocks.js.
 // Run it with `npm run statblocks` after adding an enemy. The text is from the System Reference Document 5.1 (CC BY 4.0).
 import { writeFile } from 'node:fs/promises';
 import factions from '../public/generator/library/factions.js';
-import levels from '../public/generator/library/levels.js';
 
 const API = 'https://www.dnd5eapi.co/api/2014/monsters';
 const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
@@ -59,7 +58,6 @@ function condense(m) {
 
 const wanted = [...new Set([
   ...factions.flatMap((f) => f.members.map((m) => m.block ?? m.name)),
-  ...Object.values(levels).map((l) => l.allyBlock),
 ])].sort();
 const known = new Map((await get(API)).results.map((m) => [m.name, m.index]));
 // The rules list a block for each shape. These are the ones that fight.

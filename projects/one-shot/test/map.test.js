@@ -32,6 +32,14 @@ test('the map is one for the setting, and the same every time', () => {
   }
 });
 
+test('asking for another map goes through all of them before starting again', () => {
+  for (const [id, maps] of Object.entries(READY_MADE)) {
+    const seen = maps.map((_, turn) => readyMap(id, 's', turn).text);
+    assert.equal(new Set(seen).size, maps.length, id);
+    assert.equal(readyMap(id, 's', maps.length).text, seen[0]);
+  }
+});
+
 test('the link to the map maker holds the whole map', async () => {
   const { text } = readyMap('swamp', 's');
   assert.equal(await readLink(await writeLink(text)), text);

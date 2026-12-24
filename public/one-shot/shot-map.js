@@ -8,8 +8,10 @@ import { readMapText } from './toolbox/map-file.js';
 
 export const readText = (text) => ({ ...readMapText(text), text });
 
-/** The ready-made map for a setting. If it has more than one, the seed decides which. */
-export const readyMap = (setting, seed) => readText(JSON.stringify(pick(seed, 'map', READY_MADE[setting])));
+export const countMaps = (setting) => READY_MADE[setting].length;
+
+/** A ready-made map for a setting. The seed decides which, and each `turn` moves on to the next. */
+export const readyMap = (setting, seed, turn = 0) => readText(JSON.stringify(pick(seed, 'map', READY_MADE[setting], turn)));
 
 /** A map from the choices in a link, or the file they were made on. Throws a ParamError if they don't work. */
 export function generatedMap({ file: _id, ...choices }, seed, file) {

@@ -6,7 +6,7 @@ import {
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { groupBy } from './generator/tables.js';
-import { generatedMap, readyMap } from './shot-map.js';
+import { countMaps, generatedMap, readyMap } from './shot-map.js';
 import { toSvg } from './toolbox/draw.js';
 import { writeLink } from './toolbox/map-file.js';
 import { toMarkdown } from './markdown.js';
@@ -44,6 +44,7 @@ const inAddress = (query) => Object.fromEntries(Object.entries(MAP_NAMES).filter
 let shot; // the one-shot on screen
 let map; // the map on screen, as in shot-map.js
 let generated = {}; // the choices it was made from, if it is from the map generator
+let mapTurn = 0; // how many times another map for the setting has been asked for
 let title = ''; // the DM's own title, if they have typed one
 let uses = {}; // people, fights and a map from the other tools
 let picks = {}; // rooms swapped for a particular entry
@@ -85,11 +86,13 @@ function readForm(seed, forMap = generated) {
   Object.assign(query, uses, picks);
   const again = Object.entries(rerolls).map(([part, count]) => `${part}:${count}`).join(',');
   if (again) query.rerolls = again;
+  if (mapTurn) query.mapTurn = mapTurn;
   return { ...query, ...inAddress(forMap) };
 }
 
 function setForm(query) {
   title = query.title ?? '';
+  mapTurn = /^\d{1,3}$/.test(query.mapTurn) ? Number(query.mapTurn) : 0;
   uses = Object.fromEntries(USES.filter((name) => query[name]).map((name) => [name, query[name]]));
   picks = Object.fromEntries(Object.entries(query).filter(([name]) => name.endsWith('Pick')));
   rerolls = Object.fromEntries((query.rerolls ?? '').split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
@@ -108,7 +111,7 @@ function setAddress(query, replace) {
 /** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   const [forShot, forMap] = [{}, {}];
-  const { mapSaved, ...rest } = query;
+  const { mapSaved, mapTurn: _turn, ...rest } = query;
   const isGone = Boolean(mapSaved) && !findMap(mapSaved);
   for (const [name, value] of Object.entries(rest)) {
     const field = MAP_NAMES[name];
@@ -121,7 +124,7 @@ function show(query, { message, replace = false, focus } = {}) {
   try {
     const nextShot = generateOneShot(parse('oneshots', forShot));
     const { seed, setup: { setting } } = nextShot;
-    map = mapSaved && !isGone ? findMap(mapSaved) : Object.keys(next).length ? generatedMap(next, seed, file) : readyMap(setting.id, seed);
+    map = mapSaved && !isGone ? findMap(mapSaved) : Object.keys(next).length ? generatedMap(next, seed, file) : readyMap(setting.id, seed, mapTurn);
     shot = nextShot;
     generated = next;
   } catch (error) {
@@ -133,8 +136,8 @@ function show(query, { message, replace = false, focus } = {}) {
   if (isGone) delete uses.mapSaved;
   setAddress(isGone || isLost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(next) } : query, replace);
   render();
-  if (isGone) say('The map in this link is saved in another browser, so here’s the usual one.');
-  else if (isLost) say('The map in this link came from a file this browser hasn’t opened, so here’s the usual one for the setting.');
+  if (isGone) say('The map in this link is saved in another browser, so here’s one for the setting.');
+  else if (isLost) say('The map in this link came from a file this browser hasn’t opened, so here’s one for the setting.');
   else say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -285,12 +288,12 @@ const mapInUse = () => (uses.mapSaved ? `drawn:${uses.mapSaved}` : savedMaps().f
 function useMap() {
   const isFromLink = Object.keys(generated).length > 0;
   return savedSelect({
-    name: 'map', label: 'Map', list: savedMaps(), value: mapInUse() ?? (isFromLink ? FROM_LINK : undefined), current: isFromLink ? 'From the link' : 'Saved map', usual: 'The usual one for this setting',
+    name: 'map', label: 'Map', list: savedMaps(), value: mapInUse() ?? (isFromLink ? FROM_LINK : undefined), current: isFromLink ? 'From the link' : 'Saved map', usual: 'Made for this setting',
     onPick: (value, name, focus) => {
       const entry = savedMaps().find((one) => one.value === value);
       if (entry?.id) uses.mapSaved = entry.id;
       else delete uses.mapSaved;
-      show(readForm(shot.seed, entry?.query ?? {}), { message: value ? `Now using ${name}. Generate keeps it.` : 'Back to the usual map for this setting.', focus });
+      show(readForm(shot.seed, entry?.query ?? {}), { message: value ? `Now using ${name}. Generate keeps it.` : 'Back to a map made for this setting.', focus });
     },
   });
 }
@@ -301,7 +304,13 @@ function mapBox() {
   const drawing = document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true);
   const link = el('a', { href: MAP_MAKER, target: '_blank', rel: 'noopener', textContent: 'Change it in Rapid Map Maker' });
   writeLink(text).then((hash) => { link.href = MAP_MAKER + hash; });
-  return section(name || 'Map', el('div', { className: 'map' }, drawing), el('p', { textContent: '1 square = 5 ft' }), el('p', { className: 'screen-only' }, link));
+  const { setting } = shot.setup;
+  const isReady = !uses.mapSaved && !Object.keys(generated).length;
+  const another = isReady && countMaps(setting.id) > 1 ? bracketButton('Another map', () => {
+    mapTurn = (mapTurn + 1) % countMaps(setting.id);
+    show(readForm(shot.seed), { message: `Another map for ${setting.name}.`, focus: '#another-map' });
+  }, { id: 'another-map' }) : null;
+  return section(name || 'Map', el('div', { className: 'map' }, drawing), el('p', { textContent: '1 square = 5 ft' }), el('div', { className: 'map-actions screen-only' }, another, link));
 }
 
 function header() {
@@ -499,6 +508,7 @@ form.addEventListener('submit', (event) => {
   title = '';
   picks = {};
   rerolls = {};
+  mapTurn = 0;
   // A saved map was chosen for this party, so it stays.
   show(readForm(undefined, mapInUse() ? generated : {}), { message: begins });
 });

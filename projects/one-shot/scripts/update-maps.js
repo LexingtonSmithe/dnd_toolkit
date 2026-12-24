@@ -6,6 +6,7 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { groupBy } from '../public/generator/tables.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DRAWING = ['draw.js', 'floor.js', 'map-file.js', 'things.js'];
@@ -46,7 +47,7 @@ const changed = ['maps', 'toolbox'].flatMap((folder) => {
 
 // Files are called <setting>-<number>.json. They become one script, so that the page has them without waiting.
 const READY_MADE = 'ready-made-maps.js';
-const maps = Object.groupBy(readdirSync(ready).filter((name) => /-\d+\.json$/.test(name)).sort(), (name) => name.replace(/-\d+\.json$/, ''));
+const maps = groupBy(readdirSync(ready).filter((name) => /-\d+\.json$/.test(name)).sort(), (name) => name.replace(/-\d+\.json$/, ''));
 const lines = Object.entries(maps).map(([setting, names]) => `  '${setting}': [\n${names.map((name) => `    ${readFileSync(join(ready, name), 'utf8').trim()},\n`).join('')}  ],\n`);
 const script = `// Map files for each setting, by its id. Made by \`npm run update-maps\` from ready-made-maps/ in Rapid Map Maker, so don't change it here.\nexport const READY_MADE = {\n${lines.join('')}};\n`;
 if (script !== text(join(root, 'public'), READY_MADE)) {

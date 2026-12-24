@@ -23,7 +23,7 @@ npm test
 - **Dice**: click anything with a dotted underline to roll it. The result shows in the line at the top.
 - **Saved in the other tools**: in The DnD Toolkit, where the tools share one address, there are dropdowns for using what you have saved. An NPC can be the quest giver, the villain or who they meet in room 2. An encounter’s enemies can be in room 1, 3 or 4. A map can be on the Map tab. Generate keeps them. On this site by itself there is nothing saved to choose from, but links that use them still work.
 - **Notes**: at the end of room 5, kept in this browser for each one-shot.
-- **Map**: a battle map for the setting, on a grid of 5 ft squares, with rooms 1 to 5 to match the tabs. **Change it in Rapid Map Maker** opens a copy there, to redraw, save or download. Older links that made a map with the map generator still show it.
+- **Map**: a battle map for the setting, on a grid of 5 ft squares, with rooms 1 to 5 to match the tabs. **Another map** swaps it for the setting’s other one. **Change it in Rapid Map Maker** opens a copy there, to redraw, save or download. Older links that made a map with the map generator still show it.
 - **Swap a room**: use the dropdown to choose a particular entry, or the button beside it to roll another. Each person has a button to roll somebody new.
 - **Title**: click it to type your own.
 - **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. The layout is kept for each one-shot until the browser tab is closed.
@@ -70,7 +70,7 @@ For example, `/api/v1/maps?width=40&height=25&environment=indoors&origin=constru
 
 `public/maps/` is a copy of the map generator from the Rapid Map Maker project, for the API and older links. `public/toolbox/` has the parts of its toolbox that read and draw a map. **Don’t change them here**: change them there, then run `npm run update-maps`, which finds that project if it is in the folder beside this one.
 
-`public/ready-made-maps.js` has the maps for each setting, and comes from `ready-made-maps/` there in the same way. The files are called `<setting>-<number>.json`, after the ids in `settings.js`. To add or change one, draw it in the toolbox, save the map file into that folder under its name, and run `npm run update-maps`. If a setting has several, each one-shot always gets the same one of them. **A new setting needs a map**, with rooms numbered 1 to 5 and a way in, or the tests fail.
+`public/ready-made-maps.js` has the maps for each setting, and comes from `ready-made-maps/` there in the same way. The files are called `<setting>-<number>.json`, after the ids in `settings.js`. To add or change one, draw it in the toolbox, save the map file into that folder under its name, and run `npm run update-maps`. If a setting has several, the seed picks one, and **Another map** goes through the rest. **A new setting needs a map**, with rooms numbered 1 to 5 and a way in, or the tests fail.
 
 ## How threat scales
 

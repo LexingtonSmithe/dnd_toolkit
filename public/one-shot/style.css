@@ -18,7 +18,8 @@
 .swap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; }
 .swap select { flex: 1; min-width: 12rem; max-width: 34rem; }
 .swap p:first-of-type { margin-left: auto; }
-.read { border-left: var(--frame); padding-left: 0.8rem; }
+/* The line is only needed where a script shares its box with notes. */
+.stack > .read { border-left: var(--frame); padding-left: 0.8rem; }
 .read u { text-underline-offset: 0.2em; }
 .read p + p { margin-top: 0.7rem; }
 .rule { border: 2px solid var(--fore); padding: 0.4rem 0.6rem; }

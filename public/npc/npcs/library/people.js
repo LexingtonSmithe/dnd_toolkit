@@ -1,13 +1,12 @@
 // The choices. Left blank, each one is rolled.
 export default {
-  // `moods` suit the role. `asked` means never at random, only when a story asks for one. `occupations` replace the local ones.
+  // `moods` suit the role. `asked` means never at random, only when a story asks for one.
   roles: [
     { id: 'patron', name: 'Quest giver', moods: ['friendly', 'worried', 'formal', 'frantic', 'angry', 'suspicious'], power: 'harmless' },
     { id: 'ally', name: 'Ally', moods: ['friendly', 'cheerful', 'worried'], power: 'capable' },
     { id: 'neutral', name: 'Bystander', moods: ['wary', 'frightened', 'cheerful', 'grieving', 'suspicious'], power: 'harmless' },
     { id: 'rival', name: 'Rival', moods: ['smug', 'formal', 'hostile'], power: 'capable' },
-    { id: 'goon', name: 'Goon', moods: ['hostile', 'smug', 'suspicious', 'wary'], power: 'capable',
-      occupations: { arms: ['hired muscle', 'gang bodyguard', 'disgraced guard'], crime: ['enforcer', 'lookout', 'debt collector', 'getaway driver'], labour: ['tavern bouncer', 'dockside thug', 'discreet porter'] } },
+    { id: 'goon', name: 'Goon', moods: ['hostile', 'smug', 'suspicious', 'wary'], power: 'capable' },
     { id: 'villain', name: 'Villain', moods: ['calm', 'smug', 'hostile', 'charming'], power: 'dangerous', asked: true },
   ],
   // `they` fits any name. The words fill in {{they}}, {{their}} and so on, and {{s}} and {{es}} are the endings of verbs.

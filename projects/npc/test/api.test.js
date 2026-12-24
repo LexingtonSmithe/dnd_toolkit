@@ -31,7 +31,6 @@ test('the library is consistent', () => {
   }
   for (const { blocks } of trades) assert.ok(blocks.length === 3 && blocks.every(statblock));
   for (const { trade } of villains.types) assert.ok(trades.some((t) => t.id === trade));
-  for (const { occupations = {} } of people.roles) for (const trade of Object.keys(occupations)) assert.ok(trades.some((t) => t.id === trade), trade);
   for (const { moods } of people.roles) for (const mood of moods) assert.ok(people.moods.some((m) => m.id === mood));
   for (const list of [...Object.values(drives).map((d) => d.map((e) => e.want)), ...Object.values(details),
     ...[looks, looks.hairless, looks.workClothes, looks.workSmells].flatMap((part) => Object.values(part)).filter(Array.isArray)]) {
@@ -152,6 +151,14 @@ test('villains only come up when asked for, and goons do at random', () => {
   const roles = new Set(many(500).map((npc) => npc.role.id));
   assert.deepEqual([...roles].sort(), ['ally', 'goon', 'neutral', 'patron', 'rival']);
   assert.equal(generateNpc({ role: 'villain' }).role.id, 'villain');
+});
+
+test('anybody can have any profession', () => {
+  const roles = people.roles.filter((role) => !role.asked);
+  for (let i = 0; i < 200; i++) assert.equal(new Set(roles.map(({ id }) => generateNpc({ seed: `j${i}`, role: id }).occupation)).size, 1);
+  const village = Object.values(places.find(({ id }) => id === 'village').occupations).flat();
+  const local = many(1000, { place: 'village' }).filter((npc) => village.includes(npc.occupation)).length;
+  assert.ok(local > 250 && local < 500, `${local}`);
 });
 
 test('a new role can leave everything else alone', () => {

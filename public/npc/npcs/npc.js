@@ -20,7 +20,7 @@ export const TEXTS = {
   reason: 'Why here', knows: 'Knows', offers: 'Can offer', carries: 'Carries',
 };
 /** The parts that depend on the role. `rolledFor` keeps them as they were for another role, so that changing the role changes nothing else. */
-export const ROLE_PARTS = ['mood', 'power', 'drive', 'occupation', 'reason'];
+export const ROLE_PARTS = ['mood', 'power', 'drive', 'reason'];
 /** What can be rolled again. `drive` is the want, the secret and the fear, which go together. */
 export const REROLLABLE = ['role', 'type', 'ancestry', 'pronouns', 'age', 'place', 'mood', 'power', 'drive', ...Object.keys(TEXTS).filter((key) => !['want', 'secret', 'fear'].includes(key))];
 
@@ -72,16 +72,15 @@ export function rollNpc(params = {}) {
   const type = villain ? chosen('type', villains.types) : null;
   const suits = (entry) => (!entry.ages || entry.ages.includes(age.id)) && !entry.not?.includes(ancestry.id);
 
-  // Quest givers and villains aren't locals, so theirs are from the general lists.
+  // Anybody can have any profession, whatever their role. The local ones are in there more than once, so that they come up often enough.
   const everywhere = trades.flatMap((trade) => trade.occupations.map((job) => ({ ages: job.ages, name: textOf(job), trade })));
-  const jobRole = roleFor('occupation');
-  const jobs = (occupations = {}) => Object.entries(occupations).flatMap(([id, names]) => names.map((name) => ({ name, trade: byId(trades, id) })));
-  const local = jobs(jobRole.occupations ?? place.occupations);
+  const jobs = (occupations) => Object.entries(occupations).flatMap(([id, names]) => names.map((name) => ({ name, trade: byId(trades, id) })));
+  const local = jobs(place.occupations);
   // One that was given brings its own trade, wherever it comes from.
-  const known = params.occupation && [...local, ...everywhere, ...[...people.roles, ...places].flatMap((one) => jobs(one.occupations))].find(({ name }) => name === params.occupation);
+  const known = params.occupation && [...local, ...everywhere, ...places.flatMap((one) => jobs(one.occupations))].find(({ name }) => name === params.occupation);
   const wanted = (job) => suits(job) && (!params.trade || job.trade.id === params.trade);
   const job = type ? { name: type.name.toLowerCase(), trade: byId(trades, params.trade ?? type.trade) }
-    : (jobRole.id !== 'patron' && choose('occupation', local, wanted)) || choose('occupation', everywhere, wanted);
+    : choose('occupation', [...Array(5).fill(local).flat(), ...everywhere], wanted);
   const trade = byId(trades, params.trade) ?? known?.trade ?? job.trade;
   // Decided by the role, until it is rolled again.
   const usual = people.powers.findIndex(({ id }) => id === roleFor('power').power);

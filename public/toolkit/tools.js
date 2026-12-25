@@ -59,3 +59,13 @@ export const TOOLS = [
     keeps: [{ key: 'opened-maps', kind: 'files' }, { key: 'toolbox-map', kind: 'open', into: 'toolbox-saved' }],
   },
 ];
+
+// Tools that aren't made yet, from TODO.md. The front page lists them after the tools of the same kind, and they lead to
+// the page in public/soon/, where each has an icon. Take one out when its tool goes in above.
+export const PLANNED = [
+  { id: 'campaign', name: 'Campaign', kind: 'Adventure', summary: 'Keep a whole story, and everything in it, in one place.' },
+  { id: 'villain', name: 'Villain', kind: 'People', summary: 'Their motives, plans, organisation and minions.' },
+  { id: 'location', name: 'Location', kind: 'Places', summary: 'Somewhere rich enough to spend a session in.' },
+  { id: 'shop', name: 'Shop', kind: 'Places', summary: 'A shopkeeper, their stock and their prices.' },
+  { id: 'world', name: 'World Map', kind: 'Places', summary: 'Like the battle map maker, but for lands and seas.' },
+];

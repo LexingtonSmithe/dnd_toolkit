@@ -4,7 +4,7 @@ import { dirname, join, posix } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BackupError, mergeBackup, readBackup, writeBackup } from '../public/toolkit/backup.js';
-import { TOOLS } from '../public/toolkit/tools.js';
+import { PLANNED, TOOLS } from '../public/toolkit/tools.js';
 import { checkTools, finish, modulesOf, outOfDate } from '../scripts/pages.js';
 import { createServer } from '../src/server.js';
 
@@ -95,8 +95,16 @@ test('tools of a kind are together, and each has all that the rail and front pag
   for (const { id, name, plural, summary, kind } of TOOLS) assert.ok(name && plural && summary && kind, id);
 });
 
+test('what is planned has an icon, sits with tools of its kind, and isn’t made yet', () => {
+  for (const { id, name, summary, kind } of PLANNED) {
+    assert.ok(existsSync(join(PUBLIC, 'soon', 'icons', `${id}.svg`)), id);
+    assert.ok(name && summary && TOOLS.some((tool) => tool.kind === kind), id);
+    assert.ok(!TOOLS.some((tool) => tool.id === id || tool.name === name), `${id} is made, so take it out of PLANNED`);
+  }
+});
+
 test('ids have to be safe and different', () => {
-  for (const ids of [['../x'], ['kit'], ['toolkit'], ['A'], ['a', 'a']]) assert.throws(() => checkTools(ids.map((id) => ({ id }))));
+  for (const ids of [['../x'], ['kit'], ['toolkit'], ['soon'], ['A'], ['a', 'a']]) assert.throws(() => checkTools(ids.map((id) => ({ id }))));
   checkTools(TOOLS);
 });
 

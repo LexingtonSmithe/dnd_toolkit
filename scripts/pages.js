@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOOLS } from '../public/toolkit/tools.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
-const RESERVED = ['kit', 'toolkit'];
+const RESERVED = ['kit', 'toolkit', 'soon'];
 const read = (name) => (existsSync(join(PUBLIC, name)) ? readFileSync(join(PUBLIC, name), 'utf8').replaceAll('\r\n', '\n') : '');
 
 const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -30,7 +30,7 @@ export function rail(tools, current, { hasBox = false } = {}) {
     ]),
     '    <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>',
     '  </div>',
-    ...(!now ? [`  <a id="saved-button" href="#saved">${count}</a>`]
+    ...(!now ? [`  <a id="saved-button" href="/#saved">${count}</a>`]
       : hasBox ? [`  <button type="button" id="saved-button" aria-haspopup="dialog">${count}</button>`]
         : [
           `  <button type="button" id="saved-button" aria-expanded="false" aria-controls="saved">${count}</button>`,
@@ -64,7 +64,7 @@ export function modulesOf(start, readFile = read) {
   return [...found];
 }
 
-/** A page with its rail, its foot and its list of modules, in place of any that it has. The front page has no `id`. */
+/** A page with its rail, its foot and its list of modules, in place of any that it has. The front page and the one for tools still to come have no `id`. */
 export function finish(html, id, tools, readFile = read) {
   const start = /<script type="module"[^>]* src="\/((?!toolkit\/rail\.js)[^"]+)"/.exec(html)?.[1];
   const modules = [...new Set([start, 'toolkit/rail.js'].filter(Boolean).flatMap((name) => modulesOf(name, readFile)))];
@@ -75,7 +75,7 @@ export function finish(html, id, tools, readFile = read) {
     .replace('</head>', () => `${head}</head>`)
     .replace(/<body[^>]*>\n?/, (body) => `${body.trimEnd()}\n${rail(tools, id, { hasBox: html.includes('<dialog id="saved"') })}`)
     .replace(/<footer>\n/, (foot) => `${foot}${KEEP}`); // the map maker fills the window, so it has none
-  if (!page.includes('/toolkit/rail.css') || !page.includes('class="rail')) throw new Error(`${id ? `A page of ${id}` : 'The front page'} has no <head> or <body> to put the rail in.`);
+  if (!page.includes('/toolkit/rail.css') || !page.includes('class="rail')) throw new Error(`${id ? `A page of ${id}` : 'A page of the toolkit’s own'} has no <head> or <body> to put the rail in.`);
   return page;
 }
 
@@ -93,7 +93,7 @@ export function outOfDate() {
   checkTools(TOOLS);
   const pages = TOOLS.flatMap(({ id }) => readdirSync(join(PUBLIC, id), { recursive: true }).filter((name) => name.endsWith('.html'))
     .map((name) => [`${id}/${name.replaceAll('\\', '/')}`, id]));
-  return [['index.html', null], ...pages].map(([name, id]) => [name, finish(read(name), id, TOOLS)]).filter(([name, wanted]) => wanted !== read(name));
+  return [['index.html', null], ['soon/index.html', null], ...pages].map(([name, id]) => [name, finish(read(name), id, TOOLS)]).filter(([name, wanted]) => wanted !== read(name));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

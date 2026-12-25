@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Under construction - The DnD Toolkit</title>
+  <meta name="description" content="This part of the DnD Toolkit isn’t made yet.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/kit/sheet.css">
+  <link rel="stylesheet" href="/soon/style.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" blocking="render" src="/soon/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/toolkit/saved.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
+  <link rel="modulepreload" href="/soon/scene.js">
+  <link rel="modulepreload" href="/kit/keep.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/kit/random.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+</head>
+<body>
+  <nav class="rail rail-home" aria-label="Toolkit">
+    <a class="brand" href="/" aria-label="DnD Toolkit"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu">Tools</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/"><img src="/map/favicon.svg" alt="">Map</a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <a id="saved-button" href="/#saved"><span>Saved <span id="saved-count">0</span></span></a>
+  </nav>
+  <header class="menu">
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <main>
+      <section class="window">
+        <h2>Under construction</h2>
+        <canvas id="scene" role="img" aria-label="A wizard levitates blocks into the shape of a castle. A goblin runs in and knocks it down, so the wizard starts again."></canvas>
+        <div id="about">
+          <h1 id="name">Under construction</h1>
+          <p id="summary">This part isn’t made yet.</p>
+          <p><button type="button" id="pause" class="bracketed">Pause</button><a class="bracketed" href="/">Back to the toolkit</a></p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

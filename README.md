@@ -26,6 +26,7 @@ npm test
 - `public/` is the whole site. Each tool has a folder, which is also its address.
 - `public/kit/` is what they share: the look, dark mode, shortcuts, saved lists, dice, print pages, PNG pictures and the random numbers behind every link.
 - `public/toolkit/` is the front page, the rail, the foot of each page and backups. `tools.js` lists the tools.
+- `public/soon/` is the page for tools that aren't made yet, which are listed at the end of `tools.js`.
 - `test/` has a folder for each tool, and `toolkit.test.js` for what is about all of them.
 - `TODO.md` is what to build next, and what was decided against.
 - `scripts/` writes the files that are made from others. The server in `src/` is only for running it locally.
@@ -63,7 +64,7 @@ What goes in a backup is `public/toolkit/backup.js`, and the buttons are `backup
    - `dice.js`: dice to click in any text.
    - `random.js`: random numbers that are always the same for the same seed. Changing it changes what every old link makes.
    - `theme.js`: load it in the head, so dark mode doesn't flash white.
-2. Add it to `public/toolkit/tools.js`, which explains each field:
+2. Add it to `public/toolkit/tools.js`, which explains each field, and take it out of `PLANNED` there if it was in it:
 
    ```js
    {

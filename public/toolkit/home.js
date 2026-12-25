@@ -1,39 +1,20 @@
-// The front page: every tool, and everything that has been saved in any of them. The tools share one address, so this
-// page can read what they keep in the browser. It never changes any of it.
-import { countSaved, el, recall, say, setupShortcuts } from '../kit/kit.js';
-import { TOOLS } from './tools.js';
+// The front page: every tool, those still to come, and everything that has been saved.
+import { countSaved, el, say, setupShortcuts } from '../kit/kit.js';
+import { allSaved } from './saved.js';
+import { PLANNED, TOOLS } from './tools.js';
 
-const text = (value) => (typeof value === 'string' ? value : '');
 const icon = (tool) => el('img', { src: `/${tool.id}/favicon.svg`, alt: '' });
 
 function drawTools() {
   const kinds = [...new Set(TOOLS.map(({ kind }) => kind))];
   document.getElementById('tools').replaceChildren(...kinds.map((kind) => el('section', { className: 'window kind' }, el('h2', { textContent: kind }),
     ...TOOLS.filter((tool) => tool.kind === kind).map((tool) => el('a', { className: 'pick', href: `/${tool.id}/` },
-      icon(tool), el('span', {}, el('b', { textContent: tool.name }), tool.summary))))));
+      icon(tool), el('span', {}, el('b', { textContent: tool.name }), tool.summary))),
+    ...PLANNED.filter((tool) => tool.kind === kind).map(({ id, name, summary }) => el('a', { className: 'pick planned', href: `/soon/?for=${id}` },
+      el('img', { src: `/soon/icons/${id}.svg`, alt: '' }), el('span', {}, el('b', {}, name, el('i', { textContent: 'Soon' })), summary))))));
 }
 
 // ---------- Saved ----------
-
-async function linkTo(tool, { path = '', hash }, entry) {
-  const page = `/${tool.id}/${path}`;
-  if (!hash) return entry.query && typeof entry.query === 'object' ? `${page}?${new URLSearchParams(entry.query)}` : null;
-  if (typeof entry[hash.field] !== 'string') return null;
-  const module = await import(`/${tool.id}/${hash.module}`);
-  return `${page}${await module[hash.call](entry[hash.field])}`;
-}
-
-async function savedIn(tool) {
-  const entries = (tool.saved ?? []).flatMap((source) => {
-    const list = recall(source.key);
-    return Array.isArray(list) ? list.filter((entry) => entry && typeof entry === 'object').map((entry) => [source, entry]) : [];
-  });
-  const items = await Promise.all(entries.map(async ([source, entry]) => {
-    const href = await linkTo(tool, source, entry).catch(() => null);
-    return href && { tool, href, name: text(entry.name) || 'Untitled', summary: text(entry.summary) };
-  }));
-  return items.filter(Boolean);
-}
 
 let items = [];
 let shown = null; // the id of the only tool to list, if it isn't all of them
@@ -61,7 +42,7 @@ function drawSaved() {
 }
 
 async function readAll() {
-  items = (await Promise.all(TOOLS.map(savedIn))).flat();
+  items = await allSaved();
   drawSaved();
 }
 

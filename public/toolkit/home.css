@@ -15,3 +15,7 @@ main { display: grid; gap: 1.75rem; padding-top: 0.6rem; }
   #saved-list a { grid-template-columns: 1.6rem minmax(0, 1fr); }
   #saved-list a span { grid-column: 2; }
 }
+/* Not made yet: a dotted line round the picture, and a label */
+.planned img { padding: 3px; border: 2px dotted var(--fore); }
+.planned i { margin-left: 0.6rem; padding: 0 0.35rem; border: 2px dotted var(--fore); font-size: 1.0625rem; font-style: normal; }
+.planned:is(:hover, :focus-visible) :is(img, i) { border-color: var(--back); }

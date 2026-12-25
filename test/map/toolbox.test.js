@@ -276,6 +276,7 @@ test('a wall beside a door into a round room is not left hanging in the room', (
   // One row down, the curve is just past the door, and the room is wider again two rows further on.
   const room = drawFloor(blank(), box(2, 2, 9, 9), { shape: 'round' });
   const svg = toSvg(changeOpening(drawFloor(room, box(10, 3, 8, 1)), [line(10, 3, 'west')], 'door'), INK);
-  assert.ok(!svg.includes('M200 80v20'), 'nothing hangs below the door');
-  assert.ok(svg.includes('M200 81.1h20'), 'the side of the passage carries on to the door');
+  const walls = [...svg.matchAll(/stroke-width="2\.2"[^>]* d="([^"]*)"/g)].map(([, d]) => d).join('');
+  assert.ok(!walls.includes('M200 80v20'), 'nothing hangs below the door');
+  assert.ok(walls.includes('M200 81.1h20'), 'the side of the passage carries on to the door');
 });

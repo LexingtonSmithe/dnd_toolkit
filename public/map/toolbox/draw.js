@@ -365,6 +365,10 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
       if (outer.length === 1) {
         const [[a, b]] = outer;
         const by = (step * WALL) / 2;
+        if (!isInside(a + dx, b + dy) && (shiftX || shiftY)) {
+          const [cornerX, cornerY] = [(x + (dx > 0 ? 1 : 0)) * S, (y + (dy > 0 ? 1 : 0)) * S];
+          joined += side === 'west' ? `M${round(cornerX + shiftX)} ${cornerY}V${round(cornerY + by)}H${cornerX}` : `M${cornerX} ${round(cornerY + shiftY)}H${round(cornerX + by)}V${cornerY}`;
+        }
         if (!isInside(a + dx, b + dy)) joined += side === 'west' ? `M${a * S} ${round((b + (step > 0 ? 1 : 0)) * S + by)}h${S}` : `M${round((a + (step > 0 ? 1 : 0)) * S + by)} ${b * S}v${S}`;
         continue;
       }

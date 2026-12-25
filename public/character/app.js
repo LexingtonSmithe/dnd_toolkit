@@ -14,6 +14,7 @@ import {
 import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { toPrint } from './layout.js';
 import { outstanding, spellProgress } from './outstanding.js';
+import { classResources } from './resources.js';
 
 const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
 const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
@@ -518,6 +519,20 @@ function lockRow(name, value, choices, label = name) {
   return el('div', {}, el('dt', { textContent: label }), el('dd', {}, onLine(value), button));
 }
 
+// A box with its first half left empty to write in, and the most there can be in the other.
+const tally = (term, now, most, value) => el('div', { className: 'box tally' },
+  el('dt', { textContent: term }),
+  el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: now })),
+  el('dd', {}, el('span', { textContent: value }), el('small', { textContent: most })));
+
+// What the class can use so many times between rests. Most classes have nothing here.
+function resourceBox(known) {
+  const resources = classResources(character);
+  if (!resources.length) return null;
+  return section('Class resources', el('dl', { className: 'resources' }, ...resources.map(({ name, total, fromScores }) => (
+    tally(name, 'Used', 'Available', fromScores ? known(total) : total)))));
+}
+
 const highestSlot = (spells) => Math.max(...Object.keys(spells.Slots));
 
 // How many cantrips and other spells there are.
@@ -728,14 +743,8 @@ function render() {
     ['Speed', known(`${stats.Speed}ft`)],
   ].map(([term, value, mark = null]) => el('div', { className: 'box' },
     el('dt', {}, term), el('dd', {}, String(value), mark))),
-  // The first half of each is left empty to write in.
-  ...[
-    ['Hit points', 'Current', 'Max', known(stats['Max Health'])],
-    [`Hit dice d${stats['Hit Die']}`, 'Used', 'Total', c.Level],
-  ].map(([term, now, most, value]) => el('div', { className: 'box tally' },
-    el('dt', { textContent: term }),
-    el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: now })),
-    el('dd', {}, el('span', { textContent: value }), el('small', { textContent: most })))));
+  tally('Hit points', 'Current', 'Max', known(stats['Max Health'])),
+  tally(`Hit dice d${stats['Hit Die']}`, 'Used', 'Total', c.Level));
 
   const look = Object.entries(c.Appearance).filter(([, value]) => isSet(value));
 
@@ -804,7 +813,8 @@ function render() {
             ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
             ['Passive Perception', known(stats['Passive Perception'])],
             ['Passive Insight', known(stats['Passive Insight'])],
-          ], 'pairs'))),
+          ], 'pairs')),
+          resourceBox(known)),
         section('Weapons', weaponTable(c.Weapons)),
         spells.Modifier ? spellcasting(spells, known) : null,
         spells.Modifier ? spellSummary(spells, c['Spell List']) : null,

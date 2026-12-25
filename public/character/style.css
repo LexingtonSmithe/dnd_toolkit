@@ -38,6 +38,9 @@
 .shield-mark { position: absolute; right: 0.1em; bottom: 0.1em; line-height: 0; }
 .shield-mark svg { width: 0.36em; height: 0.42em; fill: currentColor; fill-rule: evenodd; shape-rendering: crispEdges; }
 #box-combat { display: grid; } /* its boxes fill the height */
+/* Under both of them */
+#box-class-resources { grid-column: 1 / -1; }
+.resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem; }
 .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tally dt { grid-column: 1 / -1; }
 .tally dd { display: grid; justify-self: stretch; justify-items: center; align-content: end; }

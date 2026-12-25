@@ -1,5 +1,6 @@
 import { ABILITIES, SKILLS, modifier } from './generator/character.js';
 import { signed, isSet, weaponProperties, spellDetails } from './format.js';
+import { classResources } from './resources.js';
 import { raceTitle, subclassLabel, subclassName } from './generator/library/titles.js';
 
 const table = (headings, rows) => [headings, headings.map(() => '---'), ...rows]
@@ -81,6 +82,7 @@ export function toMarkdown(c) {
       ['Speed', `${stats.Speed}ft`],
       ['Hit points', stats['Max Health']],
       ['Hit dice', `${c.Level}d${stats['Hit Die']}`],
+      ...classResources(c).map(({ name, total }) => [name, total]),
       ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
       ['Passive Perception', stats['Passive Perception']],
       ['Passive Insight', stats['Passive Insight']],

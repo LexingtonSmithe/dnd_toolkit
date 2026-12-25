@@ -92,9 +92,9 @@ That version of wrangler works with Node 20. The newest needs Node 22. If it isn
 
 ## Where it came from
 
-Each tool was a project of its own, with its own site: Rapid One-Shot Maker, Rapid Encounter Maker, Rapid NPC Maker, Rapid Map Maker and Rapid Character Maker. Their whole histories are in this one. **Make changes here, not there.**
+Each tool was a project of its own, with its own site: Rapid One-Shot Maker, Rapid Encounter Maker, Rapid NPC Maker, Rapid Map Maker and Rapid Character Maker. Their whole histories are in this one. The old sites were taken down on 25/12/2026.
 
-What was saved on those sites stays there, as browsers keep each site's storage apart. To bring something over, open its link and change the start of the address to the toolkit's, then save it again. For a map from the toolbox, download the map file and open it here.
+An old link still works if the start of its address is changed to the toolkit's: `/npc/?seed=…` for the NPC maker, and so on.
 
 ## Licences
 

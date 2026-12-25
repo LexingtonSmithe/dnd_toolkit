@@ -525,12 +525,13 @@ const tally = (term, now, most, value) => el('div', { className: 'box tally' },
   el('dd', {}, el('span', { className: 'visually-hidden', textContent: 'Blank' }), el('small', { textContent: now })),
   el('dd', {}, el('span', { textContent: value }), el('small', { textContent: most })));
 
-// What the class can use so many times between rests. Most classes have nothing here.
+// What the class can use so many times between rests. A rogue's sneak attack is never used up, so it only has its dice.
 function resourceBox(known) {
   const resources = classResources(character);
   if (!resources.length) return null;
-  return section('Class resources', el('dl', { className: 'resources' }, ...resources.map(({ name, total, fromScores }) => (
-    tally(name, 'Used', 'Available', fromScores ? known(total) : total)))));
+  return section('Class resources', el('dl', { className: 'resources' }, ...resources.map(({ name, total, fromScores, note }) => (note
+    ? el('div', { className: 'box' }, el('dt', { textContent: name }), el('dd', {}, el('span', { textContent: total }), el('small', { textContent: note })))
+    : tally(name, 'Used', 'Available', fromScores ? known(total) : total)))));
 }
 
 const highestSlot = (spells) => Math.max(...Object.keys(spells.Slots));

@@ -82,7 +82,7 @@ export function toMarkdown(c) {
       ['Speed', `${stats.Speed}ft`],
       ['Hit points', stats['Max Health']],
       ['Hit dice', `${c.Level}d${stats['Hit Die']}`],
-      ...classResources(c).map(({ name, total }) => [name, total]),
+      ...classResources(c).map(({ name, total, note }) => [name, note ? `${total} (${note.toLowerCase()})` : total]),
       ['Proficiency bonus', signed(stats['Proficiency Bonus'])],
       ['Passive Perception', stats['Passive Perception']],
       ['Passive Insight', stats['Passive Insight']],

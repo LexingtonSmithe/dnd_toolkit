@@ -40,11 +40,12 @@
 #box-combat { display: grid; } /* its boxes fill the height */
 /* Under both of them */
 #box-class-resources { grid-column: 1 / -1; }
-.resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem; }
+.resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.6rem; }
+.resources .box:not(.tally) dd { display: grid; justify-items: center; }
 .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tally dt { grid-column: 1 / -1; }
 .tally dd { display: grid; justify-self: stretch; justify-items: center; align-content: end; }
-.tally small { font-size: 1.328125rem; }
+:is(.tally, .resources) small { font-size: 1.328125rem; }
 /* A line between the two, to keep what is written in apart from the maximum */
 .tally dd + dd { border-left: 2px solid var(--fore); }
 .vitals .box { align-content: space-between; }

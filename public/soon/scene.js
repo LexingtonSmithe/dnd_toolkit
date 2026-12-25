@@ -1,23 +1,24 @@
-// A wizard levitates a heap of blocks into a castle, and a goblin knocks it back into the heap, for ever.
-// Every frame is worked out from the time alone, so the end of the loop is exactly its beginning.
+// A wizard summons blocks and levitates them into a castle, and a goblin smashes them to bits, for ever.
+// Every frame is worked out from the time alone, and the loop begins and ends with nothing built.
 
-const [WIDTH, HEIGHT, GROUND] = [284, 112, 106];
+const [WIDTH, HEIGHT, GROUND] = [210, 88, 82];
 const SHARPNESS = 5; // pixels to each of the scene's own, so that it is clear when it is shown large
-const BLOCK = 8;
+const BLOCK = 12;
 
 // ---------- What happens when, in seconds ----------
 
-const LIFT = 0.5; // the first block
-const EVERY = 0.145; // then another
-const FLIGHT = 1;
-const FLAG = 9.4;
-const PEEK = 10.2; // the goblin comes in,
-const CHARGE = 11.7; // thinks about it, and goes
-const HIT = 12.2;
-const LEAVE = 14.9;
-export const LOOP = 17;
+const SUMMON = 0.4; // the first block
+const EVERY = 0.12; // then another
+const FLIGHT = 0.7;
+const FLAG = 3.7;
+const PEEK = 4.2; // the goblin comes in,
+const CHARGE = 5.1; // thinks about it, and goes
+const HIT = 5.5;
+const CRUMBLE = 0.9; // how long a block's pieces last
+const LEAVE = 6.9;
+export const LOOP = 8;
 /** A moment with the castle finished, for anybody who would rather nothing moved. */
-export const RESTING = 10;
+export const RESTING = 4.15;
 
 // ---------- Sprites: # is ink, . is paper and a space is nothing ----------
 
@@ -76,42 +77,46 @@ const SHOUT = ['##', '##', '##', '  ', '##'];
 // ---------- Where the blocks go ----------
 
 // From the ground up. The gap at the bottom is the gate.
-const CASTLE = ['##### #####', '##### #####', '###########', '### # # ###', '###     ###', '###     ###', '# #     # #'];
-const HEAP = [12, 11, 10, 9, 7, 6]; // how many are in each layer
-const [CASTLE_X, HEAP_X] = [142, 36];
+const CASTLE = ['### ###', '#######', '## # ##', '##   ##'];
+const CASTLE_X = 78;
+const STAFF = { x: 21, y: GROUND - 30 }; // the top of it, held up
 
 // The same scatter every time
 const scatter = (i, salt) => (((Math.sin(i * 127.1 + salt * 311.7) * 43758.5453) % 1) + 1) % 1;
 
-// Blocks come off the top of the heap, and the castle goes up from the ground.
-const heap = HEAP.flatMap((count, layer) => Array.from({ length: count }, (_, i) => ({
-  x: HEAP_X + ((HEAP[0] - count) / 2 + i) * BLOCK + (layer ? scatter(i, layer) * 3 - 1.5 : 0), y: GROUND - (layer + 1) * BLOCK, tilt: layer ? (scatter(i, layer + 9) - 0.5) * 0.3 : 0, layer,
-}))).sort((a, b) => b.layer - a.layer || b.x - a.x);
-const castle = CASTLE.flatMap((row, layer) => [...row].flatMap((mark, i) => (mark === '#' ? [{ x: CASTLE_X + i * BLOCK, y: GROUND - (layer + 1) * BLOCK, column: i, layer }] : [])));
-export const BLOCKS = heap.map((from, i) => ({ from, to: castle[i], lifted: LIFT + i * EVERY }));
+export const BLOCKS = CASTLE.flatMap((row, layer) => [...row].flatMap((mark, column) => (mark === '#'
+  ? [{ x: CASTLE_X + column * BLOCK, y: GROUND - (layer + 1) * BLOCK, column, layer }] : [])))
+  .map((to, i) => ({ to, summoned: SUMMON + i * EVERY, smashed: HIT + (CASTLE[0].length - 1 - to.column) * 0.04 + to.layer * 0.015 })); // the side that is hit goes first
 
 const between = (from, to, part) => from + (to - from) * part;
 const within = (time, from, length) => Math.min(1, Math.max(0, (time - from) / length));
 const smooth = (part) => part * part * (3 - 2 * part);
 
-/** Where a block is, as { x, y, turn, isFlying }. */
-export function blockAt({ from, to, lifted }, time, i = 0) {
-  const falls = HIT + (CASTLE[0].length - 1 - to.column) * 0.035 + (CASTLE.length - to.layer) * 0.015; // the side that is hit goes first
-  if (time >= falls) {
-    const part = within(time, falls, 0.75 + scatter(i, 3) * 0.45);
-    const high = 14 + scatter(i, 5) * 34;
-    const bounce = part === 1 ? Math.abs(Math.sin(within(time, falls + 1.2, 0.25) * Math.PI)) * 1.5 * scatter(i, 7) : 0;
-    return {
-      x: between(to.x, from.x, part), y: between(to.y, from.y, part * part) - Math.sin(part * Math.PI) * high - bounce,
-      turn: between(0, from.tilt - Math.PI * (1 + Math.round(scatter(i, 4))), part), isFlying: false,
-    };
-  }
-  const part = smooth(within(time, lifted, FLIGHT));
-  const wobble = Math.sin(part * Math.PI);
+/** Where a block is, as { x, y, size, turn, isFlying } with size from 0 to 1, or null before it is summoned and once it is smashed. */
+export function blockAt({ to, summoned, smashed }, time, i = 0) {
+  if (time <= summoned || time >= smashed) return null;
+  const part = within(time, summoned, FLIGHT);
+  const along = smooth(part);
+  const lift = Math.sin(along * Math.PI);
   return {
-    x: between(from.x, to.x, part), y: between(from.y, to.y, part) - wobble * (26 + scatter(i, 2) * 16),
-    turn: between(from.tilt, 0, part) + wobble * Math.sin(time * 7 + i) * 0.25, isFlying: part > 0 && part < 1,
+    x: between(STAFF.x - BLOCK / 2, to.x, along), y: between(STAFF.y - BLOCK / 2, to.y, along) - lift * (10 + scatter(i, 2) * 14),
+    size: Math.min(1, part * 2.5), turn: lift * Math.sin(time * 7 + i) * 0.35, isFlying: part < 1,
   };
+}
+
+/** What is left of a block for a moment after it is smashed, as [{ x, y, size }], with size in pixels. */
+export function piecesAt({ to, smashed }, time, i = 0) {
+  const since = time - smashed;
+  if (since < 0 || since >= CRUMBLE) return [];
+  return Array.from({ length: 9 }, (_, piece) => {
+    const [across, down] = [piece % 3, Math.floor(piece / 3)];
+    const chance = (salt) => scatter(i * 9 + piece, salt);
+    return {
+      x: to.x + across * 4 + ((across - 1) * 22 - 14 + (chance(41) - 0.5) * 60) * since,
+      y: Math.min(GROUND - 2, to.y + down * 4 - (20 + chance(42) * 55) * since + 190 * since * since),
+      size: Math.ceil((3 + chance(43)) * (1 - since / CRUMBLE)),
+    };
+  });
 }
 
 // ---------- Drawing ----------
@@ -134,12 +139,12 @@ export function drawScene(canvas, time, { fore, back }) {
   for (let i = 0; i < 26; i += 1) dot(scatter(i, 21) * WIDTH, GROUND + 2 + scatter(i, 22) * 3, 1 + Math.round(scatter(i, 23) * 3));
 
   // The flag goes up last, and is the first thing to go.
-  if (time > FLAG && time < HIT + 1.2) {
+  if (time > FLAG && time < HIT + 0.9) {
     const up = smooth(within(time, FLAG, 0.4));
-    const gone = within(time, HIT, 1.2);
+    const gone = within(time, HIT + 0.2, 0.7);
     pen.save();
-    pen.translate(CASTLE_X + 1.5 * BLOCK - gone * 40, GROUND - 6 * BLOCK - Math.sin(gone * Math.PI * 0.75) * 50 + gone * 8);
-    pen.rotate(-gone * 9);
+    pen.translate(CASTLE_X + BLOCK - gone * 34, GROUND - CASTLE.length * BLOCK + gone * gone * 48);
+    pen.rotate(-gone * 1.5);
     if (gone < 1) {
       dot(0, -22 * up, 1, 22 * up);
       for (let i = 0; i < 9 && up === 1; i += 1) dot(1 + i, -22 + (i > 2 ? Math.round(Math.sin(time * 8 - i * 0.6) * 0.9) : 0), 1, i < 7 ? 6 : 2 * (9 - i));
@@ -147,44 +152,57 @@ export function drawScene(canvas, time, { fore, back }) {
     pen.restore();
   }
 
-  const placed = BLOCKS.map((block, i) => blockAt(block, time, i));
-  for (const [i, { x, y, turn, isFlying }] of placed.entries()) {
-    pen.save();
-    pen.translate((turn ? x : Math.round(x)) + BLOCK / 2, (turn ? y : Math.round(y)) + BLOCK / 2);
-    pen.rotate(turn);
-    pen.fillStyle = fore;
-    pen.fillRect(-4, -4, 8, 8);
-    pen.fillStyle = back;
-    pen.fillRect(-3, -3, 6, 6);
-    pen.fillStyle = fore;
-    pen.fillRect(i % 3 - 2, 0, 2, 1); // a chip in each
-    pen.restore();
-    if (isFlying) {
-      for (let spark = 0; spark < 3; spark += 1) {
-        const round = time * 5 + spark * 2.1 + i;
-        dot(x + 4 + Math.cos(round) * 8, y + 4 + Math.sin(round) * 8);
+  for (const [i, block] of BLOCKS.entries()) {
+    for (const { x, y, size } of piecesAt(block, time, i)) {
+      dot(x, y, size, size);
+      if (size > 3) dot(x + 1, y + 1, size - 2, size - 2, back);
+    }
+    const now = blockAt(block, time, i);
+    if (now) {
+      const { x, y, size, turn, isFlying } = now;
+      pen.save();
+      pen.translate((isFlying ? x : Math.round(x)) + BLOCK / 2, (isFlying ? y : Math.round(y)) + BLOCK / 2);
+      pen.rotate(turn);
+      pen.scale(size, size);
+      pen.fillStyle = fore;
+      pen.fillRect(-BLOCK / 2, -BLOCK / 2, BLOCK, BLOCK);
+      pen.fillStyle = back;
+      pen.fillRect(1 - BLOCK / 2, 1 - BLOCK / 2, BLOCK - 2, BLOCK - 2);
+      pen.fillStyle = fore;
+      pen.fillRect(i % 3 - 3, -2, 3, 1); // a chip or two in each
+      pen.fillRect(2 - i % 2 * 3, 2, 2, 1);
+      pen.restore();
+      if (isFlying) {
+        for (let spark = 0; spark < 4; spark += 1) {
+          const round = time * 5 + spark * 1.57 + i;
+          dot(x + BLOCK / 2 + Math.cos(round) * 11, y + BLOCK / 2 + Math.sin(round) * 11);
+        }
       }
     }
+    // A flash where one is summoned
+    const flash = within(time, block.summoned, 0.2);
+    if (flash > 0 && flash < 1) for (let i = 0; i < 8; i += 1) dot(STAFF.x + Math.cos(i * 0.785) * (3 + flash * 8), STAFF.y + Math.sin(i * 0.785) * (3 + flash * 8));
   }
 
   drawWizard(time, { dot, sprite });
   drawGoblin(time, { dot, sprite });
 
   // Dust, where the castle was
-  const dust = within(time, HIT, 0.9);
+  const dust = within(time, HIT, 1.1);
   if (dust > 0 && dust < 1) {
-    for (let i = 0; i < 34; i += 1) {
-      dot(CASTLE_X + scatter(i, 31) * 92 + (scatter(i, 32) - 0.6) * dust * 50, GROUND - 1 - scatter(i, 33) * 52 * Math.sin(dust * Math.PI * 0.6), dust < 0.6 ? 2 : 1, dust < 0.6 ? 2 : 1);
+    for (let i = 0; i < 30; i += 1) {
+      const size = dust < 0.5 ? 2 : 1;
+      dot(CASTLE_X + scatter(i, 31) * CASTLE[0].length * BLOCK + (scatter(i, 32) - 0.6) * dust * 40, GROUND - 1 - scatter(i, 33) * 40 * Math.sin(dust * Math.PI * 0.6), size, size);
     }
   }
 }
 
 function drawWizard(time, { dot, sprite }) {
-  const isCasting = time > LIFT - 0.3 && time < LIFT + EVERY * BLOCKS.length + FLIGHT - 0.2;
+  const isCasting = time > SUMMON - 0.25 && time < SUMMON + EVERY * BLOCKS.length + FLIGHT - 0.2;
   const isProud = time > FLAG && time < HIT;
   const since = time - HIT;
   const isShocked = since > 0.1 && since < 1;
-  const isCross = since >= 1 && since < 3.6;
+  const isCross = since >= 1 && since < 2.2;
   const hop = isShocked ? Math.sin(within(since, 0.1, 0.45) * Math.PI) * 9
     : isProud ? Math.abs(Math.sin((time - FLAG) * 6)) * (time < FLAG + 1.05 ? 3 : 0)
       : isCross ? Math.abs(Math.sin(since * 11)) * 2 : 0;
@@ -214,12 +232,12 @@ function drawWizard(time, { dot, sprite }) {
 function drawGoblin(time, { dot, sprite }) {
   if (time < PEEK || time > LOOP - 0.2) return;
   const edge = CASTLE_X + CASTLE[0].length * BLOCK;
-  const [away, waiting, there] = [WIDTH + 4, edge + 32, edge + 5];
-  const x = time < CHARGE ? between(away, waiting, smooth(within(time, PEEK, 0.9)))
+  const [away, waiting, there] = [WIDTH + 4, edge + 24, edge + 5];
+  const x = time < CHARGE ? between(away, waiting, smooth(within(time, PEEK, 0.6)))
     : time < LEAVE ? between(waiting, there, within(time, CHARGE, HIT - CHARGE - 0.1) ** 2)
-      : between(there, away, within(time, LEAVE, 1.5));
+      : between(there, away, within(time, LEAVE, 0.9));
   const isLaughing = time > HIT + 0.5 && time < LEAVE;
-  const isMoving = time < PEEK + 0.9 || (time > CHARGE && time < HIT - 0.1) || time > LEAVE;
+  const isMoving = time < PEEK + 0.6 || (time > CHARGE && time < HIT - 0.1) || time > LEAVE;
   const hop = isLaughing ? Math.abs(Math.sin((time - HIT) * 9)) * 4 : 0;
   const pace = time < CHARGE ? 7 : 14;
   const legs = !isMoving ? LEGS.still : Math.floor(time * pace) % 2 ? LEGS.apart : LEGS.together;

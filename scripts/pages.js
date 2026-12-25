@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { TOOLS } from '../public/toolkit/tools.js';
+import { PLANNED, TOOLS } from '../public/toolkit/tools.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const RESERVED = ['kit', 'toolkit', 'soon'];
@@ -12,10 +12,11 @@ const read = (name) => (existsSync(join(PUBLIC, name)) ? readFileSync(join(PUBLI
 
 const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
-/** The rail: every tool under its kind, dark mode, and what is saved. `current` is the tool whose page it is for, if it is for one. */
+/** The rail: every tool under its kind, with those still to come after them, dark mode, and what is saved. `current` is the tool whose page it is for, if it is for one. */
 export function rail(tools, current, { hasBox = false } = {}) {
   const here = (isCurrent) => (isCurrent ? ' aria-current="page"' : '');
   const link = ({ id, name }) => `<li><a href="/${id}/"${here(id === current)}><img src="/${id}/favicon.svg" alt="">${escape(name)}</a></li>`;
+  const soon = ({ id, name }) => `<li><a class="planned" href="/soon/?for=${id}"><img src="/soon/icons/${id}.svg" alt="">${escape(name)} <i>Soon</i></a></li>`;
   const kinds = [...new Set(tools.map(({ kind }) => kind))];
   const now = tools.find(({ id }) => id === current);
   const count = '<span>Saved <span id="saved-count">0</span></span>';
@@ -26,7 +27,7 @@ export function rail(tools, current, { hasBox = false } = {}) {
     '  <div id="tools-menu">',
     ...kinds.flatMap((kind) => [
       `    <p class="rail-kind" aria-hidden="true">${escape(kind)}</p>`,
-      `    <ul aria-label="${escape(kind)}">${tools.filter((tool) => tool.kind === kind).map(link).join('')}</ul>`,
+      `    <ul aria-label="${escape(kind)}">${[...tools.filter((tool) => tool.kind === kind).map(link), ...PLANNED.filter((tool) => tool.kind === kind).map(soon)].join('')}</ul>`,
     ]),
     '    <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>',
     '  </div>',

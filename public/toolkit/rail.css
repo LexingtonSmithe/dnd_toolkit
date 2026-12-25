@@ -4,6 +4,7 @@
 .rail { z-index: 3; background: var(--back); color: var(--fore); font-weight: 700; }
 .rail a, .rail button { display: flex; align-items: center; gap: 0.75rem; min-height: 2.4rem; padding: 0.25rem 1.25rem; color: inherit; text-align: left; text-decoration: none; }
 .rail img { flex: none; display: block; width: 1.6rem; height: 1.6rem; }
+.rail .planned i { margin-left: auto; padding: 0 0.3rem; border: 2px dotted; font-size: 0.9375rem; font-style: normal; line-height: 1.2; }
 .rail [aria-current="page"] { background: var(--fore); color: var(--back); }
 .rail [aria-expanded="true"] { background: var(--fore); color: var(--back); }
 .rail .rail-kind { padding: 0.9rem 1.25rem 0.15rem; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }

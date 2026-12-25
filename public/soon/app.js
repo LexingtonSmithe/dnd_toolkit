@@ -10,6 +10,7 @@ if (tool) {
   document.getElementById('name').textContent = tool.name;
   document.getElementById('summary').textContent = `${tool.summary} It isn’t made yet.`;
 }
+if (tool) document.querySelector(`.rail [href="/soon/?for=${tool.id}"]`)?.setAttribute('aria-current', 'page');
 say(tool ? `The ${tool.name.toLowerCase()} maker is still being built. There have been setbacks.` : 'Still being built. There have been setbacks.');
 
 // ---------- The scene ----------

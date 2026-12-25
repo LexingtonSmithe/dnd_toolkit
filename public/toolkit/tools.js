@@ -60,8 +60,8 @@ export const TOOLS = [
   },
 ];
 
-// Tools that aren't made yet, from TODO.md. The front page lists them after the tools of the same kind, and they lead to
-// the page in public/soon/, where each has an icon. Take one out when its tool goes in above.
+// Tools that aren't made yet, from TODO.md. The front page and the rail list them after the tools of the same kind, and
+// they lead to the page in public/soon/, where each has an icon. Take one out when its tool goes in above.
 export const PLANNED = [
   { id: 'campaign', name: 'Campaign', kind: 'Adventure', summary: 'Keep a whole story, and everything in it, in one place.' },
   { id: 'villain', name: 'Villain', kind: 'People', summary: 'Their motives, plans, organisation and minions.' },

@@ -23,6 +23,7 @@ test('every tool has a page, an icon and the rail, with itself marked', () => {
     assert.ok(existsSync(join(PUBLIC, id, 'favicon.svg')), `${id} has no favicon.svg`);
     const html = read(`${id}/index.html`);
     for (const other of TOOLS) assert.ok(html.includes(`<a href="/${other.id}/"${other.id === id ? ' aria-current="page"' : ''}><img src="/${other.id}/favicon.svg" alt="">${other.name}</a>`), `${id} has no link to ${other.id}`);
+    for (const other of PLANNED) assert.ok(html.includes(`href="/soon/?for=${other.id}"`), `${id} has no link to ${other.id}`);
   }
 });
 

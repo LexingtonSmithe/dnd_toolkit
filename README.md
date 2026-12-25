@@ -82,7 +82,7 @@ What a tool has to do to fit:
 
 ## Hosting
 
-Set up for Cloudflare Workers in `wrangler.jsonc`. Only `public/` is uploaded, and changes only go live when deployed. **It has not been deployed yet.** From this folder:
+Live at **https://dnd-toolkit.lexington-smithe.workers.dev**, on Cloudflare Workers, as `wrangler.jsonc` says. Only `public/` is uploaded, and changes only go live when deployed. From this folder:
 
 ```powershell
 npx wrangler@4.40.0 deploy

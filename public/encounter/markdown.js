@@ -11,14 +11,21 @@ export function partyText({ party: { partySize, levels } }) {
   return `${partySize} at ${new Set(levels).size === 1 ? `level ${levels[0]}` : `levels ${together(levels)}`}`;
 }
 
+/** How they fight. A fight saved before each enemy had its own tactics has one line for all of them. */
+function tacticsLines({ theme, enemies, teamwork }) {
+  if (enemies.some(({ tactics }) => tactics)) return [...enemies.map(({ name, tactics }) => [`${name} tactics`, tactics]), ...(teamwork ? [['Together', teamwork]] : [])];
+  const isAlone = enemies.length === 1 && enemies[0].count === 1; // that line is for a group
+  return isAlone ? [] : [['Tactics', theme.style]];
+}
+
 /** Everything for the DM, as [label, text]. */
-export function fightLines({ theme, enemies, balance, risk, notes }) {
-  const isAlone = enemies.length === 1 && enemies[0].count === 1; // the tactics are for a group
+export function fightLines(fight) {
+  const { balance, risk, notes } = fight;
   const adjust = balance.adjustments.map(({ change, name, danger }) => {
     const n = Math.abs(change);
     return `${n} ${change < 0 ? 'fewer' : 'more'} ${n === 1 ? name : plural(name)} makes it ${danger.name.toLowerCase()}`;
   });
-  return [...(risk ? [['Risky', risk]] : []), ...(isAlone ? [] : [['Tactics', theme.style]]), ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
+  return [...(risk ? [['Risky', risk]] : []), ...tacticsLines(fight), ...(adjust.length ? [['To change it', `${adjust.join('. ')}.`]] : []), ...notes.map((note) => ['', note])];
 }
 
 const lead = ([label, text]) => (label ? `**${label}:** ${text}` : text);

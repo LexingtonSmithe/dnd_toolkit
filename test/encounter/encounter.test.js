@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creatures, factions, generateEncounter, membersOf, plural, themes } from '../../public/encounter/encounters/encounter.js';
+import tactics from '../../public/encounter/encounters/library/tactics.js';
 import { BUDGETS, CR_XP } from '../../public/encounter/encounters/library/levels.js';
 import { bossExtra, isTooStrong, limits, rate, totalXp } from '../../public/encounter/encounters/balance.js';
 import { ParamError, parseEncounter } from '../../public/encounter/encounters/params.js';
-import { partyText, toMarkdown } from '../../public/encounter/markdown.js';
+import { fightLines, partyText, toMarkdown } from '../../public/encounter/markdown.js';
 
 const make = (query = {}) => generateEncounter(parseEncounter(query));
 const DANGERS = ['low', 'moderate', 'high', 'deadly'];
@@ -83,7 +84,6 @@ test('one big enemy can be stronger than usual, but only when it has to be, and 
     assert.equal(e.balance.rating.id, danger, at);
     assert.ok(!isTooStrong(cr, Number(level), bossExtra(Number(level))), at);
     assert.equal(Boolean(e.risk), isTooStrong(cr, Number(level)), at);
-    assert.ok(!toMarkdown(e).includes('**Tactics:**') || size(e) > 1, at);
     if (!e.risk) continue;
     bigger++;
     assert.equal(e.mix.id, 'solo', at);
@@ -164,6 +164,37 @@ test('the library holds together', () => {
   assert.equal(totalXp([{ cr: '1/4', count: 4 }]), 200);
 });
 
+test('every enemy has tactics of its own, whatever theme it is in', () => {
+  const names = [...creatures.values()].map(({ name }) => name);
+  assert.deepEqual(Object.keys(tactics).sort(), [...names].sort());
+  assert.equal(new Set(Object.values(tactics)).size, names.length);
+  for (const theme of ['goblins', 'winter']) {
+    const lines = fightLines(make({ theme, enemies: 'goblin:4,ogre:1' }));
+    assert.deepEqual(lines.slice(0, 2), [['Goblin tactics', tactics.Goblin], ['Ogre tactics', tactics.Ogre]]);
+  }
+  assert.ok(fightLines(make({ enemies: 'troll:1' })).some(([label]) => label === 'Troll tactics'));
+});
+
+test('a mixed group works together, from what is in its stat blocks', () => {
+  const together = (enemies) => make({ enemies }).teamwork;
+  assert.equal(together('goblin:4'), null);
+  assert.match(together('cult-fanatic:1,cultist:4'), /Cult Fanatic paralyses somebody, and the Cultists go/);
+  assert.match(together('wolf:3,ogre:1'), /Wolves knock somebody down, and the Ogre goes/);
+  assert.match(together('adult-red-dragon:1,hell-hound:3'), /breathes with the Hell Hounds in the middle of it, since fire doesn’t hurt them/);
+  assert.match(together('mage:1,ogre:1'), /casts fireball first, before the Ogre gets in the way/);
+  assert.doesNotMatch(together('giant-frog:1,ogre:1'), /swallow/i);
+  for (const e of many(600)) {
+    assert.equal(Boolean(e.teamwork), e.enemies.length > 1, e.group);
+    if (e.teamwork) assert.match(e.teamwork, /^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/, e.group);
+  }
+});
+
+test('a fight saved before enemies had tactics still shows what it had', () => {
+  const { teamwork: _teamwork, ...fight } = make({ enemies: 'goblin:4' });
+  const old = { ...fight, theme: { ...fight.theme, style: 'Shoot, then hide.' }, enemies: fight.enemies.map(({ tactics: _tactics, ...e }) => e) };
+  assert.deepEqual(fightLines(old)[0], ['Tactics', 'Shoot, then hide.']);
+});
+
 test('bad options are named', () => {
   for (const [key, value] of [['level', 21], ['level', '3.5'], ['partySize', 0], ['danger', 'silly'], ['enemies', 'goblin'], ['enemies', 'nobody:2'], ['enemies', 'goblin:0'], ['enemies', 'goblin:1,goblin:2'], ['levels', '3,21'], ['levels', '3,,4'], ['levels', '1,1,1,1,1,1,1,1,1'], ['mix', 'silly'], ['theme', 'silly'], ['seed', '<b>'], ['nonsense', 'x'], ['constructor', 'x'], ['mix', { a: 1 }]]) {
     assert.throws(() => parseEncounter({ [key]: value }), (error) => error instanceof ParamError && Object.hasOwn(error.fields, key), `${key}=${value}`);
@@ -174,7 +205,7 @@ test('bad options are named', () => {
 test('the Markdown has everything', () => {
   const e = make({ seed: 'a' });
   const text = toMarkdown(e);
-  for (const part of [partyText(e), e.theme.style, e.group, e.attribution, ...e.enemies.map((m) => m.description)]) assert.ok(text.includes(part), part);
+  for (const part of [partyText(e), e.group, e.attribution, ...e.enemies.flatMap((m) => [m.description, m.tactics])]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /undefined|null|\[object/);
 });
 

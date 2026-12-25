@@ -28,9 +28,10 @@ function statBlock({ name: title, description, statblock: b }) {
   ];
 }
 
-const fight = ({ encounter: e, villainRole }) => [
+const fight = ({ encounter: e, villainRole, lines = [] }) => [
   '### Enemies', `${e.group}.`,
   ...(villainRole ? [lead('The villain', villainRole)] : []),
+  ...lines.map(({ name, text }) => lead(name, `“${text}”`)),
   ...e.notes,
   ...e.enemies.flatMap((m) => statBlock(m)),
 ];

@@ -11,11 +11,18 @@ export default {
     },
   },
   rooms: {
-    guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}{{hazardSeen}}\n\n{{arrival}}',
-    challenge: 'You leave the entrance behind you. {{inner}}{{hazardSeen}}\n\nThen you have to stop. {{read}}',
-    setback: 'You carry on. {{passage}}{{hazardSeen}}\n\nYou can hear the {{factionLower}} somewhere ahead, close now.\n\n{{read}}',
-    climax: '{{arena}}{{hazardSeen}}\n\n{{arrival}}\n\n"{{speechStart}}"',
+    guardian: 'The journey is short, and nobody says much. Then you are there. {{entrance}}\n\n{{senses}}{{hazardSeen}}\n\n{{questNear}}\n\n{{arrival}}{{push}}',
+    challenge: 'You leave the entrance behind you. {{inner}}{{hazardSeen}}\n\nThen you have to stop. {{read}}{{push}}',
+    setback: 'You carry on. {{passage}}{{hazardSeen}}\n\nThe way ahead leads to {{routeEnd}}, and you can hear the {{factionLower}} there. {{questClose}}\n\n{{read}}',
+    climax: '{{arena}}{{hazardSeen}}\n\n{{questHere}}\n\n{{arrival}}\n\n"{{speechStart}}"{{speechMore}}',
     reward: 'The last echo dies away. For the first time since you got here, nobody is in your way.\n\nThere is time to catch your breath, and to look around. You find {{items}}.\n\n{{read}}',
+  },
+  // What it is all for, at the end of rooms 1 and 2, unless somebody in the room has just had the last word.
+  push: {
+    guardian: '\n\nBehind them, the way leads on to {{routeMiddle}}. You have to get past them if you are going to {{questStop}} in time.',
+    entrance: '\n\nOn the other side is {{routeMiddle}}, and you have to get there if you are going to {{questStop}} in time.',
+    challenge: '\n\nYou have to get past this if you are going to {{questStop}} in time.',
+    choice: '\n\nYou cannot stand here for long if you are going to {{questStop}} in time.',
   },
   titles: ['The {{villainShort}} Bargain', 'Into the {{settingName}}', 'Trouble at the {{settingName}}', 'What {{villainShort}} Wanted', "{{villainShort}}'s Last Stand", "{{villainShort}}'s Reckoning", 'The {{settingName}} Job', 'Before {{villainShort}} Wins', 'No Way Out of the {{settingName}}', 'How {{villainShort}} Fell'],
 };

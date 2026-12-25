@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTION, byId, challenges, entrances, factions, goals, groupBy, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure, villains,
+  ATTRIBUTION, byId, challenges, entrances, factions, goals, groupBy, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, signs, stakes, suits, threats, times, traps, treasure, villains,
 } from './tables.js';
 import { newSeed, pick, pickFit } from '../../kit/random.js';
 import { pickGrouped } from './groups.js';
@@ -44,10 +44,13 @@ export function spokenItem(name) {
 /** What to read out, plain and in parts. Anything in [[double brackets]] in the library is marked, as are the values of `keys`. */
 function spoken(template, values, keys = []) {
   const mark = (value) => (typeof value === 'string' ? value.replaceAll('[[', '\uE000').replaceAll(']]', '\uE001') : value);
-  const { read, hazardSeen } = values;
-  const readAloudParts = renderParts(template, { ...values, read: mark(read), hazardSeen: mark(hazardSeen) }, keys);
+  const { read, hazardSeen, questHere } = values;
+  const readAloudParts = renderParts(template, { ...values, read: mark(read), hazardSeen: mark(hazardSeen), questHere: mark(questHere) }, keys);
   return { readAloud: readAloudParts.map((part) => part.text).join(''), readAloudParts };
 }
+
+// Somebody in the room has just spoken, and is waiting for an answer.
+const endsInSpeech = (text) => /"[.\]]*(\{\{alone\}\})?$/.test(text);
 
 const ROOM_NAMES = {
   guardian: { fight: 'Entrance and guardian', roleplay: 'Somebody at the entrance', puzzle: 'A puzzle at the entrance', obstacle: 'A dangerous entrance' },
@@ -130,6 +133,8 @@ export function generateOneShot(params) {
   const villain = makeVillain();
   const villainSecret = pick(seed, 'villain-secret', suits(villains.secrets, who), turn('villain')).text;
   const speech = pick(seed, 'speech', villains.speeches, turn('villain'));
+  const quest = signs[goal.id];
+  const [routeStart, routeMiddle, routeEnd] = setting.route;
   const gold = levels[level].gold * partySize;
   const inGold = (n) => n.toLocaleString('en-GB');
 
@@ -142,7 +147,8 @@ export function generateOneShot(params) {
     timeName: time.name, timeLight: time.light,
     patron: patron.name, patronOccupation: patron.occupation, patronLook: patron.look, patronOccupationA: withArticle(patron.occupation),
     villain: villain.name, villainShort: villain.short, villainOccupation: villain.occupation, ask: stake.ask, aside: hook.aside ?? 'As you turn to go, {{patron}} stops you.',
-    speechStart: speech.start,
+    speechStart: speech.start, routeMiddle, routeEnd,
+    work: quest.work, questStop: quest.stop, questNear: quest.near, questClose: quest.close, questHere: quest.here,
     hazardAfter: hazard?.after ? ` ${hazard.after}` : '',
     dc: diff.dc, dcHard: diff.dcHard, damage: diff.damage, extraDamage: diff.extraDamage,
     gold: inGold(gold), level, partySize,
@@ -179,11 +185,10 @@ export function generateOneShot(params) {
   const hazardsIn = (number) => hazardIns[number].list.map(describeHazard);
 
   // The whole adventure in four lines: who is doing what and why, how the party come into it, where it goes, and who is paying.
-  const [start, middle, end] = setting.route;
   const premise = fill({
     plot: `${villain.name}, ${withArticle(villain.occupation)}, is using the {{factionLower}} to ${villain.want.slice(3)}. {{stakes}}`,
     start: hook.start,
-    route: `${setting.the.charAt(0).toUpperCase()}${setting.the.slice(1)}. It starts ${start}, leads to ${middle}, then on to ${end}, where ${villain.name} is waiting.`,
+    route: `${setting.the.charAt(0).toUpperCase()}${setting.the.slice(1)}. It starts ${routeStart}, leads to ${routeMiddle}, then on to ${routeEnd}, where ${villain.name} is waiting.`,
     reward: `${patron.name}, ${withArticle(patron.occupation)}, will pay the party {{gold}} gold pieces to stop it. They also want ${patron.want}.`,
   });
   // The quest giver's own stake turns up in one of the rooms.
@@ -209,10 +214,10 @@ export function generateOneShot(params) {
   // Room 1
   const way = choose('guardian', entrances);
   const guardian = way.type === 'fight' ? withTactic(fight('guardian', way.wits), way) : null;
-  const { say, sign, hidden = false } = way;
+  const { say, hidden = false } = way;
   const arrival = guardian
-    ? { ...values, ...seenIn(1), sign, ...group(guardian.enemies), arrival: hidden ? say : `And you are not alone.\n\n${say}` }
-    : { ...values, ...seenIn(1), arrival: '{{read}}', read: way.read };
+    ? { ...values, ...seenIn(1), sign: way.sign, ...group(guardian.enemies), push: hidden ? '' : scripts.push.guardian, arrival: hidden ? say : `And you are not alone.\n\n${say}` }
+    : { ...values, ...seenIn(1), arrival: '{{read}}', read: way.read, push: endsInSpeech(way.read) ? '' : scripts.push.entrance };
   const entrance = guardian ? null : inTheWay(way, values);
   const area = { text: setting.area, search: `They find ${render(goal.clue, values)}.` };
 
@@ -221,6 +226,7 @@ export function generateOneShot(params) {
   const chosen = choose('challenge', meetings);
   const speaker = chosen.person ? { ...npc(ROLES.neutral, 'challenge-npc', 'person', chosen.person.moods), ...fill({ want: chosen.person.want, secret: chosen.person.secret }) } : null;
   const challengeValues = { ...values, ...seenIn(2), npc: speaker?.name, read: chosen.read,
+    push: endsInSpeech(chosen.read) ? '' : chosen.type === 'choice' ? scripts.push.choice : scripts.push.challenge,
     // A door in the open air needs a reason not to walk round it.
     alone: setting.outdoors.includes(2) ? ' There is no wall here, but anybody who tries to walk round ends up back where they started.' : '',
     npcOccupationA: speaker && withArticle(speaker.occupation), npcLook: speaker?.look };
@@ -252,8 +258,11 @@ export function generateOneShot(params) {
     ifFight: ['enemies', 'risk'].includes(threat) ? null : climax.specialRule,
   };
   const stands = twist.stands ?? 'who does not seem surprised to see you';
+  // What the villain says for the rest of the scene, for the DM.
+  const lines = [['If somebody asks why', byId(villains.types, villain.type.id).because], ['When it starts to go wrong', quest.turn], ['When they are stopped', quest.end]]
+    .map(([name, text]) => ({ name, text: render(text, values) }));
   const showdown = {
-    ...values, ...seenIn(4), ...(twist.speech && { speechStart: twist.speech }), sign: twist.sign, ...group(others),
+    ...values, ...seenIn(4), ...(twist.speech ? { speechStart: twist.speech, speechMore: '' } : { speechMore: `\n\n${quest.nod}\n\n"${quest.open}"` }), sign: twist.sign, ...group(others),
     arrival: others.length
       ? `Ahead of you {{are}} {{enemies}}. ${twist.say}\n\nBehind them is {{villain}}, ${stands}.`
       : `Ahead of you, alone, is {{villain}}, ${stands}. ${twist.say}`,
@@ -307,7 +316,7 @@ export function generateOneShot(params) {
         ...spoken(scripts.rooms.setback, { ...values, ...seenIn(3), read: render(setbackRead, setbackValues) }), setback, encounter: surprise, choice: swap('setback', setback.id, rooms.setbacks),
       },
       {
-        number: 4, key: 'climax', type: twist.type, name: ROOM_NAMES.climax[twist.type], ...spoken(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, encounter: climax, contest,
+        number: 4, key: 'climax', type: twist.type, name: ROOM_NAMES.climax[twist.type], ...spoken(scripts.rooms.climax, showdown, ['enemies', 'sign', 'villain']), villainRole, lines, encounter: climax, contest,
         features: fill(setting.features),
         choice: swap('climax', twist.id, endings),
       },

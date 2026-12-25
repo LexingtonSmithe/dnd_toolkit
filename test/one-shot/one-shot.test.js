@@ -2,7 +2,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { READY_MADE, script } from '../../scripts/ready-made-maps.js';
-import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, stakes, threats, traps, treasure, villains } from '../../public/one-shot/generator/tables.js';
+import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, signs, stakes, threats, traps, treasure, villains } from '../../public/one-shot/generator/tables.js';
 import { generateEncounter } from '../../public/one-shot/generator/encounter.js';
 import { creatures, spokenGroup } from '../../public/encounter/encounters/encounter.js';
 import { ancestries, people } from '../../public/npc/npcs/npc.js';
@@ -353,7 +353,9 @@ test('what is read out at the climax names the villain, the others and the twist
     const total = enemies.reduce((n, e) => n + e.count, 0) - (enemies.find((e) => e.leader).beast ? 0 : 1);
     assert.equal(readAloudParts.map((p) => p.text).join(''), readAloud);
     assert.ok(facts.includes(villain.name) && facts.includes(sign.replace('{{goal}}', 'complete a dark ritual')), readAloud);
-    assert.equal(facts.length >= 3, total > 0);
+    // Three facts are the villain, the twist and the others, and the rest are the signs of the quest.
+    const quest = signs['dark-ritual'].here.match(/\[\[.+?\]\]/g).length;
+    assert.equal(facts.length - quest >= 3, total > 0);
     assert.doesNotMatch(readAloud, /[[{]|undefined/);
   }
 });
@@ -482,6 +484,27 @@ test('the room says how many enemies there are', () => {
   for (const { id } of factions) for (const role of ['guardian', 'climax']) {
     const { group, enemies } = generateEncounter({ seed: 'n', level: 5, partySize: 4, danger: 'moderate', threat: 'balanced', faction: id, role });
     for (const { name, count } of enemies) assert.ok(group.includes(count > 1 ? `${count} ` : name), group);
+  }
+});
+
+const bare = (text) => text.replaceAll('[[', '').replaceAll(']]', '');
+
+test('every room shows what the party are there to stop', () => {
+  assert.deepEqual(Object.keys(signs).toSorted(), goals.map(({ id }) => id).toSorted());
+  for (const { id: goal } of goals) for (const { id: climaxPick, speech } of rooms.climaxTactics) {
+    const { rooms: list, setup: { patron, villain } } = oneShot({ goal, climaxPick, seed: `${goal}${climaxPick}` });
+    const quest = Object.fromEntries(Object.entries(signs[goal]).map(([key, text]) => [key, bare(text).replaceAll('{{patron}}', patron.name)]));
+    const [first, second, third, last] = list.map((room) => room.readAloud);
+    assert.ok(first.includes(quest.near), goal);
+    assert.ok(third.includes(quest.close), goal);
+    assert.ok(last.includes(quest.here), goal);
+    // The villain always says something about it, even in the endings that have a first line of their own.
+    assert.ok(speech ? last.includes(quest.work) : last.endsWith(`${quest.nod}\n\n"${quest.open}"`), `${goal} ${climaxPick}`);
+    assert.deepEqual(list[3].lines.slice(1).map(({ text }) => text), [quest.turn, quest.end]);
+    assert.equal(list[3].lines[0].text, villains.types.find(({ id }) => id === villain.type.id).because);
+    // What it is for comes last, unless somebody has just asked them something.
+    if (list[0].type === 'fight' && !list[0].hidden) assert.ok(first.endsWith(`${quest.stop} in time.`), first);
+    assert.ok(second.endsWith(`${quest.stop} in time.`) || /["”]\.?$|started\.$/.test(second), second);
   }
 });
 

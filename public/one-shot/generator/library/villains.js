@@ -1,19 +1,31 @@
 // Villains. Everything else about them, such as their looks and voice, is from the NPC maker, in public/npc/npcs/, which only makes ordinary people.
 export default {
-  // The kinds of villain. `why` is why they want what the quest is about. It follows the goal, and has to suit any of them.
+  // The kinds of villain. `why` is why they want what the quest is about. It follows the goal, and has to suit any of them. `because` is how they put it themselves.
   types: [
-    { id: 'noble', name: 'Disgraced noble', why: 'so that the people who cast them out have to come and beg' },
-    { id: 'prophet', name: 'Self-made prophet', why: 'because they said it would happen, and everybody laughed' },
-    { id: 'general', name: 'Exiled general', why: 'because it could still win the war everyone else gave up on' },
-    { id: 'collector', name: 'Collector of forbidden things', why: 'in exchange for the one thing missing from their collection' },
-    { id: 'hero', name: 'Former hero', why: 'in exchange for the chance to undo one terrible day' },
-    { id: 'scholar', name: 'Bitter scholar', why: 'because their teacher told them it could never be done' },
-    { id: 'parent', name: 'Grieving parent', why: 'in exchange for getting their child back' },
-    { id: 'survivor', name: 'Only survivor', why: 'so that nobody can ever hurt them again' },
-    { id: 'entertainer', name: 'Jealous entertainer', why: 'so that everybody finally has to watch' },
-    { id: 'cursed', name: 'Cursed immortal', why: 'in exchange for an end to their curse' },
-    { id: 'criminal', name: 'Crime lord', why: 'because nobody for miles would dare to refuse them after that' },
-    { id: 'servant', name: 'Faithful servant', why: 'because their master asked them to, long ago, and never took it back' },
+    { id: 'noble', name: 'Disgraced noble', why: 'so that the people who cast them out have to come and beg',
+      because: 'They took my name off the gate while I was still standing in front of it. I want them to come and ask for me.' },
+    { id: 'prophet', name: 'Self-made prophet', why: 'because they said it would happen, and everybody laughed',
+      because: 'I told them that this would happen, and they laughed. So now it is going to happen.' },
+    { id: 'general', name: 'Exiled general', why: 'because it could still win the war everyone else gave up on',
+      because: 'Everybody else signed the surrender. I did not.' },
+    { id: 'collector', name: 'Collector of forbidden things', why: 'in exchange for the one thing missing from their collection',
+      because: 'I have one empty shelf. You cannot imagine what it is like to look at it every day.' },
+    { id: 'hero', name: 'Former hero', why: 'in exchange for the chance to undo one terrible day',
+      because: 'I used to be you. Then there was one day when I was too slow. After this, I get to have it again.' },
+    { id: 'scholar', name: 'Bitter scholar', why: 'because their teacher told them it could never be done',
+      because: 'My teacher wrote one word on my life\'s work. "Impossible." I kept it.' },
+    { id: 'parent', name: 'Grieving parent', why: 'in exchange for getting their child back',
+      because: 'I had a child. After this, I will have a child again. What else is there to explain?' },
+    { id: 'survivor', name: 'Only survivor', why: 'so that nobody can ever hurt them again',
+      because: 'There were forty of us, and then there was only me. Nobody is ever going to do that to me again.' },
+    { id: 'entertainer', name: 'Jealous entertainer', why: 'so that everybody finally has to watch',
+      because: 'Have you ever played to an empty room? Nobody is going to look away this time.' },
+    { id: 'cursed', name: 'Cursed immortal', why: 'in exchange for an end to their curse',
+      because: 'I have buried everybody that I ever met. I would like to stop now.' },
+    { id: 'criminal', name: 'Crime lord', why: 'because nobody for miles would dare to refuse them after that',
+      because: 'Fear is cheaper than guards. After this, nobody will ever say no to me again.' },
+    { id: 'servant', name: 'Faithful servant', why: 'because their master asked them to, long ago, and never took it back',
+      because: 'I was asked to. Nobody ever came back to tell me that I could stop.' },
   ],
   moods: ['calm', 'smug', 'hostile', 'charming'],
   // A villain has a name, a name and something people call them, or a title and a nickname. The scenes call everybody "they", so any of them will do.
@@ -25,7 +37,7 @@ export default {
   epithets: ['the Patient', 'the Hollow', 'the Kind', 'Nine-Fingers', 'the Unburied', 'the Well-Dressed', 'the Quiet', 'the Twice-Crowned', 'the Forgiven', 'Half-Heart', 'the Pale', 'the Punctual', 'of the Long Table', 'the Last', 'the Unthanked', 'Honey-Voice', 'the Grateful', 'the Uninvited', 'the Sleepless', 'Bone-Counter', 'the Gentle', 'the Late', 'of the Empty House', 'the Thirsty', 'the Unsmiling', 'Crow-Friend', 'the Generous', 'the Drowned', 'the Second', 'the Unfinished', 'Salt-Hand', 'the Polite', 'the Borrowed', 'of the Locked Door', 'the Merciful', 'Candle-Eater'],
   titles: ['Lady', 'Sister', 'Mother', 'Lord', 'Brother', 'Father', 'Mister', 'Old', 'Doctor', 'Captain'],
   nicknames: ['Tatter', 'Moth', 'Smile', 'Ash', 'Tally', 'Wick', 'Thimble', 'Marrow', 'Vinegar', 'Sixpence', 'Rag', 'Lantern', 'Needle', 'Gallows', 'Pepper', 'Velvet', 'Bones', 'Lament', 'Teeth', 'Buttons', 'Fathom', 'Mildew', 'Sorrow', 'Plum', 'Hush', 'Tallow', 'Knuckle', 'Winter', 'Mercy', 'Ribbon', 'Cobweb', 'Nightjar', 'Pocket', 'Spindle', 'Gravel', 'Whisper', 'Thorn', 'Magpie', 'Copper', 'Dregs'],
-  // What the villain says as the last fight starts, turns and ends.
+  // The first thing the villain says in room 4. What they say next, and later on, is about the quest, and is in signs.js.
   speeches: [
     { start: 'You have come all this way to die. Was the view worth it?' },
     { start: 'I wondered which of you would be the brave one. Step forward, so I can start with you.' },

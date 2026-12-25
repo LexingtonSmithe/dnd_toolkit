@@ -432,13 +432,16 @@ function setbackBoxes(room) {
     room.encounter ? fightNotes(room) : null, ...dangersIn(room), scene(room))));
 }
 
+// One-shots saved before villains had these have none.
+const spokenLines = ({ lines = [] }) => lines.map(({ name, text }) => lead(name, `“${text}”`));
+
 function climaxBoxes(room) {
   const { encounter: { specialRule, threat }, contest } = room;
   const how = contest ? waysThrough({ ...room.encounter.tactic, ...contest, costLabel: 'If it goes wrong' }) : [twist(room)];
   return pair(script(room), section(contest ? 'How it ends' : 'The fight', stack(...how,
     specialRule && !contest ? el('p', { className: 'rule' }, el('b', { textContent: `${threat.name}: ` }), rich(specialRule)) : null,
     contest?.ifFight ? lead('If it comes to a fight', contest.ifFight) : null,
-    lead('The villain', room.villainRole), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
+    lead('The villain', room.villainRole), ...spokenLines(room), fightNotes(room), ...room.features.map((feature) => lead(feature.name, feature.text)), ...dangersIn(room), scene(room))));
 }
 
 function endingBoxes(room) {

@@ -5,6 +5,7 @@ import traps from './library/traps.js';
 import hooks from './library/hooks.js';
 import levels from './library/levels.js';
 import roomLists from './library/rooms.js';
+import signs from './library/signs.js';
 import scripts from './library/scripts.js';
 import settings from './library/settings.js';
 import stakeList from './library/stakes.js';
@@ -14,7 +15,7 @@ import treasure from './library/treasure.js';
 import villains from './library/villains.js';
 import { dangers, factions } from '../../encounter/encounters/encounter.js';
 
-export { dangers, factions, goals, hazards, hooks, levels, scripts, settings, threats, times, traps, treasure, villains };
+export { dangers, factions, goals, hazards, hooks, levels, scripts, settings, signs, threats, times, traps, treasure, villains };
 
 export const ATTRIBUTION = 'This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Stat blocks may have been renamed, and magic items are shortened.';
 

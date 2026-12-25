@@ -57,6 +57,7 @@ Everything but the enemies and people is in `public/one-shot/generator/library/`
 - `trap: true` on a setback means somebody set it, so it always comes with one from `traps.js`. Those have to work in every setting.
 - One hazard runs through the whole one-shot. In `hazards.js`, `seen` has a line for each of rooms 1 to 4. Weather is only felt in the rooms listed under a setting's `outdoors`, and only heard in the others. With `traps`, room 3 and one or two others each get a different trap. `none` leaves it out and is never rolled. Setbacks that mention `{{hazard}}` have `calm` wording for that.
 - Each quest in `goals.js` has its own `win` and `lose` for the outros. `fate` says what losing does to the party (`die`, `watch` or `live`), and `scripts.js` has an outro for each.
+- `signs.js` has how each quest shows itself: something to notice in rooms 1 and 3, what it looks like in room 4, and what the villain says about it. Its first lines explain each field. A new quest needs an entry there. Villains also have a `because` in `villains.js`, for when somebody asks them why.
 - `not` on a scene in any room lists the settings where it couldn't happen, and `notFor` lists the enemies it makes no sense with. Times of day can have `notFor` too.
 - `outside` on a scene has the wording for when that room is in the open air, and `places` has wording for particular settings. `{{alone}}` goes after a door in room 2, and explains why nobody can walk round it outdoors.
 - The time of day can be anything, so a scene can't count on daylight or darkness.

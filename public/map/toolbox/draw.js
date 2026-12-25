@@ -1,6 +1,6 @@
 // Draws a map. Unlike maps/map-svg.js, one map can have smooth and rough walls, and any mix of floors.
 import { hatching, outlines, pushed, roundness, scatter } from '../maps/map-lines.js';
-import { at, entranceLine, isBarrier, isOpenGround, keyOf, layout, levelOf, readLine, squaresIn, squaresOfRound, styleOf, TRAPS, withoutSecrets } from './floor.js';
+import { at, entranceLine, isBarrier, isOpenGround, keyOf, layout, levelOf, numbersOf, readLine, squaresIn, squaresOfRound, styleOf, TRAPS, withoutSecrets } from './floor.js';
 import { drawThing } from './things.js';
 
 const S = 20; // units to a square
@@ -88,8 +88,8 @@ function slants({ width, height }) {
  */
 export const PATTERNS = { crosshatch, dapple, halftone, lines: slants };
 
-/** What the players shouldn't see. The same goes for room numbers. */
-const isSecret = ({ kind }) => Boolean(TRAPS[kind]) || kind === 'label';
+/** What the players shouldn't see. */
+const isSecret = ({ kind }) => Boolean(TRAPS[kind]) || kind === 'label' || kind === 'number';
 
 /** The map as the players know it, for them to keep: nothing in it says what has been left out. */
 export function forPlayersOnly(before) {
@@ -106,6 +106,7 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
   const state = forPlayers ? withoutSecrets(given) : given;
   const { width, height } = state;
   const { rooms, walls, doors, windows, fittings } = layout(state);
+  const numbers = numbersOf(state);
   const line = (d, size = 0.9, extra = '') => (d ? `<path fill="none" stroke="${fore}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round" ${extra}d="${d}"/>` : '');
   const shape = (d, size) => (d ? `<path fill="${back}" stroke="${fore}" stroke-width="${size}" stroke-linejoin="round" d="${d}"/>` : '');
   const letter = (text, x, y, size, more = '') => `<text ${more}x="${x}" y="${y}" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${size}" font-weight="700">${text}</text>`;
@@ -394,21 +395,21 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
   const along = ({ x, y, side }, from, to) => (side === 'west' ? `M${x * S} ${y * S + from}V${y * S + to}` : `M${x * S + from} ${y * S}H${x * S + to}`);
   parts.push(...fittings.map((fitting) => fittingAt(fitting, { line, shape, along, letter, solid: (d) => `<path fill="${fore}" d="${d}"/>`, blank })));
 
-  parts.push(...[...state.things].filter((thing) => !forPlayers || !isSecret(thing)).sort((a, b) => levelOf(a) - levelOf(b)).map((thing) => drawThing(thing, { fore, back })));
-  if (!forPlayers) parts.push(...rooms.map(({ id, number, label }) => letter(number, (label.x + 0.5) * S, (label.y + 0.5) * S + 6, 17, `data-room="${id}" `)));
-  if (state.entrance) {
-    const { x, y, side } = state.entrance;
+  parts.push(...[...state.things].filter((thing) => !forPlayers || !isSecret(thing)).sort((a, b) => levelOf(a) - levelOf(b)).map((thing) => drawThing({ ...thing, number: numbers.get(thing.id) }, { fore, back })));
+  for (const way of [state.entrance, ...state.exits].filter(Boolean)) {
+    const { x, y, side } = way;
+    const isExit = way !== state.entrance;
     const [dx, dy, turn] = { west: [-1, 0, 0], east: [1, 0, 180], north: [0, -1, 90], south: [0, 1, 270] }[side];
-    const mouth = entranceLine(state.entrance);
+    const mouth = entranceLine(way);
     const key = keyOf(mouth);
-    // The way in is a gap in the wall, unless there is a door or it is by stairs.
+    // A way in or out is a gap in the wall, unless there is a door or it is by stairs.
     const isStairs = state.things.some((thing) => thing.kind === 'stairs' && x >= thing.x && y >= thing.y && x < thing.x + thing.width && y < thing.y + thing.height);
     if (!isStairs && !state.doors.has(key) && !state.windows.has(key) && !isOpen(x, y)) {
       const [from, to] = ends(mouth).map((end) => corner(...end));
       const near = (a, b) => a.map((n, i) => round(n + (b[i] - n) * 0.15)).join(' ');
       parts.push(`<path fill="none" stroke="${back}" stroke-width="${isRough(...ends(mouth)[0]) ? WALL * 2 + 2 : WALL * 2 + 0.6}" d="M${near(from, to)}L${near(to, from)}"/>`);
     }
-    parts.push(`<path data-entrance="" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" transform="translate(${(x + 0.5 + dx) * S} ${(y + 0.5 + dy) * S}) rotate(${turn})" d="M-7 -1h7v-4l7 5l-7 5v-4h-7z"/>`);
+    parts.push(`<path data-${isExit ? 'exit' : 'entrance'}="" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" transform="translate(${(x + 0.5 + dx) * S} ${(y + 0.5 + dy) * S}) rotate(${isExit ? turn + 180 : turn})" d="M-7 -1h7v-4l7 5l-7 5v-4h-7z"/>`);
   }
   const [w, h] = [(width + 2) * S, (height + 2) * S];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Map, ${width} by ${height} squares, ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}">`

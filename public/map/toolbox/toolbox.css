@@ -70,7 +70,7 @@
 .handle:is(.ne, .sw) { cursor: nesw-resize; }
 .handle:is(.n, .s) { cursor: ns-resize; }
 .handle:is(.e, .w) { cursor: ew-resize; }
-#map[data-tool="select"] :is([data-id], [data-room]), #map.over { cursor: move; }
+#map[data-tool="select"] [data-id], #map.over { cursor: move; }
 
 /* The box for opening a map. Its list scrolls, not the box, which would cut off its title. */
 #saved { width: min(40rem, calc(100vw - 2rem)); color: var(--fore); background: var(--back); overflow: visible; }

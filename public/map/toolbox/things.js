@@ -43,7 +43,7 @@ function stone(w, h, id) {
 }
 
 /** Each is drawn to fill a size in units, the way round it starts, and turned from there. */
-const looks = (solid) => ({
+const looks = (solid, back) => ({
   pillar: (w, h) => [0.3, 0.175].map((part, i) => tag('ellipse', { ...(i && FINE), cx: w / 2, cy: h / 2, rx: w / 2 - Math.min(w, h) * (0.5 - part), ry: h / 2 - Math.min(w, h) * (0.5 - part) })),
   rock: (w, h, id) => [tag('polygon', { points: stone(w, h, id) })],
   table: (w, h) => {
@@ -99,21 +99,33 @@ const looks = (solid) => ({
     const gap = Math.min(w, h) * 0.24;
     return [rect(1, 1, w - 2, h - 2, { 'stroke-dasharray': '2.5 1.5' }), rect(gap, gap, w - 2 * gap, h - 2 * gap, { rx: 1 })];
   },
+  // Pointing down, with a head that stays the same size however long it is
+  arrow: (w, h) => {
+    const u = Math.min(w, h) / S;
+    const shaft = h - 10 * u;
+    return [tag('rect', { ...HOLD, width: w, height: h }), tag('path', { ...solid, stroke: back, 'stroke-width': 4 * u, 'paint-order': 'stroke', d: `M${w / 2 - u} ${3 * u}h${2 * u}V${shaft}h${4 * u}L${w / 2} ${h - 3 * u}L${w / 2 - 5 * u} ${shaft}h${4 * u}z` })];
+  },
   // The solid side is its back.
   chair: (w, h) => [rect(1.5, 1.5, w - 3, h - 3, { rx: 1.5 }), tag('rect', { ...solid, x: 1.5, y: 1.5, width: w - 3, height: Math.min(3, (h - 3) * 0.35) })],
 });
 
 /** One thing in its place on the map, in two colours. */
-export function drawThing({ id = 0, kind, x, y, width, height, turn = 0, text }, { fore, back }) {
+export function drawThing({ id = 0, kind, x, y, width, height, turn = 0, text, number }, { fore, back }) {
   if (kind === 'label') {
     return tag('text', {
       'data-id': id, x: x * S, y: y * S, fill: fore, stroke: back, 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'text-anchor': 'middle', 'dominant-baseline': 'central',
       'font-family': 'Georgia, "Times New Roman", serif', 'font-size': 12, 'font-style': 'italic', 'font-weight': 700,
     }, escape(text));
   }
+  if (kind === 'number') {
+    const [cx, cy] = [(x + width / 2) * S, (y + height / 2) * S];
+    return tag('g', { 'data-id': id }, tag('rect', { ...HOLD, x: x * S, y: y * S, width: width * S, height: height * S }), tag('text', {
+      x: cx, y: cy + 6, fill: fore, stroke: back, 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'text-anchor': 'middle', 'font-family': 'Georgia, "Times New Roman", serif', 'font-size': 17, 'font-weight': 700,
+    }, number));
+  }
   const [w, h] = (turn % 2 ? [height, width] : [width, height]).map((n) => n * S);
   return tag('g', {
     'data-id': id, fill: back, stroke: fore, 'stroke-width': 1.1, 'stroke-linejoin': 'round',
     transform: `translate(${(x + width / 2) * S} ${(y + height / 2) * S}) rotate(${turn * 90}) translate(${-w / 2} ${-h / 2})`,
-  }, ...looks({ fill: fore, stroke: 'none' })[kind](w, h, id));
+  }, ...looks({ fill: fore, stroke: 'none' }, back)[kind](w, h, id));
 }

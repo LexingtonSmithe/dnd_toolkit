@@ -1,6 +1,6 @@
 // The map for the table: as pages to print, and as a picture for a virtual tabletop.
 import { toSvg } from './draw.js';
-import { withoutSecrets } from './floor.js';
+import { MARKS, squaresIn, withoutSecrets } from './floor.js';
 
 const S = 20; // units to a square, as in draw.js
 const INK = { fore: '#000', back: '#fff' };
@@ -14,10 +14,10 @@ const BLEED = 2;
 function needed(state, forPlayers) {
   const has = Array.from({ length: state.height + 2 }, (_, y) => Array.from({ length: state.width + 2 }, (_, x) => Boolean(state.owner[y - 1]?.[x - 1])));
   const mark = (x, y) => { if (has[y + 1]?.[x + 1] !== undefined) has[y + 1][x + 1] = true; };
-  if (state.entrance) {
-    const { x, y, side } = state.entrance;
+  for (const { x, y, side } of [state.entrance, ...state.exits].filter(Boolean)) {
     mark(x + { west: -1, east: 1 }[side] || x, y + { north: -1, south: 1 }[side] || y);
   }
+  for (const { kind, x, y, width, height } of state.things) if (MARKS[kind] && !(forPlayers && kind === 'number')) for (const square of squaresIn({ x: Math.floor(x), y: Math.floor(y), width: Math.ceil(x + width) - Math.floor(x), height: Math.ceil(y + height) - Math.floor(y) })) mark(...square);
   if (!forPlayers) for (const thing of state.things) if (thing.kind === 'label') mark(Math.floor(thing.x), Math.floor(thing.y));
   return has;
 }

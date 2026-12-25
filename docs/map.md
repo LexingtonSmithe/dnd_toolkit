@@ -6,13 +6,14 @@ Draws battle maps on a grid of 5 ft squares: rooms, walls, doors, windows, stair
 
 - **Toolbox**: choose a tool, then click or drag on the map. The line under the map says what each one does. Most tools take away what they put down, and Undo or Ctrl+Z goes back, even past **Generate** and **Blank map**. Redo or Ctrl+Y goes forward again.
 - **Generate** makes a dungeon, cave, town or forest. New maps match the shape of your window, until you choose a size under **Map size**.
-- **Move** drags rooms, objects, labels and room numbers. A selected room or object has squares to resize it by. Passages and doors follow a room while it is still in line with them.
+- **Move** drags rooms, objects, labels and markers. A selected room or object has squares to resize it by. Passages and doors follow a room while it is still in line with them.
+- **Markers** has the entrance, exits, arrows and numbers. There is one entrance and as many exits as you like, on outside walls. An arrow can go anywhere, and points the way it is dragged. Numbers go on any square, for rooms, clues or points of interest, with as many to a room as you want. Each is one more than the last, and taking one away moves the later ones down. A new map has one in each room to start with, and a room drawn by hand has none. Players don't see numbers, or anything in places hidden by a secret door.
 - **Zoom** with the slider above the map, the mouse wheel or a pinch. To move around, drag with the middle mouse button or two fingers, or with the left button or one finger when no tool is chosen. **Whole map** goes back to all of it.
 - **Save** keeps the map in this browser, in the list that **Open** shows. The map on the page is always kept too, so closing the page loses nothing but the undo history.
 - **Download** gives a map file, to open again with **Open**, or a PNG with squares of 70, 100 or 140 pixels for a virtual tabletop. Pictures have a margin of one square, so a grid still lines up.
 - **Print** fits the map on one A4 page, or prints it at an inch to a square over several.
 - **Copy link** copies a link with the whole map in it, after the `#`, so it isn't sent to the site. Opening one doesn't replace your own map until you change something, and undo goes back to it. Links to big maps can be too long for some chat apps.
-- **Player view** hides traps, labels, room numbers and secret doors, and whatever can only be reached by a secret door. Prints, pictures and links copied from it are the same. A map file always has everything.
+- **Player view** hides traps, labels, numbers and secret doors, and whatever can only be reached by a secret door. Prints, pictures and links copied from it are the same. A map file always has everything.
 - **Full screen** shows only the map, as the players see it, for a TV on the table. With the size of the screen in inches, which **Screen size** under Map size sets too, its squares are an inch across. A map that doesn't fit can be dragged about. `V` shows the GM's map, and `F` or Escape goes back.
 - **Title**: click it to type your own.
 - Shortcuts: `G` generate, `B` blank map, `S` save, `O` open, `C` copy link, `D` download, `P` print, `V` player view, `F` full screen, `M` dark or light mode. `R` turns an object, and `Delete` removes what is selected with Move.
@@ -79,6 +80,6 @@ Squares are counted from 0 at the top left. A step that doesn't fit the map does
 
 A link holds a map as its seed and changes, so a later version of the generator could draw it differently. **Download**, then **Map file**, keeps the finished map instead, as JSON, and **Open map file** brings it back, ready for more changes. Its `version` is 1. The file has `format` (`rapid-map`), `version`, an optional `title`, the squares in `rows`, and the rooms, walls, doors, stairs and slopes. `map-file.js` in `public/map/maps/` writes and checks it. If the format has to change, raise `VERSION` there and convert older files as they are opened.
 
-The map maker writes version 2, which has the `spaces` (rooms, passages and open ground), the `owner`, `ground` and `rough` of each square, and the `walls`, `opens` (gaps), `fittings` (doors and windows) and `things` on them. `map-file.js` in `public/map/toolbox/` checks it, and converts version 1 as it is opened. The generator can't open version 2.
+The map maker writes version 3, which has the `spaces` (rooms, passages and open ground), the `owner`, `ground` and `rough` of each square, and the `walls`, `opens` (gaps), `fittings` (doors and windows) and `things` on them. `map-file.js` in `public/map/toolbox/` checks it, and converts versions 1 and 2 as they are opened. In version 2, every room had a number of its own, and there were no markers but the way in. The generator can't open versions 2 or 3.
 
 A map opened in the generator is kept in that browser, the last 20 of them, so a link to one doesn't work anywhere else. Send the file as well.

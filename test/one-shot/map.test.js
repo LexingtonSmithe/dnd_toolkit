@@ -6,7 +6,7 @@ import { generateMap } from '../../public/map/maps/map.js';
 import { READY_MADE } from '../../public/one-shot/ready-made-maps.js';
 import { generatedMap, readText, readyMap } from '../../public/one-shot/shot-map.js';
 import { toSvg } from '../../public/map/toolbox/draw.js';
-import { layout } from '../../public/map/toolbox/floor.js';
+import { numbersOf } from '../../public/map/toolbox/floor.js';
 import { readLink, writeLink } from '../../public/map/toolbox/map-file.js';
 
 const draw = ({ state, look }) => toSvg(state, { fore: '#000', back: '#fff', ...look });
@@ -18,7 +18,7 @@ test('every setting has a map with rooms 1 to 5 and a way in, and there are none
     for (const map of maps) {
       const read = readText(JSON.stringify(map));
       assert.ok(read.title && read.state.entrance, id);
-      assert.deepEqual(layout(read.state).rooms.map(({ number }) => number), [1, 2, 3, 4, 5], id);
+      assert.deepEqual([...numbersOf(read.state).values()], [1, 2, 3, 4, 5], id);
       assert.doesNotMatch(draw(read), /NaN|undefined/, id);
     }
   }
@@ -51,9 +51,7 @@ test('older links with choices for the map generator still show that map', () =>
     const made = generateMap({ width: 40, height: 20, rooms: 6, environment, origin, seed: 'shot' });
     assert.equal(map.title, made.name);
     assert.equal(map.state.width, 40);
-    // Clearings are numbered with labels, as they aren't rooms.
-    const labels = map.state.things.filter(({ kind }) => kind === 'label');
-    assert.equal(layout(map.state).rooms.length + labels.length, made.rooms.length);
+    assert.equal(numbersOf(map.state).size, made.rooms.length);
     assert.doesNotMatch(draw(map), /NaN|undefined/);
   }
   assert.throws(() => generatedMap({ width: '4' }, 'shot'), (error) => error instanceof ParamError && 'width' in error.fields);

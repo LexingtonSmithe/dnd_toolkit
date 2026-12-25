@@ -1,8 +1,8 @@
 // What a map is and how it can be changed: rooms made by drawing and erasing floor, with walls that follow from it.
-//   A shape one square wide is a passage. It opens into whatever it is drawn through, and has no number.
+//   A shape one square wide is a passage. It opens into whatever it is drawn through.
 //   Any other shape is a room. It joins the rooms it overlaps. Rooms that only touch have a wall between them.
 //   Walls can also be added along the lines of the grid. One that closes off part of a room makes two rooms of it.
-//   Anything painted on rock is open ground. It has no number, and no walls but those of what stands on it.
+//   Anything painted on rock is open ground. It has no walls but those of what stands on it.
 //   Paint and rough walls belong to the squares, so a room can have some of each.
 import { inRound } from '../maps/map-lines.js';
 import { maxRooms, openMap } from '../maps/map.js';
@@ -12,6 +12,8 @@ export const OBJECTS = { pillar: [1, 1], rock: [1, 1], table: [1, 1], chair: [0.
 export const TRAPS = { spike: [1, 1], pit: [1, 1], ward: [1, 1], plate: [1, 1] };
 /** Both go down towards the bottom of the map until they are turned. */
 export const STEPS = { stairs: [1, 1], slope: [1, 1] };
+/** These can go anywhere on the map, even on rock. Numbers count up in the order they are in, so taking one away moves the later ones down. */
+export const MARKS = { arrow: [1, 1], number: [1, 1] };
 /** What is drawn first, and so is underneath. Traps, stairs and slopes are part of the floor, so objects can stand on them. */
 export const levelOf = ({ kind }) => (TRAPS[kind] || STEPS[kind] ? 0 : OBJECTS[kind] ? 1 : 2);
 
@@ -52,10 +54,11 @@ export const SCREENS = [32, 43, 50, 55, 65].map((inches) => {
  * `walls` are those added within one of them. `styles` has 'smooth' or 'rough' for each wall that was drawn as one or
  * the other. The rest take after the floor beside them. `fittings` are the doors and windows in walls,
  * each with the lines it goes along. `doors` and `windows` are all of those lines, and are worked out from them.
- * A space has a `label` once its number has been moved. `entrance` is a square, and the side of it that people come in by.
+ * `entrance` is a square, and the side of it that people come in by.
+ * `exits` are the same, for the ways out.
  */
 export const blank = (width = SIZE.width, height = SIZE.height) => ({
-  width, height, seed: 'blank', entrance: null, nextId: 1, spaces: {}, things: [], rounds: [],
+  width, height, seed: 'blank', entrance: null, exits: [], nextId: 1, spaces: {}, things: [], rounds: [],
   opens: new Set(), walls: new Set(), doors: new Set(), windows: new Set(), fittings: [], styles: {},
   owner: grid(width, height, 0), rough: grid(width, height, false), ground: grid(width, height, 'stone'),
 });
@@ -91,14 +94,16 @@ export function fromGenerator(file, { keepNumbers = false } = {}) {
   const outdoors = file.environment === 'outdoors';
   const state = { ...blank(width, height), seed: file.seed, entrance: file.entrance };
   const all = squaresIn({ x: 0, y: 0, width, height });
+  const spots = []; // where each number goes
   for (const { shape, squares, label } of file.rooms) {
-    // Clearings are part of the open ground, so a label stands in for their number.
+    // Clearings are part of the open ground.
     if (outdoors && shape !== 'building') {
-      state.things.push({ kind: 'label', text: String(file.rooms.findIndex((room) => room.squares === squares) + 1), x: label.x + 0.5, y: label.y + 0.5, id: state.nextId++ });
+      spots.push({ label });
       continue;
     }
     const id = state.nextId++;
-    state.spaces[id] = keepNumbers ? { label: { x: label.x, y: label.y } } : {};
+    state.spaces[id] = {};
+    spots.push({ id, label: keepNumbers ? label : null });
     const mine = squares.flatMap(([x, y, count]) => Array.from({ length: count }, (_, n) => [x + n, y]));
     for (const [x, y] of mine) state.owner[y][x] = id;
     if (shape === 'round' || shape === 'rounded') state.rounds.push({ ...boxOf(mine), shape });
@@ -140,7 +145,7 @@ export function fromGenerator(file, { keepNumbers = false } = {}) {
   for (const flight of file.stairs) step('stairs', flight, compass.indexOf(flight.direction) + (flight.leads === 'up' ? 2 : 0));
   for (const slope of file.slopes) step('slope', slope, compass.indexOf(slope.direction));
   if (keepNumbers) for (const [x, y] of all) if (STANDING[rows[y][x]]) state.things.push({ ...objectAt(STANDING[rows[y][x]], x + 0.5, y + 0.5), id: state.nextId++ });
-  return tidy(state);
+  return numbered(tidy(state), spots);
 }
 
 /** A map put together from somewhere else, without anything in it that doesn't follow the rules. */
@@ -150,7 +155,7 @@ export function tidy(state) {
 }
 
 export const at = (state, [x, y]) => state.owner[y]?.[x] ?? 0;
-/** 'rock', 'open', 'passage' or 'room', for the number of a space. */
+/** 'rock', 'open', 'passage' or 'room', for the id of a space. */
 const kindOf = (state, id) => (!id ? 'rock' : state.spaces[id].open ? 'open' : state.spaces[id].passage ? 'passage' : 'room');
 export const isOpenGround = (state, square) => kindOf(state, at(state, square)) === 'open';
 const isIndoors = (state, square) => ['passage', 'room'].includes(kindOf(state, at(state, square)));
@@ -196,14 +201,14 @@ export const styleOf = (state, line) => state.styles[line]
 const LAYERS = ['owner', 'rough', 'ground'];
 const LINES = ['opens', 'walls'];
 /** The new state, or the old one if they come to the same. */
-const changed = (before, state) => (['rounds', 'fittings', 'styles', 'spaces', 'entrance'].every((key) => JSON.stringify(before[key]) === JSON.stringify(state[key])) && LAYERS.every((key) => String(before[key]) === String(state[key]))
+const changed = (before, state) => (['rounds', 'fittings', 'styles', 'spaces', 'entrance', 'exits', 'things'].every((key) => JSON.stringify(before[key]) === JSON.stringify(state[key])) && LAYERS.every((key) => String(before[key]) === String(state[key]))
   && LINES.every((key) => before[key].size === state[key].size && [...before[key]].every((line) => state[key].has(line))) ? before : state);
 
 const squaresOf = (state, id) => squaresIn({ x: 0, y: 0, width: state.width, height: state.height }).filter((square) => at(state, square) === id);
 
 /** Works out again everything that follows from the floor, once some of it has changed. */
 function settle(state, before, isNew = false) {
-  // Parts of a room that have been cut off from each other become rooms of their own. The biggest keeps the number.
+  // Parts of a room that have been cut off from each other become rooms of their own.
   for (const id of Object.keys(state.spaces).map(Number)) {
     const left = new Set(squaresOf(state, id).map(String));
     const pieces = [];
@@ -217,8 +222,7 @@ function settle(state, before, isNew = false) {
     if (!pieces.length) delete state.spaces[id];
     for (const piece of pieces.slice(1)) {
       const next = state.nextId++;
-      const { label, ...space } = state.spaces[id];
-      state.spaces[next] = space;
+      state.spaces[next] = { ...state.spaces[id] };
       for (const [x, y] of piece) state.owner[y][x] = next;
     }
   }
@@ -238,8 +242,7 @@ function settle(state, before, isNew = false) {
   fit(state, (line) => isBarrier(state, line) && count(state, line) >= count(before, line));
   for (const line of Object.keys(state.styles)) if (!isAcross(state, line) || !isBarrier(state, line)) delete state.styles[line];
   if (state.entrance && !canEnter(state, entranceLine(state.entrance))) state.entrance = null;
-  // A number goes back to the middle if its square is no longer in the room.
-  for (const [id, { label }] of Object.entries(state.spaces)) if (label && at(state, [label.x, label.y]) !== Number(id)) delete state.spaces[id].label;
+  state.exits = state.exits.filter((exit) => canEnter(state, entranceLine(exit)));
   state.things = state.things.filter((thing) => thing.kind === 'label' || fits(state, thing));
   return isNew ? state : changed(before, state);
 }
@@ -258,7 +261,7 @@ export function drawFloor(before, wanted, { rough = false, shape = 'square', gro
   const passage = area.width === 1 || area.height === 1;
   const squares = squaresOfRound({ ...area, shape: passage ? 'square' : shape });
   const met = [...new Set(squares.map((square) => at(state, square)).filter(Boolean))].filter((id) => kindOf(state, id) === (passage ? 'passage' : 'room'));
-  // Rooms join the lowest number of those they overlap, so that numbers don't jump about.
+  // Rooms join the oldest of those they overlap.
   const id = met.length ? Math.min(...met) : state.nextId++;
   state.spaces[id] ??= passage ? { passage } : {};
   for (const [y, row] of state.owner.entries()) for (const [x, other] of row.entries()) if (met.includes(other)) state.owner[y][x] = id;
@@ -375,7 +378,7 @@ export function eraseFloor(before, wanted) {
     state.rough[y][x] = false;
     state.ground[y][x] = 'stone';
   }
-  state.things = state.things.filter((thing) => thing.kind !== 'label' || !covers(thing.x, thing.y));
+  state.things = state.things.filter((thing) => (thing.kind !== 'label' && !MARKS[thing.kind]) || !covers(...middleOf(thing)));
   return settle(state, before);
 }
 
@@ -426,9 +429,12 @@ export function changeOpening(before, lines, kind) {
 
 const covered = ({ x, y, width, height }) => squaresIn({ x: Math.floor(x), y: Math.floor(y), width: Math.ceil(x + width) - Math.floor(x), height: Math.ceil(y + height) - Math.floor(y) });
 
-/** Objects can stand anywhere on the floor, clear of the walls and each other. The same goes for traps. */
+const middleOf = ({ x, y, width = 0, height = 0 }) => [x + width / 2, y + height / 2];
+
+/** Objects can stand anywhere on the floor, clear of the walls and each other. The same goes for traps. Markers only have to be on the map. */
 export function fits(state, thing) {
   const squares = covered(thing);
+  if (MARKS[thing.kind]) return thing.x >= 0 && thing.y >= 0 && thing.x + thing.width <= state.width && thing.y + thing.height <= state.height;
   if (!squares.every((square) => at(state, square))) return false;
   const under = new Set(squares.map(String));
   if (squares.some((square) => beside(square).some((to) => under.has(String(to)) && isBarrier(state, lineOf(square, to))))) return false;
@@ -436,23 +442,29 @@ export function fits(state, thing) {
     && thing.x < other.x + other.width && other.x < thing.x + thing.width && thing.y < other.y + other.height && other.y < thing.y + thing.height);
 }
 
-/** The nearest place that something of a kind can start. Stairs and slopes fill whole squares, and the rest go on halves. */
-export const snap = (kind, n) => (STEPS[kind] ? Math.round(n) : Math.round(n * 2) / 2);
+/** The nearest place that something of a kind can start. Stairs, slopes and numbers fill whole squares, and the rest go on halves. */
+export const snap = (kind, n) => (STEPS[kind] || kind === 'number' ? Math.round(n) : Math.round(n * 2) / 2);
 
 /** An object of some kind with its middle near a point. */
 export function objectAt(kind, px, py) {
-  const [width, height] = OBJECTS[kind] ?? TRAPS[kind] ?? STEPS[kind];
-  return { kind, x: snap(kind, px - width / 2), y: snap(kind, py - height / 2), width, height };
+  const [width, height] = OBJECTS[kind] ?? TRAPS[kind] ?? STEPS[kind] ?? MARKS[kind];
+  return { kind, x: snap(kind, px - width / 2), y: snap(kind, py - height / 2), width, height, ...(kind === 'arrow' && { turn: 3 }) };
 }
 
-/** An object stretched over every half square between two points. Stairs and slopes go down the way they are dragged. */
+/** An object stretched over every half square between two points. Stairs and slopes go down the way they are dragged, and arrows point that way. */
 export function objectOver(kind, [ax, ay], [bx, by]) {
+  if (kind === 'number') return objectAt(kind, bx, by); // always the same size
   const size = STEPS[kind] ? 1 : 0.5;
   const span = (a, b) => [Math.floor(Math.min(a, b) / size) * size, (Math.floor(Math.max(a, b) / size) + 1) * size];
   const [[x, right], [y, bottom]] = [span(ax, bx), span(ay, by)];
   const area = { kind, x, y, width: right - x, height: bottom - y };
-  if (!STEPS[kind]) return area;
-  return { ...area, turn: Math.abs(bx - ax) > Math.abs(by - ay) ? (bx > ax ? 3 : 1) : (by < ay ? 2 : 0) };
+  if (!STEPS[kind] && !MARKS[kind]) return area;
+  const isAcross = Math.abs(bx - ax) > Math.abs(by - ay);
+  const turn = isAcross ? (bx > ax ? 3 : 1) : (by < ay ? 2 : 0);
+  if (STEPS[kind]) return { ...area, turn };
+  // An arrow is as long as the drag, but always as wide.
+  const start = objectAt(kind, ax, ay);
+  return { ...area, ...(isAcross ? { y: start.y, height: start.height } : { x: start.x, width: start.width }), turn };
 }
 
 export function addThing(before, thing) {
@@ -495,7 +507,7 @@ export function resize(before, width, height) {
       cut.ground[y][x] = 'stone';
     }
   }
-  cut.things = cut.things.filter(({ kind, x, y }) => kind !== 'label' || (x <= width && y <= height));
+  cut.things = cut.things.filter(({ kind, x, y, width: across = 0, height: down = 0 }) => (kind !== 'label' && !MARKS[kind]) || (x + across <= width && y + down <= height));
   const state = structuredClone(settle(cut, before));
   const fitted = (rows, value) => grid(width, height, value).map((row, y) => row.map((other, x) => rows[y]?.[x] ?? other));
   return { ...state, width, height, owner: fitted(state.owner, 0), rough: fitted(state.rough, false), ground: fitted(state.ground, 'stone') };
@@ -509,15 +521,56 @@ export const canEnter = (state, line) => floors(state, keyOf(line)).filter(Boole
 const OUTWARDS = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] };
 export const entranceLine = ({ x, y, side }) => ({ x: x + (side === 'east' ? 1 : 0), y: y + (side === 'south' ? 1 : 0), side: ['west', 'east'].includes(side) ? 'west' : 'north' });
 
-/** Moves the way in to a line, or takes it away if it is there already. */
+const isOn = (line) => (way) => Boolean(way) && keyOf(entranceLine(way)) === keyOf(line);
+/** The entrance or exit on a line, as the `kind` says. */
+export const wayOn = (state, kind, line) => (kind === 'exit' ? state.exits : [state.entrance]).find(isOn(line)) ?? null;
+
+/** Moves the way in to a line, or takes it away if it is there already. It takes the place of an exit. */
 export function changeEntrance(before, line) {
   if (!canEnter(before, line)) return before;
-  if (before.entrance && keyOf(entranceLine(before.entrance)) === keyOf(line)) return { ...structuredClone(before), entrance: null };
+  const entrance = wayOn(before, 'entrance', line) ? null : wayAt(before, line);
+  return { ...structuredClone(before), entrance, exits: before.exits.filter((exit) => !isOn(line)(exit)) };
+}
+
+/** Adds an exit on a line, or takes it away if there is one already. `from` is the line of one that is being moved there. */
+export function changeExit(before, line, from = null) {
+  if (!canEnter(before, line)) return before;
+  const exits = before.exits.filter((exit) => !isOn(line)(exit) && !(from && isOn(from)(exit)));
+  if (!wayOn(before, 'exit', line)) exits.push(wayAt(before, line));
+  return { ...structuredClone(before), entrance: isOn(line)(before.entrance) ? null : before.entrance, exits };
+}
+
+/** The square by a line that can be entered, and the side of it that the line is on. */
+function wayAt(before, line) {
   const [first, second] = pairOf(line);
   const isFirst = Boolean(at(before, first)); // the square to the left or above
   const [x, y] = isFirst ? first : second;
   const side = line.side === 'west' ? (isFirst ? 'east' : 'west') : (isFirst ? 'south' : 'north');
-  return { ...structuredClone(before), entrance: { x, y, side } };
+  return { x, y, side };
+}
+
+// ---------- Numbers ----------
+
+/** What each number says, by its id. */
+export const numbersOf = (state) => new Map(state.things.filter(({ kind }) => kind === 'number').map(({ id }, i) => [id, i + 1]));
+
+/** Adds a number for each of some rooms, in order. Each goes on its `label`, or if there isn't one, on the free square nearest the middle of the room. */
+export function numbered(before, spots) {
+  const state = structuredClone(before);
+  const taken = new Set(before.things.filter(({ kind }) => kind !== 'label').flatMap(covered).map(String));
+  const middle = (id) => {
+    const squares = squaresOf(before, id);
+    const box = boxOf(squares);
+    const far = ([x, y]) => Math.hypot(x - box.x - (box.width - 1) / 2, y - box.y - (box.height - 1) / 2);
+    const free = squares.filter((square) => !taken.has(String(square)));
+    return (free.length ? free : squares).reduce((best, square) => (far(square) < far(best) ? square : best));
+  };
+  for (const { id, label } of spots) {
+    if (!label && !before.spaces[id]) continue;
+    const [x, y] = label ? [label.x, label.y] : middle(id);
+    state.things.push({ ...objectAt('number', x + 0.5, y + 0.5), turn: 0, id: state.nextId++ });
+  }
+  return state;
 }
 
 // ---------- Moving and resizing rooms ----------
@@ -530,14 +583,6 @@ export const isPassage = (state, id) => Boolean(state.spaces[id]?.passage);
 export const edgeOf = (state, id) => squaresOf(state, id).flatMap(([x, y]) => Object.values(OUTWARDS)
   .filter(([dx, dy]) => at(state, [x + dx, y + dy]) !== id)
   .map((out) => ({ ...readLine(lineOf([x, y], [x + out[0], y + out[1]])), square: [x, y], out })));
-
-/** Moves the number of a room to another of its squares. */
-export function moveNumber(before, id, [x, y]) {
-  if (at(before, [x, y]) !== id) return before;
-  const state = structuredClone(before);
-  state.spaces[id].label = { x, y };
-  return state;
-}
 
 /** The box of a room that can be resized, and whether it is round. Null for one with any other shape. */
 export function boxOfRoom(state, id) {
@@ -560,7 +605,7 @@ export function moveRoom(before, id, dx, dy) {
   const isMine = (square) => at(before, square) === id;
   return place(before, id, {
     squares: squaresOf(before, id).map((from) => ({ from, to: [from[0] + dx, from[1] + dy] })),
-    rounds: roundsOf(before, id).map(shift), line: shift, inner: shift, label: shift,
+    rounds: roundsOf(before, id).map(shift), line: shift, inner: shift,
     thing: (thing) => ((thing.kind === 'label' ? isMine([Math.floor(thing.x), Math.floor(thing.y)]) : covered(thing).every(isMine)) ? shift(thing) : thing),
   });
 }
@@ -588,18 +633,18 @@ export function resizeRoom(before, id, { x, y, width, height }) {
       x: line.x + (dx < 0 ? x - old.x : dx > 0 ? x + width - old.x - old.width : 0),
       y: line.y + (dy < 0 ? y - old.y : dy > 0 ? y + height - old.y - old.height : 0),
     }),
-    inner: same, label: same, thing: same,
+    inner: same, thing: same,
   });
 }
 
-export const removeRoom = (before, id) => place(before, id, { squares: [], rounds: [], line: (line) => line, inner: (line) => line, label: (label) => label, thing: (thing) => thing });
+export const removeRoom = (before, id) => place(before, id, { squares: [], rounds: [], line: (line) => line, inner: (line) => line, thing: (thing) => thing });
 
 /**
  * Puts a room down somewhere else. `squares` say where each comes from, and the rest say where everything on it goes.
  * It can cover open ground and passages, but not other rooms. Passages that led to it are made longer to reach it, if it is still in line.
  * It does nothing if there is no space, or if that would leave an object with nowhere to stand.
  */
-function place(before, id, { squares, rounds, line: moveLine, inner, label, thing }) {
+function place(before, id, { squares, rounds, line: moveLine, inner, thing }) {
   const canCover = (other) => !other || other === id || kindOf(before, other) === 'open' || (kindOf(before, id) === 'room' && kindOf(before, other) === 'passage');
   if (!squares.every(({ to: [x, y] }) => x > 0 && y > 0 && x < before.width - 1 && y < before.height - 1 && canCover(at(before, [x, y])))) return before;
   const state = structuredClone(before);
@@ -662,14 +707,18 @@ function place(before, id, { squares, rounds, line: moveLine, inner, label, thin
   state.fittings = [...before.fittings.filter(({ lines }) => !lines.some((key) => moved.has(key) || taken.has(key))), ...going];
   for (const key of taken) state.opens.delete(key);
 
-  if (state.spaces[id].label) state.spaces[id].label = label(state.spaces[id].label);
   state.things = state.things.map(thing);
-  const door = before.entrance && moved.get(keyOf(entranceLine(before.entrance)));
-  if (door && at(before, [before.entrance.x, before.entrance.y]) === id) {
-    const [dx, dy] = OUTWARDS[before.entrance.side];
+  // A room that is taken away takes its markers with it.
+  if (!squares.length) state.things = state.things.filter((one) => !MARKS[one.kind] || !covered(one).every((square) => at(before, square) === id));
+  const follow = (way) => {
+    const door = moved.get(keyOf(entranceLine(way)));
+    if (!door || at(before, [way.x, way.y]) !== id) return way;
+    const [dx, dy] = OUTWARDS[way.side];
     const line = readLine(door);
-    state.entrance = { ...before.entrance, x: line.x - (dx > 0 ? 1 : 0), y: line.y - (dy > 0 ? 1 : 0) };
-  }
+    return { ...way, x: line.x - (dx > 0 ? 1 : 0), y: line.y - (dy > 0 ? 1 : 0) };
+  };
+  state.entrance = before.entrance && follow(before.entrance);
+  state.exits = before.exits.map(follow);
   fit(state);
   const next = settle(state, structuredClone(state), true);
   return squares.length && next.things.length !== before.things.length ? before : changed(before, next);
@@ -725,7 +774,7 @@ export function withoutSecrets(before) {
   const state = structuredClone(before);
   const hidden = hiddenSpaces(state);
   state.fittings = state.fittings.filter(({ kind }) => kind !== 'secret');
-  state.things = state.things.filter(({ kind, x, y }) => kind !== 'label' || !hidden.has(at(state, [Math.floor(x), Math.floor(y)])));
+  state.things = state.things.filter((thing) => (thing.kind !== 'label' && !MARKS[thing.kind]) || !hidden.has(at(state, middleOf(thing).map(Math.floor))));
   for (const [x, y] of squaresIn({ x: 0, y: 0, width: state.width, height: state.height })) if (hidden.has(state.owner[y][x])) {
     state.owner[y][x] = 0;
     state.rough[y][x] = false;
@@ -736,18 +785,12 @@ export function withoutSecrets(before) {
 
 // ---------- For drawing ----------
 
-/** The rooms, with where their numbers go, and every wall, door and window. */
+/** The rooms, and every wall, door and window. */
 export function layout(state) {
-  const taken = new Set(state.things.filter((thing) => thing.kind !== 'label').flatMap(covered).map(String));
   const rooms = [];
   for (const [id, space] of Object.entries(state.spaces)) {
     if (space.passage || space.open) continue;
-    const squares = squaresOf(state, Number(id));
-    const box = boxOf(squares);
-    const far = ([x, y]) => Math.hypot(x - box.x - (box.width - 1) / 2, y - box.y - (box.height - 1) / 2);
-    const free = squares.filter((square) => !taken.has(String(square)));
-    const [x, y] = (free.length ? free : squares).reduce((best, square) => (far(square) < far(best) ? square : best));
-    rooms.push({ id: Number(id), number: rooms.length + 1, ...box, label: space.label ?? { x, y } });
+    rooms.push({ id: Number(id), ...boxOf(squaresOf(state, Number(id))) });
   }
   const fitted = (line) => state.doors.has(line) || state.windows.has(line);
   const walls = [...borders(state).filter((line) => !state.opens.has(line)), ...state.walls].filter((line) => !fitted(line)).map(readLine);

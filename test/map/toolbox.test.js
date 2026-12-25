@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openMap } from '../../public/map/maps/map.js';
 import { forPlayersOnly, toSvg } from '../../public/map/toolbox/draw.js';
-import { addThing, at, blank, boxOfRoom, canEnter, changeEntrance, changeOpening, drawFloor, entranceLine, eraseFloor, fill, fits, generated, GROUNDS, layout, moveNumber, moveRoom, objectAt, resizeRoom, roomAt, SCREENS, SIZE, sizeFor, stretch } from '../../public/map/toolbox/floor.js';
+import { addThing, at, blank, boxOfRoom, canEnter, changeEntrance, changeExit, changeOpening, changeThing, drawFloor, entranceLine, eraseFloor, fill, fits, generated, GROUNDS, layout, moveRoom, numbersOf, objectAt, objectOver, removeRoom, removeThing, resizeRoom, roomAt, SCREENS, SIZE, sizeFor, stretch } from '../../public/map/toolbox/floor.js';
 import { isLink, MapFileError, readLink, readMapText, writeLink, writeMap } from '../../public/map/toolbox/map-file.js';
 import { printed, sheetsOf } from '../../public/map/toolbox/paper.js';
 
@@ -22,7 +22,6 @@ function pair() {
 /** Whether a map follows its own rules. */
 function sound(state) {
   for (const thing of state.things) if (thing.kind !== 'label') assert.ok(fits(state, thing));
-  for (const { id, label } of layout(state).rooms) assert.equal(at(state, [label.x, label.y]), id);
   if (state.entrance) assert.ok(canEnter(state, entranceLine(state.entrance)));
   assert.doesNotMatch(toSvg(state, INK), /NaN|undefined|Infinity|\$\{/);
 }
@@ -42,11 +41,11 @@ test('passages and doors follow a room that is moved', () => {
 test('what is in a room goes with it', () => {
   const { state, room } = pair();
   let full = addThing(addThing(state, objectAt('table', 17.5, 7.5)), { kind: 'label', text: 'Hall', x: 16, y: 6 });
-  full = changeEntrance(moveNumber(full, room, [19, 9]), line(20, 6, 'west'));
+  full = changeEntrance(addThing(full, objectAt('number', 19.5, 9.5)), line(20, 6, 'west'));
   assert.deepEqual(full.entrance, { x: 19, y: 6, side: 'east' });
   const moved = moveRoom(full, room, 2, 2);
   sound(moved);
-  assert.deepEqual([moved.things.map(({ x }) => x), moved.entrance, layout(moved).rooms[1].label], [[19, 18], { x: 21, y: 8, side: 'east' }, { x: 21, y: 11 }]);
+  assert.deepEqual([moved.things.map(({ x }) => x), moved.entrance], [[19, 18, 21], { x: 21, y: 8, side: 'east' }]);
 });
 
 test('rooms can be resized, unless something is in the way', () => {
@@ -72,20 +71,79 @@ test('a room moved off open ground leaves open ground behind', () => {
   assert.ok(moved.owner.flat().every(Boolean) && moved.ground[6][5] === 'grass');
 });
 
-test('the way in goes on an outside wall, and room numbers stay in their rooms', () => {
-  const { state, room } = pair();
+test('the way in goes on an outside wall', () => {
+  const { state } = pair();
   const added = changeEntrance(state, line(20, 6, 'west'));
   assert.equal(changeEntrance(added, line(20, 6, 'west')).entrance, null);
   assert.equal(changeEntrance(added, line(17, 6, 'west')), added);
   assert.equal(drawFloor(added, box(20, 5, 4, 4)).entrance, null);
-  assert.equal(moveNumber(state, room, [3, 6]), state);
-  const numbered = moveNumber(state, room, [19, 9]);
-  sound(eraseFloor(numbered, box(19, 9, 1, 1)));
+});
+
+test('there can be exits as well as the entrance, and arrows anywhere', () => {
+  const { state, room } = pair();
+  const [east, north, west] = [line(20, 6, 'west'), line(16, 5, 'north'), line(2, 6, 'west')];
+  const both = changeExit(changeExit(changeEntrance(state, west), east), north);
+  sound(both);
+  assert.deepEqual([both.entrance.side, both.exits], ['west', [{ x: 19, y: 6, side: 'east' }, { x: 16, y: 5, side: 'north' }]]);
+  const svg = toSvg(both, INK);
+  assert.deepEqual([svg.split('data-exit').length, svg.split('data-entrance').length], [3, 2]);
+  assert.equal(changeExit(both, east).exits.length, 1, 'a second click takes it away');
+  assert.deepEqual(changeExit(both, line(20, 8, 'west'), east).exits.map(({ y }) => y), [5, 8], 'one can be moved');
+  const swapped = changeEntrance(both, east);
+  assert.deepEqual([swapped.entrance.side, swapped.exits.length], ['east', 1]);
+  assert.equal(changeExit(both, west).entrance, null);
+  assert.equal(changeExit(both, line(17, 6, 'west')), both, 'not in the middle of a room');
+  assert.deepEqual(moveRoom(both, room, 2, 1).exits, [{ x: 21, y: 7, side: 'east' }, { x: 18, y: 6, side: 'north' }]);
+  assert.deepEqual(removeRoom(both, room).exits, []);
+
+  const arrow = objectOver('arrow', [24.5, 12.5], [27.5, 12.6]);
+  assert.deepEqual([arrow.turn, arrow.height], [3, 1]);
+  const full = addThing(both, arrow); // on rock
+  assert.equal(full.things.length, 1);
+  sound(full);
+  assert.equal(addThing(both, { ...arrow, x: 29 }), both, 'off the map');
+  assert.equal(eraseFloor(full, box(24, 12, 5, 2)).things.length, 0);
+  const text = writeMap(full, { look });
+  const back = readMapText(text).state;
+  assert.deepEqual([back.exits, back.things], [full.exits, full.things]);
+  for (const exits of [[both.entrance], [{ x: 99, y: 1, side: 'west' }], 'no', [null]]) assert.throws(() => readMapText(JSON.stringify({ ...JSON.parse(text), exits })), MapFileError);
+});
+
+test('numbers go on any square, and count up in the order they were put down', () => {
+  const { state, room } = pair();
+  assert.equal(numbersOf(state).size, 0, 'rooms have none of their own');
+  let full = state;
+  for (const [x, y] of [[16.2, 6.9], [17.5, 6.5], [3.5, 6.5], [25.5, 15.5]]) full = addThing(full, objectAt('number', x, y)); // the last is on rock
+  sound(full);
+  assert.deepEqual([full.things[0].x, full.things[0].y], [16, 6]);
+  const ids = full.things.map(({ id }) => id);
+  assert.deepEqual([...numbersOf(full)], ids.map((id, i) => [id, i + 1]));
+  assert.deepEqual([...numbersOf(removeThing(full, ids[1]))], [[ids[0], 1], [ids[2], 2], [ids[3], 3]], 'the later ones move down');
+  assert.deepEqual([...numbersOf(changeThing(full, ids[0], { x: 5, y: 8 }))], [...numbersOf(full)], 'moving one changes nothing');
+  assert.deepEqual([...numbersOf(removeRoom(full, room)).keys()], ids.slice(2), 'a room takes its numbers with it');
+  assert.deepEqual([...numbersOf(eraseFloor(full, box(25, 15, 1, 1))).keys()], ids.slice(0, 3));
+  assert.deepEqual(readMapText(writeMap(full, { look })).state.things, full.things.map((thing) => ({ ...thing, turn: 0 })));
+  assert.equal(forPlayersOnly(full).things.length, 0);
+  assert.deepEqual(['1', '2', '3', '4', '5'].map((n) => toSvg(full, INK).includes(`>${n}</text>`)), [true, true, true, true, false]);
+  assert.doesNotMatch(toSvg(full, { ...INK, forPlayers: true }), /<text/);
+});
+
+test('files from when every room had a number of its own keep them, as markers', () => {
+  const { state, room } = pair();
+  const old = { ...JSON.parse(writeMap(addThing(state, objectAt('table', 4.5, 7.5)), { look })), version: 2 };
+  old.spaces.find(({ id }) => id === room).label = { x: 19, y: 9 };
+  const { state: opened } = readMapText(JSON.stringify(old));
+  sound(opened);
+  const numbers = opened.things.filter(({ kind }) => kind === 'number');
+  assert.equal(numbers.length, 2);
+  assert.notDeepEqual([numbers[0].x, numbers[0].y], [4, 7], 'not under the table in the middle');
+  assert.deepEqual([numbers[1].x, numbers[1].y], [19, 9]);
+  assert.deepEqual(readMapText(writeMap(opened, { look })).state.things, opened.things, 'and only get them once');
 });
 
 test('a map comes back from its file as it was', () => {
-  const { state, room } = pair();
-  const full = changeEntrance(moveNumber(addThing(addThing(state, objectAt('chair', 17, 7)), { kind: 'label', text: '<b>"&\'', x: 3, y: 6 }), room, [19, 9]), line(20, 6, 'west'));
+  const { state } = pair();
+  const full = changeEntrance(addThing(addThing(addThing(state, objectAt('chair', 17, 7)), { kind: 'label', text: '<b>"&\'', x: 3, y: 6 }), objectAt('number', 19.5, 9.5)), line(20, 6, 'west'));
   const text = writeMap(full, { title: 'Test', look });
   const back = readMapText(text);
   assert.deepEqual([back.title, back.look], ['Test', look]);
@@ -108,6 +166,7 @@ test('the generator’s files open too, whatever kind of map they hold', () => {
   for (const environment of ['indoors', 'outdoors']) for (const origin of ['natural', 'construct']) for (let i = 0; i < 6; i++) {
     const { state } = readMapText(JSON.stringify(openMap({ seed: `t${i}`, width: 36, height: 26, rooms: 5, environment, origin }).save()));
     sound(state);
+    assert.equal(numbersOf(state).size, 5);
     if (environment === 'indoors' || origin === 'construct') assert.equal(layout(state).rooms.length, 5);
   }
 });
@@ -140,15 +199,15 @@ test('a damaged file is refused, or opens as a sound map', () => {
   };
   damage(good);
   assert.ok(refused > 500);
-  for (const text of ['', 'null', '[]', '{}', '{"format":"rapid-map"}', '{"format":"rapid-map","version":3}']) assert.throws(() => readMapText(text), MapFileError);
+  for (const text of ['', 'null', '[]', '{}', '{"format":"rapid-map"}', '{"format":"rapid-map","version":4}']) assert.throws(() => readMapText(text), MapFileError);
 });
 
-test('players don’t see traps, labels or room numbers', () => {
+test('players don’t see traps, labels or numbers', () => {
   const { state } = pair();
   const full = addThing(addThing(addThing(state, objectAt('pit', 4, 7)), objectAt('table', 17, 7)), { kind: 'label', text: 'Hall', x: 16, y: 6 });
   const count = (svg, name) => svg.split(name).length - 1;
-  assert.deepEqual(['data-id', 'data-room', 'Hall'].map((name) => count(toSvg(full, INK), name)), [3, 2, 1]);
-  assert.deepEqual(['data-id', 'data-room', 'Hall'].map((name) => count(toSvg(full, { ...INK, forPlayers: true }), name)), [1, 0, 0]);
+  assert.deepEqual(['data-id', 'Hall'].map((name) => count(toSvg(full, INK), name)), [3, 1]);
+  assert.deepEqual(['data-id', 'Hall'].map((name) => count(toSvg(full, { ...INK, forPlayers: true }), name)), [1, 0]);
 });
 
 test('full-size sheets cover every square of floor once', () => {

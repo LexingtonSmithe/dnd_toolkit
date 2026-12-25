@@ -5,7 +5,7 @@ import { forPlayersOnly, PATTERNS, REACH, toSvg } from './draw.js';
 import { FILE_MOST, isLink, LABEL_MOST, MapFileError, readLink, readMapText, TITLE_MOST, writeLink, writeMap } from './map-file.js';
 import { pictureOf, printed } from './paper.js';
 import { drawThing } from './things.js';
-import { addThing, at, blank, boxOfRoom, canEnter, canOpen, changeEntrance, changeOpening, changeThing, changeWalls, DOORS, drawFloor, edgeOf, entranceLine, eraseFloor, fill, fits, fittingOn, generated, GROUNDS, isBarrier, isPassage, keyOf, linesAlong, moveNumber, moveRoom, objectAt, objectOver, OBJECTS, paint, readLine, removeRoom, removeThing, resize, resizeRoom, roomAt, runAlong, SCREENS, SIZE, sizeFor, snap, squaresIn, STEPS, stretch, TRAPS, turnThing } from './floor.js';
+import { addThing, at, blank, boxOfRoom, canEnter, canOpen, changeEntrance, changeExit, changeOpening, changeThing, changeWalls, DOORS, drawFloor, edgeOf, eraseFloor, fill, fits, fittingOn, generated, GROUNDS, isBarrier, isPassage, keyOf, linesAlong, MARKS, moveRoom, objectAt, objectOver, OBJECTS, paint, readLine, removeRoom, removeThing, resize, resizeRoom, roomAt, runAlong, SCREENS, SIZE, sizeFor, snap, squaresIn, STEPS, stretch, TRAPS, turnThing, wayOn } from './floor.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 20; // units to a square, with a margin of one square, as draw.js draws it
@@ -22,8 +22,8 @@ const TOOLS = {
   object: { name: 'Object', hint: 'Click where the object goes, or drag to make it any size. Drag one that is there to move it, or click it to take it away or change it to another type. R turns the one under the mouse.', options: { object: ['Object', Object.keys(OBJECTS)], facing: ['Chair faces', ['up', 'right', 'down', 'left']] } },
   trap: { name: 'Trap', hint: 'Click where the trap goes, or drag to make it any size. Drag one that is there to move it, or click it to take it away or change it to another type. Objects can stand on traps.', options: { trap: ['Trap', Object.keys(TRAPS)] } },
   label: { name: 'Label', hint: 'Type a name, then click where it goes. Drag a label to move it, or click it to take it away.' },
-  entrance: { name: 'Entrance', hint: 'Click the outside of a wall for the way in, or drag the arrow along to another. Click the arrow to take it away.' },
-  select: { name: 'Move', hint: 'Drag a room, an object, a room’s number or a label to move it. Click a room or object, then drag a square at its corner or side to resize it. R turns the selected object, and Delete removes what is selected.' },
+  marker: { name: 'Markers', hint: 'Click the outside of a wall for the entrance or an exit, or drag one that is there to another wall. An arrow can go anywhere: click, or drag the way it points. R turns the one under the mouse. Numbers can go anywhere too, for rooms, clues or whatever you like. Each is one more than the last, and players don’t see them. Click a marker to take it away, which moves the later numbers down.', options: { marker: ['Marker', ['entrance', 'exit', ...Object.keys(MARKS)]] } },
+  select: { name: 'Move', hint: 'Drag a room, an object, a marker or a label to move it. Click a room or object, then drag a square at its corner or side to resize it. R turns the selected object, and Delete removes what is selected.' },
   erase: { name: 'Erase', hint: 'Drag over floor to take it away.' },
   background: { name: 'Background', hint: 'Choose a pattern for the rock, and set how far it and the shadow reach from the walls. At the far right, they fill all the rock.', options: { pattern: ['Background type', Object.keys(PATTERNS)] }, sliders: { background: 'Background distance', shadow: 'Shadow distance' } },
   size: { name: 'Map size', hint: `From ${SIZE.least} to ${SIZE.most} squares each way. The right and bottom edges move, and anything past them is cut off. New maps match the shape of your window, until you choose a size. Pick a screen size to fill a widescreen TV with 1 inch squares.`, hasScreens: true, options: { newSize: ['New maps', NEW_SIZES] }, sizes: { width: 'Width (squares)', height: 'Height (squares)' } },
@@ -31,7 +31,7 @@ const TOOLS = {
 /** The way a chair faces, for each quarter turn. */
 const FACINGS = ['down', 'left', 'up', 'right'];
 /** What is chosen for each tool, which it keeps while others are in use. */
-const chosen = { newSize: NEW_SIZES.includes(recall(NEW_SIZE_KEY)) ? recall(NEW_SIZE_KEY) : 'match window', pattern: 'crosshatch', wall: 'smooth', steps: 'stairs', door: 'door', shape: 'square', walls: 'smooth', floor: 'stone', ground: 'grass', brush: 'squares', object: 'pillar', facing: 'down', trap: 'spike' };
+const chosen = { newSize: NEW_SIZES.includes(recall(NEW_SIZE_KEY)) ? recall(NEW_SIZE_KEY) : 'match window', pattern: 'crosshatch', wall: 'smooth', steps: 'stairs', marker: 'entrance', door: 'door', shape: 'square', walls: 'smooth', floor: 'stone', ground: 'grass', brush: 'squares', object: 'pillar', facing: 'down', trap: 'spike' };
 /** How far the background and shadow reach, which stays the same from one new map to the next. */
 const reach = { background: REACH.background, shadow: REACH.shadow };
 const holder = document.getElementById('map');
@@ -42,7 +42,7 @@ let future = []; // what has been undone, with the latest last
 let isVisiting = false; // whether this is a map from a link, with no changes made to it yet
 let tool = null; // none, until one is picked
 let selected = null; // the id of an object, label or room, which never share one
-let drag = null; // { from, latest, and what is being dragged: thing, room, number, handle, area, lines or squares }
+let drag = null; // { from, latest, and what is being dragged: thing, room, handle, area, lines or squares }
 let title = ''; // typed by hand
 let savedAs = null; // the id of the saved map that this is, if any
 let forPlayers = false; // whether what is secret is hidden
@@ -84,13 +84,13 @@ const perInch = () => (document.fullscreenElement ? Math.hypot(innerWidth, inner
 function aim(shown = state) {
   const { clientWidth: across, clientHeight: down } = holder;
   if (!across || !down) return;
-  // Only a side that people come in by needs its margin, for the arrow. Full screen leaves them all out, so that a map
+  // Only a side that people come in or go out by needs its margin, for the arrow. Full screen leaves them all out, so that a map
   // made to fit a screen fills it. This is by the map as it was before a drag, or it would shift under the mouse.
-  const way = state.entrance;
-  const spare = (side, isEdge) => (isFull ? S : way?.side === side && isEdge ? 0 : S * 0.75);
-  const [left, top] = [spare('west', way?.x === 0), spare('north', way?.y === 0)];
-  const width = (shown.width + 2) * S - left - spare('east', way?.x === state.width - 1);
-  const height = (shown.height + 2) * S - top - spare('south', way?.y === state.height - 1);
+  const ways = [state.entrance, ...state.exits].filter(Boolean);
+  const spare = (side, isEdge) => (isFull ? S : ways.some((way) => way.side === side && isEdge(way)) ? 0 : S * 0.75);
+  const [left, top] = [spare('west', ({ x }) => x === 0), spare('north', ({ y }) => y === 0)];
+  const width = (shown.width + 2) * S - left - spare('east', ({ x }) => x === state.width - 1);
+  const height = (shown.height + 2) * S - top - spare('south', ({ y }) => y === state.height - 1);
   const whole = Math.min(across / width, down / height);
   if (isFull && isTrueSize) camera.zoom = perInch() / S / whole;
   camera.scale = whole * camera.zoom;
@@ -251,7 +251,7 @@ function handles({ x, y, width, height }, all) {
 function markSelected(shown, svg) {
   const thing = shown.things.find(({ id }) => id === selected);
   if (thing?.kind === 'label') svg.append(outlineOf(svg.querySelector(`[data-id="${thing.id}"]`)));
-  else if (thing) svg.append(outline(thing), ...handles(thing, false));
+  else if (thing) svg.append(outline(thing), ...(thing.kind === 'number' ? [] : handles(thing, false)));
   else if (shown.spaces[selected]) {
     const edge = stroke(edgeOf(shown, selected));
     edge.setAttribute('class', 'aim edge');
@@ -281,7 +281,7 @@ function mark(shown = state) {
         svg.append(outline(line.side === 'west' ? { x: x - 0.3, y, width: 0.6, height: lines.length } : { x, y: y - 0.3, width: lines.length, height: 0.6 }));
       } else if (line) svg.append(stroke([line]));
     }
-    if (tool === 'entrance') {
+    if (isWay()) {
       const line = wayInNear(hover);
       if (line) svg.append(stroke([line]));
     }
@@ -300,7 +300,9 @@ function mark(shown = state) {
   }
 }
 
-const isPlacing = () => ['object', 'trap', 'steps'].includes(tool);
+const isPlacing = () => ['object', 'trap', 'steps'].includes(tool) || (tool === 'marker' && Boolean(MARKS[chosen.marker]));
+/** Whether it is for an entrance or exit, which go on walls. */
+const isWay = () => tool === 'marker' && !isPlacing();
 const isChair = () => tool === 'object' && chosen.object === 'chair';
 /** The turn for something about to be put down. Only chairs have one to choose. */
 const facing = () => (isChair() ? { turn: FACINGS.indexOf(chosen.facing) } : {});
@@ -602,9 +604,9 @@ function lineNear([px, py]) {
   ].sort((a, b) => a.off - b.off).find((line) => line.off < 0.4 && (tool === 'wall' ? isInside(line) : canOpen(state, line))) ?? null;
 }
 
-const KINDS = { object: OBJECTS, trap: TRAPS, steps: STEPS };
-/** The object, trap or stairs at a point, whichever the tool is for. */
-const thingAt = ([px, py]) => state.things.find((thing) => KINDS[tool][thing.kind]
+const KINDS = { object: OBJECTS, trap: TRAPS, steps: STEPS, marker: MARKS };
+/** The object, trap, stairs or arrow at a point, whichever the tool is for. */
+const thingAt = ([px, py]) => state.things.find((thing) => KINDS[tool][thing.kind] && (tool !== 'marker' || thing.kind === chosen.marker)
   && px >= thing.x && py >= thing.y && px < thing.x + thing.width && py < thing.y + thing.height) ?? null;
 
 const labelUnder = (event) => {
@@ -690,21 +692,19 @@ holder.addEventListener('pointerdown', (event) => {
   } else if (tool === 'select') {
     const handle = event.target.closest?.('[data-handle]')?.dataset.handle;
     const thing = handle ? state.things.find(({ id }) => id === selected) : thingUnder(event);
-    const number = Number(event.target.closest?.('[data-room]')?.dataset.room) || null;
-    const room = handle ? (thing ? null : selected) : thing || number ? null : roomAt(state, square);
+    const room = handle ? (thing ? null : selected) : thing ? null : roomAt(state, square);
     drag = { from: point, latest: state };
     if (handle) Object.assign(drag, { handle, box: thing ?? boxOfRoom(state, room), thing, room });
     else if (thing) Object.assign(drag, { thing });
-    else if (number) Object.assign(drag, { number });
     else if (room) Object.assign(drag, { room });
     else drag = null;
-    selected = thing?.id ?? number ?? room;
+    selected = thing?.id ?? room;
     if (drag) holder.setPointerCapture(event.pointerId);
     mark();
-  } else if (tool === 'entrance') {
+  } else if (isWay()) {
     const line = wayInNear(point);
-    if (!line) return say('The way in goes on a wall with rock or the edge of the map on the other side.');
-    drag = { from: point, latest: state, wasThere: Boolean(state.entrance) && keyOf(entranceLine(state.entrance)) === keyOf(line) };
+    if (!line) return say(`An ${chosen.marker} goes on a wall with rock or the edge of the map on the other side.`);
+    drag = { from: point, latest: state, line, wasThere: Boolean(wayOn(state, chosen.marker, line)) };
     holder.setPointerCapture(event.pointerId);
     follow(point);
   } else if (tool === 'label') {
@@ -763,15 +763,13 @@ function follow(point) {
     const next = moveRoom(state, drag.room, dx, dy);
     if (next === state && (dx || dy)) return; // It waits at the last place it fitted.
     drag.latest = next;
-  } else if (drag.number) {
-    drag.latest = drag.number === roomAt(state, point.map(Math.floor)) ? moveNumber(state, drag.number, point.map(Math.floor)) : drag.latest;
-  } else if (tool === 'entrance') {
+  } else if (isWay()) {
     const line = wayInNear(point);
     if (!line) return;
-    const isThere = Boolean(state.entrance) && keyOf(entranceLine(state.entrance)) === keyOf(line);
+    const isThere = Boolean(wayOn(state, chosen.marker, line));
     // A click on the arrow takes it away. Dragging it back to where it was leaves it there.
     if (Math.hypot(point[0] - drag.from[0], point[1] - drag.from[1]) > 0.4) drag.isMoved = true;
-    drag.latest = isThere && (drag.isMoved || !drag.wasThere) ? state : changeEntrance(state, line);
+    drag.latest = isThere && (drag.isMoved || !drag.wasThere) ? state : chosen.marker === 'entrance' ? changeEntrance(state, line) : changeExit(state, line, drag.wasThere ? drag.line : null);
   } else if (drag.thing) {
     const [x, y] = [snap(drag.thing.kind, drag.thing.x + point[0] - drag.from[0]), snap(drag.thing.kind, drag.thing.y + point[1] - drag.from[1])];
     if (x === drag.x && y === drag.y) return;
@@ -866,24 +864,22 @@ holder.addEventListener('pointerup', (event) => {
   if (!drag) return;
   follow(locate(event));
   cancelAnimationFrame(waiting);
-  const { latest, there, thing, handle, room, number, last } = drag;
+  const { latest, there, thing, handle, room, last } = drag;
   const goal = drag.x === undefined ? null : { x: drag.x, y: drag.y };
   const wasTried = room && (last || drag.x || drag.y);
   drag = null;
   if (there && !thing) {
     if (!clickOn(there)) say('There’s no space for that there.');
-  } else if (tool === 'entrance') {
-    if (!keep(latest, latest.entrance ? (state.entrance ? 'Way in moved.' : 'Way in added.') : 'Way in removed.')) draw();
+  } else if (isWay()) {
+    const count = (one) => (chosen.marker === 'exit' ? one.exits.length : Number(Boolean(one.entrance)));
+    const change = Math.sign(count(latest) - count(state));
+    if (!keep(latest, `${capital(chosen.marker)} ${change > 0 ? 'added' : change < 0 ? 'removed' : 'moved'}.`)) draw();
   } else if (handle || room) {
     if (!keep(latest, handle ? 'Resized.' : isPassage(state, room) ? 'Passage moved.' : 'Room moved.')) {
       draw();
       if (wasTried) say('There’s something in the way.');
       else if (!boxOfRoom(state, room)) say('A room of this shape can be moved, but not resized.');
     }
-  } else if (number) {
-    const { label } = latest.spaces[number];
-    const now = state.spaces[number].label;
-    if (!label || (label.x === now?.x && label.y === now?.y) || !keep(latest, 'Number moved.')) draw();
   } else if (thing) {
     const { x, y } = latest.things.find(({ id }) => id === thing.id);
     if (x !== thing.x || y !== thing.y) keep(latest, 'Moved.');
@@ -1030,6 +1026,7 @@ function toolItem([id, { name, options = {}, sliders: distances = {}, sizes = {}
 }
 
 function turn(thing) {
+  if (thing.kind === 'number') return;
   if (!keep(turnThing(state, thing.id), 'Turned.')) return say('There’s no space to turn it.');
   // The next chair goes the same way, and a click on this one takes it away.
   if (thing.kind === 'chair') choose('facing', FACINGS[state.things.find(({ id }) => id === thing.id).turn]);
@@ -1097,7 +1094,7 @@ picker.addEventListener('change', async () => {
 on('full', fillScreen);
 on('view', () => {
   setView(!forPlayers);
-  say(forPlayers ? 'The players’ map: no traps, labels, room numbers or secret doors. Prints, pictures and links are the same.' : 'The GM’s map, with everything on it.');
+  say(forPlayers ? 'The players’ map: no traps, labels, numbers or secret doors. Prints, pictures and links are the same.' : 'The GM’s map, with everything on it.');
 });
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   file: () => saveFile(asText(), 'application/json', shownTitle(), 'json'),

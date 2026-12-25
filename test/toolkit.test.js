@@ -18,11 +18,11 @@ let site;
 before(() => new Promise((done) => { server.listen(0, '127.0.0.1', () => { site = `http://127.0.0.1:${server.address().port}`; done(); }); }));
 after(() => server.close());
 
-test('every tool has a page, an icon and the bar, with itself marked', () => {
+test('every tool has a page, an icon and the rail, with itself marked', () => {
   for (const { id } of TOOLS) {
     assert.ok(existsSync(join(PUBLIC, id, 'favicon.svg')), `${id} has no favicon.svg`);
     const html = read(`${id}/index.html`);
-    for (const other of TOOLS) assert.ok(html.includes(`<a href="/${other.id}/"${other.id === id ? ' aria-current="page"' : ''}>${other.name}</a>`), `${id} has no link to ${other.id}`);
+    for (const other of TOOLS) assert.ok(html.includes(`<a href="/${other.id}/"${other.id === id ? ' aria-current="page"' : ''}><img src="/${other.id}/favicon.svg" alt="">${other.name}</a>`), `${id} has no link to ${other.id}`);
   }
 });
 
@@ -57,13 +57,13 @@ test('what tools save has a name of its own, and its link maker exists', async (
   }
 });
 
-test('every page has the bar and the list of modules it should', () => {
+test('every page has the rail and the list of modules it should', () => {
   assert.deepEqual(outOfDate().map(([name]) => name), [], 'Run npm run pages');
-  const tools = [{ id: 'new', name: 'A & B' }];
-  const html = page('<p>text</p>').replace('</head>', '  <script type="module" src="/new/app.js"></script>\n</head>');
+  const tools = [{ id: 'new', name: 'A & B', plural: 'As & Bs', kind: 'People' }];
+  const html = page('<p>text</p>\n<footer>\n</footer>').replace('</head>', '  <script type="module" src="/new/app.js"></script>\n</head>');
   const code = (name) => (name === 'new/app.js' ? "import '../kit/kit.js';\n" : '');
   const once = finish(html, 'new', tools, code);
-  for (const part of ['aria-current="page">A &amp; B<', '<link rel="modulepreload" href="/kit/kit.js">', '<p>text</p>']) assert.equal(once.split(part).length, 2, part);
+  for (const part of ['aria-current="page"><img src="/new/favicon.svg" alt="">A &amp; B<', 'id="backup"', 'id="saved-list"', '<link rel="modulepreload" href="/kit/kit.js">', '<p>text</p>']) assert.equal(once.split(part).length, 2, part);
   assert.equal(finish(once, 'new', tools, code), once);
 });
 
@@ -89,6 +89,12 @@ test('a page lists every module it needs, once', () => {
   for (const { id } of TOOLS) assert.ok(read(`${id}/index.html`).match(/rel="modulepreload"/g).length > 3, id);
 });
 
+test('tools of a kind are together, and each has all that the rail and front page show', () => {
+  const kinds = TOOLS.map(({ kind }) => kind).filter((kind, i, all) => kind !== all[i - 1]);
+  assert.equal(new Set(kinds).size, kinds.length);
+  for (const { id, name, plural, summary, kind } of TOOLS) assert.ok(name && plural && summary && kind, id);
+});
+
 test('ids have to be safe and different', () => {
   for (const ids of [['../x'], ['kit'], ['toolkit'], ['A'], ['a', 'a']]) assert.throws(() => checkTools(ids.map((id) => ({ id }))));
   checkTools(TOOLS);
@@ -110,7 +116,7 @@ test('the server has every page, adds a missing slash, and has nothing else', as
 
 // ---------- Backups ----------
 
-const SETTINGS = ['print-borders', 'print-borders-character', 'toolbox-new-size', 'toolbox-screen']; // not in a backup
+const SETTINGS = ['print-borders', 'toolbox-new-size', 'toolbox-screen']; // not in a backup
 const reader = (kept) => (key) => structuredClone(kept[key] ?? null);
 const map = (title) => JSON.stringify({ format: 'rapid-map', title });
 const full = () => ({

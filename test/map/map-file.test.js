@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openMap, readMap } from '../../public/map/maps/map.js';
 import { MapFileError } from '../../public/map/maps/map-file.js';
 import { toSvg } from '../../public/map/maps/map-svg.js';
-import { stream } from '../../public/map/maps/random.js';
+import { stream } from '../../public/kit/random.js';
 
 const FUZZ = Number(process.env.FUZZ ?? 4); // how many maps of each kind to change at random
 const kinds = [['indoors', 'construct'], ['indoors', 'natural'], ['outdoors', 'construct'], ['outdoors', 'natural']];

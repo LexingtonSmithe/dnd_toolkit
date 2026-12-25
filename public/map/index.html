@@ -14,24 +14,42 @@
   <link rel="stylesheet" href="/map/toolbox/toolbox.css">
   <script src="/kit/theme.js"></script>
   <script type="module" blocking="render" src="/map/toolbox/toolbox.js"></script>
-  <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
   <link rel="modulepreload" href="/kit/kit.js">
-  <link rel="modulepreload" href="/map/maps/random.js">
+  <link rel="modulepreload" href="/kit/random.js">
   <link rel="modulepreload" href="/map/toolbox/draw.js">
   <link rel="modulepreload" href="/map/toolbox/map-file.js">
   <link rel="modulepreload" href="/map/toolbox/paper.js">
   <link rel="modulepreload" href="/map/toolbox/things.js">
   <link rel="modulepreload" href="/map/toolbox/floor.js">
+  <link rel="modulepreload" href="/kit/keep.js">
   <link rel="modulepreload" href="/map/maps/map-lines.js">
   <link rel="modulepreload" href="/map/maps/map-file.js">
   <link rel="modulepreload" href="/map/maps/map.js">
   <link rel="modulepreload" href="/map/maps/map-edit.js">
   <link rel="modulepreload" href="/map/maps/map-kinds.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
 </head>
 <body>
-  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/" aria-current="page">Map</a><a href="/character/">Character</a></nav>
+  <nav class="rail" aria-label="Toolkit">
+    <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu"><span class="visually-hidden">Tools, now on </span>Map</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/" aria-current="page"><img src="/map/favicon.svg" alt="">Map</a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <button type="button" id="saved-button" aria-haspopup="dialog"><span>Saved <span id="saved-count">0</span></span></button>
+  </nav>
   <header class="menu">
-    <div class="commands">
+    <div class="commands many">
       <div class="dropdown">
         <button type="button" id="generate" aria-keyshortcuts="g" aria-haspopup="menu" aria-expanded="false" aria-controls="generate-menu"><u>G</u>enerate</button>
         <div id="generate-menu" role="menu" aria-labelledby="generate" hidden>
@@ -41,31 +59,35 @@
           <button type="button" role="menuitem" tabindex="-1" data-format="forest"><u>F</u>orest</button>
         </div>
       </div>
-      <button type="button" id="blank" aria-keyshortcuts="b"><u>B</u>lank map</button>
-      <button type="button" id="undo" aria-keyshortcuts="Control+z">Undo</button>
+      <button type="button" id="undo" class="apart" aria-keyshortcuts="Control+z">Undo</button>
       <button type="button" id="redo" aria-keyshortcuts="Control+y">Redo</button>
-      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
-      <button type="button" id="open" aria-keyshortcuts="o"><u>O</u>pen</button>
-      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
-      <div class="dropdown">
-        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
-        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
-          <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file, to open here again</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="small"><u>S</u>mall PNG, 70 pixel squares</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="normal"><u>N</u>ormal PNG, 100 pixel squares</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="large"><u>L</u>arge PNG, 140 pixel squares</button>
+      <button type="button" id="save" class="apart" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <div class="others">
+        <button type="button" id="more" aria-expanded="false" aria-controls="extra">More</button>
+        <div id="extra">
+          <button type="button" id="open" aria-keyshortcuts="o"><u>O</u>pen</button>
+          <button type="button" id="blank" aria-keyshortcuts="b"><u>B</u>lank map</button>
+          <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+          <div class="dropdown">
+            <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+            <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file, to open here again</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="small"><u>S</u>mall PNG, 70 pixel squares</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="normal"><u>N</u>ormal PNG, 100 pixel squares</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="large"><u>L</u>arge PNG, 140 pixel squares</button>
+            </div>
+          </div>
+          <div class="dropdown">
+            <button type="button" id="print" aria-keyshortcuts="p" aria-haspopup="menu" aria-expanded="false" aria-controls="print-menu"><u>P</u>rint</button>
+            <div id="print-menu" role="menu" aria-labelledby="print" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="page"><u>O</u>ne page</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="full"><u>F</u>ull size, 1 inch squares</button>
+            </div>
+          </div>
+          <button type="button" id="view" class="apart" aria-keyshortcuts="v"><span id="other-view">Player</span> <u>v</u>iew</button>
+          <button type="button" id="full" aria-keyshortcuts="f"><u>F</u>ull screen</button>
         </div>
       </div>
-      <div class="dropdown">
-        <button type="button" id="print" aria-keyshortcuts="p" aria-haspopup="menu" aria-expanded="false" aria-controls="print-menu"><u>P</u>rint</button>
-        <div id="print-menu" role="menu" aria-labelledby="print" hidden>
-          <button type="button" role="menuitem" tabindex="-1" data-format="page"><u>O</u>ne page</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="full"><u>F</u>ull size, 1 inch squares</button>
-        </div>
-      </div>
-      <button type="button" id="view" aria-keyshortcuts="v"><span id="other-view">Player</span> <u>v</u>iew</button>
-      <button type="button" id="full" aria-keyshortcuts="f"><u>F</u>ull screen</button>
-      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
     </div>
     <div class="prompt">
       <p>&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
@@ -103,6 +125,7 @@
   <dialog id="saved" class="window" aria-labelledby="saved-title">
     <h2 id="saved-title">Open a map</h2>
     <p>Saved in this browser:</p>
+    <p id="saved-none">Nothing yet. Save this map and it will be here to open again.</p>
     <ul id="saved-list"></ul>
     <div class="answers">
       <button type="button" id="choose-file" class="bracketed">Open a map file</button>

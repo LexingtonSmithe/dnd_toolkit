@@ -104,7 +104,6 @@ summary::before { content: "+ "; }
 #clear::after, #saved-list button::after { content: "]"; }
 #clear { padding: 0.25rem 0; }
 
-#saved-list { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
 #saved-list li { display: flex; align-items: center; gap: 0.75rem; }
 #saved-list a { color: inherit; text-decoration: none; }
 #saved-list a span { display: block; }
@@ -179,22 +178,41 @@ summary::before { content: "+ "; }
 .bracketed::before { content: "["; }
 .bracketed::after { content: "]"; }
 
-footer { display: grid; gap: 0.25rem; padding-top: 1rem; border-top: var(--frame); font-size: 1rem; }
+footer { display: grid; padding-top: 1.25rem; border-top: var(--frame); }
 footer a { color: inherit; overflow-wrap: anywhere; }
 
 /* Menu bar, always in reach at the top of the screen */
 html { scroll-padding-top: 6rem; scrollbar-gutter: stable; } /* the gutter stops a short tab shifting sideways */
 .menu { position: sticky; top: 0; z-index: 1; background: var(--back); border-bottom: 2px solid var(--fore); }
-.prompt { max-width: 84rem; margin: 0 auto; padding: 0.4rem 1.5rem; }
+.menu { --edge: max(1.5rem, calc((100% - 84rem) / 2 + 1.5rem)); } /* in line with the page below */
+.prompt { padding: 0.4rem var(--edge); }
 .cursor { display: inline-block; width: 0.55em; height: 0.15em; margin-left: 0.15em; background: var(--fore); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.commands { display: flex; flex-wrap: wrap; justify-content: center; background: var(--fore); }
-.commands button { background: var(--fore); color: var(--back); padding: 0.25rem 1.25rem; }
+.commands { --pad: 0.8rem; display: flex; flex-wrap: wrap; padding-inline: calc(var(--edge) - var(--pad)); background: var(--fore); }
+.commands button { min-height: 2.4rem; padding: 0.25rem var(--pad); background: var(--fore); color: var(--back); white-space: nowrap; }
+.commands .apart { position: relative; margin-left: 1rem; }
+.commands .apart::before { content: ""; position: absolute; inset: 0.5rem auto 0.5rem -0.5rem; border-left: 2px dotted var(--back); }
+/* The commands used less, which go behind More where there isn't room */
+.others, #extra { display: contents; }
+#more { display: none; }
 .commands button:hover, .commands button:focus-visible { background-color: var(--back) !important; color: var(--fore) !important; }
 .commands u { text-underline-offset: 0.15em; }
 .dropdown { position: relative; }
-#download::after { content: ""; display: inline-block; width: 14px; height: 8px; margin-left: 0.5rem; vertical-align: 0.1em; background: var(--arrow-inverted); }
-#download:hover::after, #download:focus-visible::after { background: var(--arrow); }
+:is(#download, #more)::after { content: ""; display: inline-block; width: 14px; height: 8px; margin-left: 0.5rem; vertical-align: 0.1em; background: var(--arrow-inverted); }
+:is(#download, #more):is(:hover, :focus-visible)::after { background: var(--arrow); }
 #download-menu { position: absolute; top: 100%; left: 0; min-width: 100%; background: var(--fore); border: 2px solid var(--back); outline: 2px solid var(--fore); }
 #download-menu button { display: block; width: 100%; text-align: left; }
+@media screen and (max-width: 600px) {
+  .commands .apart { margin-left: 0; }
+  .commands .apart::before { content: none; }
+  .others { display: block; position: relative; margin-left: auto; }
+  #more { display: block; }
+  #extra { display: none; position: absolute; top: 100%; right: 0; z-index: 1; min-width: 14rem; border: 2px solid var(--back); outline: 2px solid var(--fore); background: var(--fore); }
+  #extra[data-open] { display: block; }
+  #extra button { display: block; width: 100%; text-align: left; }
+  #extra .apart { margin-left: 0; }
+  #extra .apart::before { content: none; }
+  #extra [role="menu"] { position: static; padding-left: 1rem; border: 0; outline: 0; }
+  .commands .longer { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }

@@ -1,6 +1,6 @@
 // The map that goes with a one-shot: a ready-made one for its setting, or one made by the map generator, from an older
 // link or saved in the other tools. Each is { title, state, look, text }, where `text` is what goes in a map file.
-import { pick } from './generator/random.js';
+import { pick } from '../kit/random.js';
 import { openMap } from '../map/maps/map.js';
 import { parseMap } from '../map/maps/params.js';
 import { READY_MADE } from './ready-made-maps.js';

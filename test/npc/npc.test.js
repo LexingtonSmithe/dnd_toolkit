@@ -131,7 +131,7 @@ test('nobody in a cast is like anybody else, however often they are rolled again
 
 test('rolling a part again leaves the rest alone', () => {
   const plain = generateNpc({ seed: 'r' });
-  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'magic', 'languages', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
+  for (const key of ['name', 'height', 'build', 'years', 'face', 'eyes', 'hair', 'clothes', 'grooming', 'smell', 'look', 'weapons', 'armour', 'magic', 'languages', 'money', 'voice', 'habit', 'trait', 'flaw', 'bond', 'reason', 'carries', 'drive']) {
     // Something plain can be in a list twice, so it may take another go to change.
     const changed = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((count) => generateNpc({ seed: 'r', rerolls: { [key]: count } }))
       .map((next) => Object.keys(TEXTS).filter((text) => next[text] !== plain[text])).find((parts) => parts.length);
@@ -234,6 +234,19 @@ test('gear comes from the profession', () => {
   }
 });
 
+test('money is in gold, silver and copper, and suits their work', () => {
+  assert.deepEqual(Object.keys(gear.gold).sort(), trades.map(({ id }) => id).sort());
+  for (const { id } of trades) {
+    const [low, high] = gear.gold[id];
+    for (const npc of many(100, { trade: id })) {
+      const [, gold] = /^(\d+) GP, \d SP, \d CP$/.exec(npc.money) ?? assert.fail(npc.money);
+      assert.ok(gold >= low && gold <= high, `${id}: ${npc.money}`);
+    }
+  }
+  const npc = generateNpc({ seed: 'm', money: '3 GP and a button' });
+  assert.match(toMarkdown(npc, blockFor(npc), ATTRIBUTION, ''), /\*\*Money:\*\* 3 GP and a button\./);
+});
+
 test('attacks and AC come from the gear', () => {
   const isAttack = ({ name, text }) => /Weapon Attack/.test(text) && name !== 'Shield Bash';
   const names = (block) => block.actions.filter(isAttack).map(({ name }) => name);
@@ -280,10 +293,10 @@ test('a link gives who it asks for, and bad options are named', () => {
   assert.deepEqual(refused({ want: 'a'.repeat(201) }), ['want']);
 });
 
-test('the npcs folder needs nothing outside it', () => {
+test('the npcs folder needs only the kit’s random numbers, and no page', () => {
   for (const file of readdirSync(new URL('../../public/npc/npcs/', import.meta.url), { recursive: true }).filter((name) => name.endsWith('.js'))) {
     const source = readFileSync(new URL(`../../public/npc/npcs/${file.replaceAll('\\', '/')}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /from '\.\.\/|document\.|window\./, file);
+    assert.doesNotMatch(source.replace("from '../../kit/random.js'", ''), /from '\.\.\/|document\.|window\./, file);
   }
 });
 

@@ -13,23 +13,54 @@
   <link rel="stylesheet" href="/toolkit/home.css">
   <script src="/kit/theme.js"></script>
   <script type="module" blocking="render" src="/toolkit/home.js"></script>
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
+  <link rel="modulepreload" href="/kit/keep.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/kit/random.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
 </head>
 <body>
-  <header class="menu">
-    <div class="commands">
-      <button type="button" id="backup" aria-keyshortcuts="b"><u>B</u>ack up</button>
-      <button type="button" id="restore" aria-keyshortcuts="r"><u>R</u>estore</button>
-      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
+  <nav class="rail rail-home" aria-label="Toolkit">
+    <a class="brand" href="/" aria-label="DnD Toolkit"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu">Tools</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/"><img src="/map/favicon.svg" alt="">Map</a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
     </div>
-    <input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden>
+    <a id="saved-button" href="#saved"><span>Saved <span id="saved-count">0</span></span></a>
+  </nav>
+  <header class="menu">
+    <h1 class="visually-hidden">The DnD Toolkit</h1>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
   <div class="layout">
-    <main id="sheet">
-      <h2>The DnD Toolkit</h2>
+    <main>
       <div id="tools"></div>
       <noscript>This page needs JavaScript to list the tools.</noscript>
+      <section id="saved" class="window" aria-labelledby="saved-title">
+        <h2 id="saved-title">Saved</h2>
+        <div id="filters" role="group" aria-label="Show"></div>
+        <ul id="saved-list"></ul>
+      </section>
     </main>
+    <footer>
+      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+      <div class="credits">
+        <p>The rules, spells and stat blocks are mostly from the System Reference Document by Wizards of the Coast LLC, under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode">Creative Commons Attribution 4.0 International License</a>. Each tool’s page has the full credits for what it uses.</p>
+      </div>
+    </footer>
   </div>
 </body>
 </html>

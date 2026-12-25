@@ -7,11 +7,15 @@ html { scroll-padding-top: 104px; }
 /* As on the sheet, 600 leaves faint lines across the letters at this size, and 800 fills them in. */
 .menu, #status, #print-view, dialog { font-weight: 700; }
 
+/* The rail goes, so that the pages have the whole window. Back to sheet brings it back. */
+.rail.rail { display: none; }
+html body { padding-left: 0; }
+.commands { padding-inline: 4px; }
 .commands button { min-height: 36px; padding: 4px 20px; }
-.prompt { max-width: none; padding: 6px 24px; }
+.prompt { padding: 6px 24px; }
 #print-view { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px; }
 
-#print-list { position: sticky; top: 104px; max-height: calc(100vh - 128px); padding: 0 14px 14px; overflow-y: auto; }
+#print-list { position: sticky; top: 100px; max-height: calc(100vh - 128px); padding: 0 14px 14px; overflow-y: auto; }
 #print-list > h2 { position: static; margin: 10px 0 6px; padding: 0; }
 #print-list > p { margin-bottom: 12px; }
 #print-list > label { display: block; margin-bottom: 14px; }
@@ -75,6 +79,7 @@ html { scroll-padding-top: 104px; }
 @media screen and (max-width: 850px) {
   #print-view { grid-template-columns: minmax(0, 1fr); padding: 16px 12px; }
   #print-list { position: relative; top: auto; max-height: none; }
+  .commands { padding-inline: 2px; }
   .commands button { padding-inline: 10px; }
 }
 

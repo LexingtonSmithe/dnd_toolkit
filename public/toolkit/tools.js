@@ -1,7 +1,9 @@
 // Every tool in the toolkit, in the order they are shown. To add one, make public/<id>/, add it here and run `npm run pages`.
 //
 //   id       its folder in public/, and its address: 'npc' is at /npc/
-//   name     on the bar and the front page
+//   name     on the rail and the front page
+//   plural   for more than one of what it makes, on the front page
+//   kind     what it is listed under: 'Adventure', 'People' or 'Places'. Tools of a kind go next to each other
 //   summary  a line about it for the front page
 //   saved    what it saves in the browser, for the front page to list. Each is a localStorage key holding a list of
 //            { name, summary, query }, where `query` is what goes in the address. `path` is the page to open, if it
@@ -13,6 +15,8 @@ export const TOOLS = [
   {
     id: 'one-shot',
     name: 'One-Shot',
+    plural: 'One-Shots',
+    kind: 'Adventure',
     summary: 'A five-room adventure, with its fights, people and map already made.',
     saved: [{ key: 'saved-one-shots' }],
     keeps: [{ key: 'one-shot-notes', kind: 'notes' }],
@@ -20,30 +24,38 @@ export const TOOLS = [
   {
     id: 'encounter',
     name: 'Encounter',
+    plural: 'Encounters',
+    kind: 'Adventure',
     summary: 'A balanced fight for your party, with a stat block for every enemy.',
     saved: [{ key: 'saved-encounters' }],
   },
   {
     id: 'npc',
     name: 'NPC',
+    plural: 'NPCs',
+    kind: 'People',
     summary: 'Somebody to meet: how to play them, what they want and what they hide.',
     saved: [{ key: 'saved-npcs' }],
     keeps: [{ key: 'npc-notes', kind: 'notes' }],
   },
   {
+    id: 'character',
+    name: 'Character',
+    plural: 'Characters',
+    kind: 'People',
+    summary: 'Roll a character, keep the parts you like and level them up.',
+    saved: [{ key: 'saved-characters' }],
+  },
+  {
     id: 'map',
     name: 'Map',
+    plural: 'Maps',
+    kind: 'Places',
     summary: 'Draw a battle map, or start from a dungeon, cave, town or forest.',
     saved: [
       { key: 'toolbox-saved', hash: { module: 'toolbox/map-file.js', call: 'writeLink', field: 'map' } },
       { key: 'saved-maps', path: 'generator/' },
     ],
     keeps: [{ key: 'opened-maps', kind: 'files' }, { key: 'toolbox-map', kind: 'open', into: 'toolbox-saved' }],
-  },
-  {
-    id: 'character',
-    name: 'Character',
-    summary: 'Roll a character, keep the parts you like and level them up.',
-    saved: [{ key: 'saved-characters' }],
   },
 ];

@@ -1,7 +1,8 @@
 import {
   ATTRIBUTION, byId, challenges, entrances, factions, goals, groupBy, hazards, hooks, inPlace, levels, livesIn, rooms, scripts, settings, stakes, suits, threats, times, traps, treasure, villains,
 } from './tables.js';
-import { newSeed, pick, pickFit, pickGrouped } from './random.js';
+import { newSeed, pick, pickFit } from '../../kit/random.js';
+import { pickGrouped } from './groups.js';
 import { render, renderAll, renderParts } from './template.js';
 import { chooseHazard, difficulty, generateEncounter, hasTalkers, hazardText, savedFight, talks } from './encounter.js';
 import { spokenGroup } from '../../encounter/encounters/encounter.js';
@@ -69,6 +70,7 @@ function rollShape(seed) {
   return { guardian, challenge, setback, climax };
 }
 
+/** `people` can have somebody already made, for the options in OWN, who would otherwise be made from their choices. */
 export function generateOneShot(params) {
   const seed = params.seed ?? newSeed();
   const { level, partySize, danger, threat, rerolls } = params;
@@ -98,7 +100,7 @@ export function generateOneShot(params) {
   // The scenes call everybody "they", so the names can be anybody's.
   const npc = (role, slot, key, moods) => {
     const own = params[OWN[slot]];
-    const { name, short, ancestry, occupation, look, mood, voice, habit, want, secret } = generateNpc(own ?? {
+    const { name, short, ancestry, occupation, look, mood, voice, habit, want, secret } = params.people?.[OWN[slot]] ?? generateNpc(own ?? {
       seed, slot, moods, pronouns: 'they', turn: turn(key), cast: { index: CAST.indexOf(slot), size: CAST.length },
     });
     const person = { name, short, role, ancestry: ancestry.name, occupation, look, mood, voice, habit };

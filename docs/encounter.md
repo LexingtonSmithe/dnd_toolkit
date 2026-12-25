@@ -16,7 +16,7 @@ It only does the enemies. Where the fight is, how it starts and what goes wrong 
 - **Print** opens a page for laying out the print, and **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode.
 
-Saved fights keep their enemies. Links store a seed, so changing the library can change what an old link shows, unless its enemies are locked. Links from when this also chose a place, a start and a twist still open, without those.
+Saved fights open exactly as they were, until you change something. Links store a seed, so changing the library can change what an old link shows, unless its enemies are locked. Links from when this also chose a place, a start and a twist still open, without those.
 
 ## How it is balanced
 
@@ -41,7 +41,7 @@ Themes are in `public/encounter/encounters/library/themes.js` and groups of crea
 
 ## Use the generator elsewhere
 
-`public/encounter/encounters/` is the whole generator. It needs nothing outside the folder, and runs in a browser or in Node.
+`public/encounter/encounters/` is the whole generator. It needs only `public/kit/random.js` from outside the folder, and runs in a browser or in Node.
 
 ```js
 import { generateEncounter } from './encounters/encounter.js';

@@ -1,0 +1,52 @@
+/* The toolkit's own part of every page: the rail down the side, or across the top of a narrow window, and the foot.
+   The rail is 224px wide from 1100px up. The page beside it is that much narrower, so widths in the tools' own styles
+   that are for a sheet on a window of more than 876px have to count it in. */
+.rail { z-index: 3; background: var(--back); color: var(--fore); font-weight: 700; }
+.rail a, .rail button { display: flex; align-items: center; gap: 0.75rem; min-height: 2.4rem; padding: 0.25rem 1.25rem; color: inherit; text-align: left; text-decoration: none; }
+.rail img { flex: none; display: block; width: 1.6rem; height: 1.6rem; }
+.rail [aria-current="page"] { background: var(--fore); color: var(--back); }
+.rail [aria-expanded="true"] { background: var(--fore); color: var(--back); }
+.rail .rail-kind { padding: 0.9rem 1.25rem 0.15rem; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.rail #saved { border: var(--frame); padding: 0.5rem; overflow-y: auto; background: var(--back); }
+.rail #saved:not([data-open]) { display: none; }
+.rail #saved > h2 { padding: 0 0.5rem 0.25rem; text-transform: uppercase; }
+.rail #saved-list { display: grid; gap: 0.15rem; }
+.rail #saved-list li { gap: 0.5rem; }
+.rail #saved-list a { display: block; flex: 1; min-width: 0; min-height: 0; padding: 0.25rem 0.5rem; overflow-wrap: anywhere; }
+.rail #saved-list button { flex: none; gap: 0; min-height: 2.25rem; padding: 0.25rem; }
+.rail #saved-list .none { padding: 0.25rem 0.5rem; }
+.rail .rail-all { margin-top: 0.5rem; padding-inline: 0.5rem; border-top: 3px dotted var(--fore); }
+
+@media screen and (min-width: 1100px) {
+  body { padding-left: 224px; }
+  .rail { position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; width: 224px; border-right: 2px solid var(--fore); padding: 0.5rem 0 0.75rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fore) var(--back); }
+  .rail > :is(a, button), #tools-menu :is(a, button) { flex: none; width: 100%; }
+  .brand { font-size: 1.59375rem; }
+  #tools-button { display: none; }
+  #tools-menu { display: contents; }
+  #mode { margin-top: auto; }
+  .rail #saved { position: fixed; bottom: 0.75rem; left: 232px; width: 27rem; max-height: calc(100vh - 1.5rem); }
+}
+@media screen and (max-width: 1099.98px) {
+  .rail { position: relative; display: flex; justify-content: space-between; padding-inline: 0.25rem; }
+  .rail > a, .rail > button { padding-inline: 0.5rem; }
+  .rail > button::after { content: ""; flex: none; width: 14px; height: 8px; margin-left: 0.15rem; background: var(--arrow); }
+  .rail > button:is(:hover, :focus-visible, [aria-expanded="true"])::after { background: var(--arrow-inverted); }
+  #tools-menu, .rail #saved { position: absolute; top: 100%; right: 0.75rem; left: 0.75rem; max-width: 30rem; max-height: 75vh; padding: 0.5rem; border: var(--frame); background: var(--back); overflow-y: auto; }
+  .rail #saved { left: auto; width: calc(100% - 1.5rem); }
+  #tools-menu { margin-inline: auto; }
+  #tools-menu:not([data-open]) { display: none; }
+  #tools-menu :is(a, button) { width: 100%; padding-inline: 0.5rem; }
+  .rail .rail-kind { padding: 0.35rem 0.5rem 0; }
+  #mode { margin-top: 0.4rem; border-top: 3px dotted var(--fore); }
+}
+@media screen and (max-width: 500px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .rail-home .brand span { position: static; width: auto; height: auto; clip-path: none; } }
+
+/* The foot: where saved things are, then the page's own credits */
+footer { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1rem 3rem; font-size: 1.0625rem; }
+footer > div { display: grid; align-content: start; gap: 0.4rem; }
+.keep b { font-weight: 750; }
+.keep button { min-height: 2rem; margin-right: 0.75rem; }
+@media screen and (max-width: 850px) { footer { grid-template-columns: minmax(0, 1fr); } }
+
+@media print { .rail, .keep { display: none !important; } footer { grid-template-columns: minmax(0, 1fr); } }

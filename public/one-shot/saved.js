@@ -1,6 +1,7 @@
 // What has been saved in the other tools. They only share this browser's storage when they are at the same address,
 // as in The DnD Toolkit. Anywhere else, these lists are empty.
 import { recall } from '../kit/kit.js';
+import { findResult, sameChoices } from '../kit/keep.js';
 import { parse } from './generator/params.js';
 import { readMap } from '../map/maps/map.js';
 import { readText } from './shot-map.js';
@@ -23,6 +24,14 @@ const links = (key, option) => entries(key).filter(({ query }) => isObject(query
     }
   });
 
+/** Somebody from the NPC maker as they were saved, or null if only their link is known. */
+export function findPerson(value) {
+  const saved = entries('saved-npcs').filter(({ query }) => isObject(query));
+  const npc = findResult(saved, Object.fromEntries(new URLSearchParams(value)))?.result.npc;
+  const isWhole = ['name', 'short', 'occupation', 'look', 'voice', 'habit', 'want', 'secret'].every((key) => text(npc?.[key])) && text(npc.ancestry?.name) && text(npc.mood?.name);
+  return isWhole ? npc : null;
+}
+
 export const savedPeople = () => links('saved-npcs', 'patronNpc');
 // Without its enemies in the link, an older one would now come out as a different fight from the one that was saved.
 export const savedFights = () => links('saved-encounters', 'climaxFight').filter(({ value }) => new URLSearchParams(value).has('enemies'));
@@ -36,11 +45,8 @@ export const savedMaps = () => [
     { query, name, summary, value: `made:${new URLSearchParams(query)}` })),
 ];
 
-/** Whether two sets of choices are for the same map, whatever order they are in. */
-export function sameMap(a, b) {
-  const inOrder = (query) => JSON.stringify(Object.entries(query).map(([key, value]) => [key, String(value)]).sort());
-  return inOrder(a) === inOrder(b);
-}
+/** Whether two sets of choices are for the same map. */
+export const sameMap = (a, b) => sameChoices(a, b);
 
 /** A map from the toolbox, as in shot-map.js, or null if it isn't in this browser or is damaged. */
 export function findMap(id) {

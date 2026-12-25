@@ -261,3 +261,21 @@ test('a screen size gives the one-inch squares that fit it', () => {
   assert.deepEqual([at32.width, at32.height], [28, 16]);
   for (const { width, height } of SCREENS) assert.ok(Math.min(width, height) >= SIZE.least && Math.max(width, height) <= SIZE.most);
 });
+
+test('the walls of a passage meet the curve of a round room without a step', () => {
+  // The top of the room is the top of the passage, which starts inside the box round the room, with a door.
+  const room = drawFloor(blank(), box(2, 2, 9, 9), { shape: 'round' });
+  const state = changeOpening(drawFloor(room, box(8, 2, 10, 1)), [line(8, 2, 'west')], 'door');
+  const svg = toSvg(state, INK);
+  assert.ok(svg.includes('M130 40h40v20h-40z'), 'the passage carries on to the top of the curve, at 6.5 squares');
+  assert.ok(svg.includes('M160 61.1L180 61.1'), 'the wall under it is in line with the outside of the passage');
+  assert.ok(!svg.includes('M160 60L180 60'));
+});
+
+test('a wall beside a door into a round room is not left hanging in the room', () => {
+  // One row down, the curve is just past the door, and the room is wider again two rows further on.
+  const room = drawFloor(blank(), box(2, 2, 9, 9), { shape: 'round' });
+  const svg = toSvg(changeOpening(drawFloor(room, box(10, 3, 8, 1)), [line(10, 3, 'west')], 'door'), INK);
+  assert.ok(!svg.includes('M200 80v20'), 'nothing hangs below the door');
+  assert.ok(svg.includes('M200 81.1h20'), 'the side of the passage carries on to the door');
+});

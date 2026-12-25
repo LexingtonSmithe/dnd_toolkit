@@ -6,7 +6,7 @@ import descriptions from './library/descriptions.js';
 import tactics from './library/tactics.js';
 import { teamwork } from './teamwork.js';
 import { adjustments, bossExtra, dangers, groupsWithin, isTooStrong, mixes, mixFor, nearest, rangeFor, rate, totalXp } from './balance.js';
-import { newSeed, pick, pickFit } from './random.js';
+import { newSeed, pick, pickFit } from '../../kit/random.js';
 
 export const factions = factionList;
 /** What a fight can be about: broad themes, and then each group of creatures by itself. */

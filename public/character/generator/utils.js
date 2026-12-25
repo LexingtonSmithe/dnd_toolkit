@@ -1,17 +1,8 @@
-// Turns a string into a repeatable random number generator (FNV-1a hash feeding
-// mulberry32), so the same seed always gives the same character.
-function createRng(seed) {
-  let state = 2166136261;
-  for (const char of String(seed)) {
-    state = Math.imul(state ^ char.codePointAt(0), 16777619);
-  }
+import { newSeed, numbers } from '../../kit/random.js';
 
-  function next() {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
+// Turns a string into a repeatable random number generator, so the same seed always gives the same character.
+function createRng(seed) {
+  const next = numbers(String(seed));
 
   // Whole number from min to max, including both ends.
   function int(min, max) {
@@ -35,10 +26,7 @@ function createRng(seed) {
   return { int, pick, sample };
 }
 
-function createSeed() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+const createSeed = () => newSeed(6);
 
 // Seeds were two characters shorter before there were subclasses from other books. Links and
 // saved characters from then keep the subclasses they had.

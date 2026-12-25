@@ -1,6 +1,6 @@
 // Battle maps on a square grid. The map is cut into one cell for each room, so the number asked for always fits.
 // Walls are lines between squares, not squares of their own.
-import { newSeed, pick, stream } from './random.js';
+import { newSeed, pick, stream } from '../../kit/random.js';
 import { createEditor } from './map-edit.js';
 import { readMapFile, restoreMap, writeMapFile } from './map-file.js';
 import { buildCave, buildDungeon, buildForest, buildTown } from './map-kinds.js';

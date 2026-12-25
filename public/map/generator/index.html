@@ -14,53 +14,83 @@
   <link rel="stylesheet" href="/map/generator/style.css">
   <script src="/kit/theme.js"></script>
   <script type="module" blocking="render" src="/map/generator/app.js"></script>
-  <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
   <link rel="modulepreload" href="/kit/kit.js">
   <link rel="modulepreload" href="/map/maps/panel.js">
   <link rel="modulepreload" href="/map/toolbox/paper.js">
+  <link rel="modulepreload" href="/kit/keep.js">
   <link rel="modulepreload" href="/map/maps/map-editor.js">
   <link rel="modulepreload" href="/map/maps/map-file.js">
   <link rel="modulepreload" href="/map/maps/map-svg.js">
   <link rel="modulepreload" href="/map/maps/map.js">
   <link rel="modulepreload" href="/map/maps/params.js">
-  <link rel="modulepreload" href="/map/maps/random.js">
+  <link rel="modulepreload" href="/kit/random.js">
   <link rel="modulepreload" href="/map/toolbox/draw.js">
   <link rel="modulepreload" href="/map/toolbox/floor.js">
   <link rel="modulepreload" href="/map/maps/map-lines.js">
   <link rel="modulepreload" href="/map/maps/map-edit.js">
   <link rel="modulepreload" href="/map/maps/map-kinds.js">
   <link rel="modulepreload" href="/map/toolbox/things.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
 </head>
 <body>
-  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/" aria-current="page">Map</a><a href="/character/">Character</a></nav>
+  <nav class="rail" aria-label="Toolkit">
+    <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu"><span class="visually-hidden">Tools, now on </span>Map</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/" aria-current="page"><img src="/map/favicon.svg" alt="">Map</a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <button type="button" id="saved-button" aria-expanded="false" aria-controls="saved"><span>Saved <span id="saved-count">0</span></span></button>
+    <section id="saved" aria-labelledby="saved-title">
+      <h2 id="saved-title">Saved Maps</h2>
+      <ul id="saved-list"></ul>
+      <a class="rail-all" href="/#saved">Everything you’ve saved</a>
+    </section>
+  </nav>
   <header class="menu">
     <div class="commands">
       <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
       <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
-      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
-      <div class="dropdown">
-        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
-        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
-          <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="picture"><u>P</u>icture (SVG)</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
+      <div class="others">
+        <button type="button" id="more" aria-expanded="false" aria-controls="extra">More</button>
+        <div id="extra">
+          <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+          <div class="dropdown">
+            <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+            <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="picture"><u>P</u>icture (SVG)</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
+            </div>
+          </div>
+          <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
         </div>
       </div>
-      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
       <a href="/map/">Map maker</a>
-      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
     </div>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
   <div class="layout">
-    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
-      <h2 id="saved-title">Saved</h2>
-      <ul id="saved-list"></ul>
-    </section>
     <main>
       <article id="sheet"></article>
       <noscript>This page needs JavaScript to make maps.</noscript>
     </main>
+    <footer>
+      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+    </footer>
   </div>
 </body>
 </html>

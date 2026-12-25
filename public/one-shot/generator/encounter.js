@@ -2,7 +2,8 @@
 import { byId, dangers, factions, groupBy, hazards, inPlace, levels, livesIn, rooms, settings, suits, threats } from './tables.js';
 import { chooseGroup, creatures, generateEncounter as makeEncounter, groupText, membersOf as everybodyIn } from '../../encounter/encounters/encounter.js';
 import { groupsWithin, isTooStrong, mixFor, nearest, rangeFor, rate, totalXp } from '../../encounter/encounters/balance.js';
-import { newSeed, pick, pickFit, pickGrouped } from './random.js';
+import { newSeed, pick, pickFit } from '../../kit/random.js';
+import { pickGrouped } from './groups.js';
 import { render } from './template.js';
 
 // The least surprising of each kind, for when somebody asks for a kind that nothing on a setting's own list belongs to.

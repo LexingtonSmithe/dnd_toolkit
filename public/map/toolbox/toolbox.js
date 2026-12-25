@@ -1,6 +1,6 @@
 // The page: the toolbox, what the mouse does with each tool, and keeping maps. What each tool does to a map is in floor.js.
-import { bracketButton, el, recall, saveFile, say, setupMenu, setupMode, setupShortcuts, store, titleField } from '../../kit/kit.js';
-import { newSeed } from '../maps/random.js';
+import { bracketButton, countSaved, el, recall, saveFile, say, setupMenu, setupShortcuts, store, titleField } from '../../kit/kit.js';
+import { newSeed } from '../../kit/random.js';
 import { forPlayersOnly, PATTERNS, REACH, toSvg } from './draw.js';
 import { FILE_MOST, isLink, LABEL_MOST, MapFileError, readLink, readMapText, TITLE_MOST, writeLink, writeMap } from './map-file.js';
 import { pictureOf, printed } from './paper.js';
@@ -481,7 +481,8 @@ async function openFile(file) {
 const savedBox = document.getElementById('saved');
 
 function drawSaved() {
-  if (!savedMaps.length) savedBox.close();
+  countSaved(savedMaps.length);
+  document.getElementById('saved-none').hidden = savedMaps.length > 0;
   document.getElementById('saved-list').replaceChildren(...savedMaps.map(({ id, name, summary, map }) => {
     const open = el('button', { type: 'button', className: 'saved-map' }, el('b', { textContent: name }), el('span', { textContent: summary }));
     open.addEventListener('click', () => {
@@ -1103,7 +1104,6 @@ setupMenu(document.getElementById('download'), document.getElementById('download
   small: () => savePicture(70), normal: () => savePicture(100), large: () => savePicture(140),
 });
 setupMenu(document.getElementById('print'), document.getElementById('print-menu'), { page: () => print(false), full: () => print(true) });
-setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupShortcuts(() => ({ g: 'generate', b: 'blank', s: 'save', o: 'open', c: 'copy', d: 'download', p: 'print', v: 'view', f: 'full', m: 'mode' }));
 
 // The generator had this address first, so its links and saved maps still come here.

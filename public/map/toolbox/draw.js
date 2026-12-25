@@ -166,14 +166,26 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
     const c = r.shape === 'round' ? roundness(r) * S : S;
     return `M${x + c} ${y}h${w - 2 * c}a${c} ${c} 0 0 1 ${c} ${c}v${h - 2 * c}a${c} ${c} 0 0 1 ${-c} ${c}h${2 * c - w}a${c} ${c} 0 0 1 ${-c} ${-c}v${2 * c - h}a${c} ${c} 0 0 1 ${c} ${-c}z`;
   }).join('');
-  // Floor beside a round piece carries on a little way into it, to meet its curve.
+  // Floor beside a round piece carries on into it as far as its curve, where the side furthest from the middle meets it.
+  const neck = (circle, [x, y], [a, b]) => {
+    const r = roundness(circle);
+    const [along, across] = b === y ? ['x', 'y'] : ['y', 'x'];
+    const [size, breadth] = b === y ? [circle.width, circle.height] : [circle.height, circle.width];
+    const [from, to, beside] = b === y ? [x, a, y] : [y, b, x];
+    const off = Math.max(0, Math.abs(beside + 0.5 - circle[across] - breadth / 2) + 0.5 - (breadth / 2 - r));
+    const curve = size / 2 - r + Math.sqrt(Math.max(0, r ** 2 - off ** 2)); // from the middle of the room
+    const middle = circle[along] + size / 2;
+    const [start, end] = to > from ? [Math.min(from + 0.5, middle + curve), to + 0.5] : [to + 0.5, Math.max(from + 0.5, middle - curve)];
+    return b === y ? box(start * S, y * S, (end - start) * S, S) : box(x * S, start * S, S, (end - start) * S);
+  };
   const shut = new Set(walls.map(keyOf));
-  const necks = circles.map((circle) => squaresOfRound(circle)).flatMap((squares) => {
+  const necks = circles.flatMap((circle) => {
+    const squares = squaresOfRound(circle);
     const own = new Set(squares.map(String));
     return squares.flatMap(([x, y]) => around([x, y])
       .filter(([a, b]) => isInside(a, b) && !own.has(`${a},${b}`)
         && !shut.has(keyOf({ x: Math.max(x, a), y: Math.max(y, b), side: a === x ? 'north' : 'west' })))
-      .map(([a, b]) => box(((x + a) / 2) * S, ((y + b) / 2) * S, S, S)));
+      .map((to) => neck(circle, [x, y], to)));
   }).join('');
   const pieces = [plain, necks, halls];
   const whole = pieces.join('');
@@ -303,9 +315,30 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
   parts.push(`<clipPath id="${idName}-floor"><path d="${whole || 'M0 0'}"/></clipPath><g clip-path="url(#${idName}-floor)">${floor}</g>`);
 
   // ---------- Walls between floors, doors and windows ----------
+  // A wall between a round piece and what is beside it runs on into the line round them, which is just outside the floor.
+  // It is moved over by as much, to be in line with that. One with a door or window in it stays in line with those.
+  const [innerKeys, fitted] = [new Set(inner.map(keyOf)), new Set([...doors, ...windows].map(keyOf))];
+  const roundSquares = circles.map((circle) => new Set(squaresOfRound(circle).map(String)));
+  const besideFitting = ({ x, y, side }) => [-1, 1].some((step) => {
+    const next = (n) => keyOf(side === 'west' ? { x, y: y + n * step, side } : { x: x + n * step, y, side });
+    let n = 1;
+    while (innerKeys.has(next(n))) n++;
+    return fitted.has(next(n));
+  });
+  const shiftOf = (edge) => {
+    const { x, y, side } = edge;
+    const [a, b] = side === 'west' ? [`${x - 1},${y}`, `${x},${y}`] : [`${x},${y - 1}`, `${x},${y}`];
+    const own = roundSquares.find((squares) => squares.has(a) !== squares.has(b));
+    if (!own || roundSquares.some((squares) => squares !== own && (squares.has(a) || squares.has(b))) || !innerKeys.has(keyOf(edge)) || besideFitting(edge)) return [0, 0];
+    const by = own.has(a) ? -WALL / 2 : WALL / 2;
+    return side === 'west' ? [by, 0] : [0, by];
+  };
   parts.push(line(inner.map((edge) => {
     const [from, to] = ends(edge).map(([x, y]) => wallCorner(x, y));
-    if (styleOf(state, keyOf(edge)) === 'smooth') return `M${from.join(' ')}L${to.join(' ')}`;
+    if (styleOf(state, keyOf(edge)) === 'smooth') {
+      const shift = shiftOf(edge);
+      return `M${[from, to].map((point) => point.map((n, axis) => round(n + shift[axis])).join(' ')).join('L')}`;
+    }
     // A rough wall wavers on its way from one corner to the next.
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const [p, q] = [1 / 3, 2 / 3].map((part, i) => {
@@ -314,14 +347,46 @@ export function toSvg(given, { fore, back, pattern: kind = 'crosshatch', backgro
     });
     return `M${from.join(' ')}Q${p.join(' ')} ${round((p[0] + q[0]) / 2)} ${round((p[1] + q[1]) / 2)}Q${q.join(' ')} ${to.join(' ')}`;
   }).join(''), WALL));
-  // The same goes for a wall that ends at the last whole square of a round piece.
-  let reach = '';
-  for (const { x, y, side } of [...inner, ...[...doors, ...windows].filter((edge) => isInner(edge.x, edge.y, edge.side))]) for (const r of circles) for (const step of [-1, 1]) {
+  // A wall that ends at the last whole square of a round piece carries on too, and stops at the curve.
+  let [reach, joined] = ['', '']; // what is joined is already in the line round the floor beside it
+  for (const edge of [...inner, ...[...doors, ...windows].filter(({ x, y, side }) => isInner(x, y, side))]) for (const r of circles) for (const step of [-1, 1]) {
+    const { x, y, side } = edge;
+    const [shiftX, shiftY] = shiftOf(edge);
     const [dx, dy] = side === 'west' ? [0, step] : [step, 0];
     const within = (a, b) => (side === 'west' ? a > r.x && a < r.x + r.width && b >= r.y && b < r.y + r.height : b > r.y && b < r.y + r.height && a >= r.x && a < r.x + r.width);
-    for (let [a, b] = [x + dx, y + dy]; within(x, y) && within(a, b) && !isInner(a, b, side); a += dx, b += dy) reach += `M${a * S} ${b * S}${side === 'west' ? 'v' : 'h'}${S}`;
+    if (!within(x, y)) continue;
+    let [endX, endY] = [x + dx, y + dy];
+    while (within(endX, endY) && !isInner(endX, endY, side)) [endX, endY] = [endX + dx, endY + dy];
+    // If there is open floor before the curve, it would be left hanging. The side of what is beside the room carries on to meet it instead.
+    if (within(endX, endY) && !isBarrier(state, keyOf({ x: endX, y: endY, side }))) {
+      const own = roundSquares[circles.indexOf(r)];
+      const sides = side === 'west' ? [[x - 1, y], [x, y]] : [[x, y - 1], [x, y]];
+      const outer = sides.filter((square) => !own.has(String(square)));
+      if (outer.length === 1) {
+        const [[a, b]] = outer;
+        const by = (step * WALL) / 2;
+        if (!isInside(a + dx, b + dy)) joined += side === 'west' ? `M${a * S} ${round((b + (step > 0 ? 1 : 0)) * S + by)}h${S}` : `M${round((a + (step > 0 ? 1 : 0)) * S + by)} ${b * S}v${S}`;
+        continue;
+      }
+    }
+    for (let [a, b] = [x + dx, y + dy]; a !== endX || b !== endY; a += dx, b += dy) {
+      const d = `M${round(a * S + shiftX)} ${round(b * S + shiftY)}${side === 'west' ? 'v' : 'h'}${S}`;
+      if ((shiftX || shiftY) && isInside(a, b) !== (side === 'west' ? isInside(a - 1, b) : isInside(a, b - 1))) joined += d;
+      else reach += d;
+    }
   }
-  parts.push(`<g clip-path="url(#${idName}-floor)">${line(reach, WALL)}</g>`);
+  // Two that have been moved over still meet at their corner.
+  const moved = new Map();
+  for (const edge of inner) {
+    const shift = shiftOf(edge);
+    if (shift[0] || shift[1]) for (const end of ends(edge)) (moved.get(String(end)) ?? moved.set(String(end), [0, 0]).get(String(end)))[shift[0] ? 0 : 1] = shift[0] || shift[1];
+  }
+  for (const [end, [dx, dy]] of moved) if (dx && dy) {
+    const [x, y] = end.split(',').map((n) => n * S);
+    joined += `M${round(x + dx)} ${y}V${round(y + dy)}H${x}`;
+  }
+  parts.push(line(joined, WALL));
+  if (reach) parts.push(`<clipPath id="${idName}-rounds"><path d="${halls}"/></clipPath><g clip-path="url(#${idName}-rounds)">${line(reach, WALL)}</g>`);
   const along = ({ x, y, side }, from, to) => (side === 'west' ? `M${x * S} ${y * S + from}V${y * S + to}` : `M${x * S + from} ${y * S}H${x * S + to}`);
   parts.push(...fittings.map((fitting) => fittingAt(fitting, { line, shape, along, letter, solid: (d) => `<path fill="${fore}" d="${d}"/>`, blank })));
 

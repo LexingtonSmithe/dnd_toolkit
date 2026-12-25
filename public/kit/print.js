@@ -25,6 +25,8 @@ const pages = document.getElementById('print-pages');
 let printing = false;
 let storageKey;
 let rows = []; // the ids that start side by side, from the top of the page down
+let start; // lays out the boxes at first, instead of `rows`
+let filter; // a tick box that changes what can be printed
 let boxes = new Map(); // everything that can be printed, by id
 let items = []; // what will be printed: { id, page, x, y, w, h, auto }, where `auto` is for a height that nobody chose
 let scale = 1;
@@ -190,9 +192,26 @@ function level() {
   }
 }
 
+/** What a `start` has to work with. Each item can be changed, and `settle` then moves everything up around it. */
+const LAYOUT = {
+  gap: GAP,
+  item: (id) => items.find((item) => item.id === id),
+  height: (id) => measure(id, LAYOUT.item(id).w),
+  /** Adds the boxes there are, under everything else, from { id: first column }. */
+  place(columns) {
+    const added = Object.entries(columns).filter(([id]) => boxes.has(id)).map(([id, x], i) => ({ ...newItem(id), x, y: HEIGHT + i }));
+    settle(arrange([...inOrder(items), ...added]));
+  },
+  settle: () => settle(arrange(inOrder(items))),
+};
+
 /** Everything in order: once a row goes on to the next page, so does whatever comes after it. */
 function defaults() {
   items = [];
+  if (start) {
+    start(LAYOUT);
+    return;
+  }
   let page = 0;
   rows.forEach((row, y) => {
     const ids = row.filter((id) => boxes.has(id));
@@ -226,7 +245,7 @@ function restore() {
   items = saved.items.filter((item) => boxes.has(item.id));
   // There may be more to print since, such as after a change on the sheet.
   for (const id of rows.flat()) if (boxes.has(id) && !saved.seen.includes(id)) add(id);
-  level();
+  if (!start) level();
 }
 
 // ---------- Drawing ----------
@@ -285,6 +304,12 @@ function draw(parts) {
     element.classList.toggle('moving', drag?.item.id === item.id);
     const onto = pages.children[page].firstChild;
     if (element.parentNode !== onto) onto.append(element);
+    const { fill } = boxes.get(item.id);
+    const size = `${w} ${h}`;
+    if (fill && element.dataset.size !== size) {
+      fill(element.querySelector('.content > *'));
+      element.dataset.size = size;
+    }
   }
   for (const key of unused) {
     slots.get(key).remove();
@@ -314,6 +339,7 @@ function drawList() {
   };
   list.replaceChildren(...[...groups].map(([group, members]) => el('fieldset', {},
     el('legend', { textContent: group }),
+    group === filter?.group ? check(filter.label, filter.on, setFilter)[1] : null,
     ...members.map(({ id, title, short = title }) => {
       const [input, label] = check(short, false, (checked) => toggle(id, checked));
       input.dataset.id = id;
@@ -345,6 +371,19 @@ function toggle(id, on) {
     if (hadFocus) list.querySelector(`[data-id="${id}"]`).focus({ preventScroll: true });
   }
   say(on ? `Added ${title} to page ${items.find((item) => item.id === id).page + 1}.` : `Removed ${title}.`);
+}
+
+function setFilter(on) {
+  const changed = filter.change(on);
+  filter.on = on;
+  setBoxes(changed.boxes);
+  slots.forEach((element) => element.remove());
+  slots = new Map();
+  items = items.filter((item) => boxes.has(item.id));
+  drawList();
+  commit();
+  say(changed.message);
+  list.querySelector('input:not([data-id])').focus({ preventScroll: true });
 }
 
 function reset() {
@@ -644,7 +683,11 @@ async function ready() {
  * `flow` is the element in `node` whose children can be split between pages, if there is one.
  * With `whole` it is only split if it is longer than a page.
  * `credit` is small print for the foot of any page with that box.
+ * `fill`, given the box as drawn, is called whenever its size changes, to use up the room.
  * `rows` are the ids of those that start on the page. The layout is kept under `key` until the tab is closed, once it is changed.
+ * `start`, if rows aren't enough, is given LAYOUT to place them with. `rows` then only says which boxes start on the page.
+ * `filter` is a tick box at the top of a group, as { group, label, on, change }. `change` is given whether it is on, and gives
+ * the new { boxes, message }.
  */
 export async function openPrint(options) {
   begin(options);
@@ -679,15 +722,20 @@ export async function printPicture(options) {
   return pictureOf(papers, { styles, borders: borders.value });
 }
 
-function begin(options) {
-  boxes = new Map(options.boxes.map((box) => {
+function setBoxes(them) {
+  heights = new Map();
+  boxes = new Map(them.map((box) => {
     box.node.id = box.id;
     return [box.id, { ...box, units: box.flow ? [...box.flow.children] : null }];
   }));
-  ({ rows, key: storageKey } = options);
+}
+
+function begin(options) {
+  setBoxes(options.boxes);
+  ({ rows, start, key: storageKey } = options);
+  filter = options.filter && { ...options.filter };
   setView(true);
   fitScreen(); // before there is a page, as a phone would stay zoomed out to a wide one
-  heights = new Map();
   slots = new Map();
   pages.replaceChildren(el('div', { className: 'page new-page' }, el('p', { textContent: 'Drag a box here to start a new page' })));
   drawList();

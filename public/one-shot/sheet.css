@@ -12,6 +12,13 @@
   .columns { columns: 1; }
 }
 @media screen and (max-width: 600px) {
+  /* The buttons go beside the label, so that the value has a line to itself */
+  .locks div { position: relative; grid-template-columns: minmax(0, 1fr); padding-top: 0.4rem; }
+  .locks dt { display: flex; align-items: center; min-height: 2.25rem; }
+  .locks dd { min-height: 0; }
+  .locks :is(.bracketed, .lock) { position: absolute; top: 0.4rem; min-height: 2.25rem; }
+  .locks .lock { right: 0; }
+  .locks .bracketed { right: 5.75rem; }
   .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .party { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .party div, .party div:nth-child(4) { grid-column: span 2; }

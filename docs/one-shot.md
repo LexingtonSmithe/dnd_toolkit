@@ -8,6 +8,7 @@ The generator is in `public/one-shot/generator/`.
 
 - **Generate** makes a new one. Anything picked under Options, or locked, is kept.
 - **Lock** keeps the quest, setting, enemies, villain or hazard when you generate again. The hook, the time of day and the kind of each room can be fixed under Options.
+- **New**, beside each of those, rolls just that one again and unlocks it. A new setting keeps the enemies and hazard if they suit it, and the line at the top says if they had to change. A new villain is a different person as well as a different kind.
 - **Level**: change the number in the circle (1, 3, 5, 10 or 15). Players, danger and threat can be changed in the boxes under the title. The story stays the same.
 - **Tabs**: the first is the setup, with the intro, the premise and the quest giver. Then there is one for each room, with everything needed to run it: what to read out, what happens, then the enemies and people. Both outros are with the ending.
 - **Stat blocks**: each enemy has what you need in a fight: AC, HP, speed, modifiers, saves, defences, senses, then what it can do. Nothing is listed twice, and how many there are is in the room description.

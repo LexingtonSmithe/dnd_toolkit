@@ -2,12 +2,13 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { READY_MADE, script } from '../../scripts/ready-made-maps.js';
-import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, rooms, scripts, settings, signs, stakes, threats, traps, treasure, villains } from '../../public/one-shot/generator/tables.js';
+import { challenges, dangers, entrances, factions, goals, hazards, hooks, levels, livesIn, rooms, scripts, settings, signs, stakes, threats, traps, treasure, villains } from '../../public/one-shot/generator/tables.js';
 import { generateEncounter } from '../../public/one-shot/generator/encounter.js';
 import { creatures, spokenGroup } from '../../public/encounter/encounters/encounter.js';
 import { ancestries, people } from '../../public/npc/npcs/npc.js';
 import { details, vitals } from '../../public/encounter/stats.js';
 import { generateOneShot, spokenItem } from '../../public/one-shot/generator/oneshot.js';
+import { PARTS, rollAgain } from '../../public/one-shot/again.js';
 import { toMarkdown } from '../../public/one-shot/markdown.js';
 import { describeOptions, ParamError, parse, REROLLABLE, SCHEMAS } from '../../public/one-shot/generator/params.js';
 
@@ -121,6 +122,39 @@ test('locking what was rolled changes nothing', () => {
     };
     assert.deepEqual(same(oneShot({ ...extra, ...pins })), same(rolled));
     for (const room of rolled.rooms) assert.deepEqual(same(oneShot({ ...extra, [room.choice.name]: room.choice.value })), same(rolled));
+  }
+});
+
+test('the quest, setting, enemies, villain and hazard can each be rolled again', () => {
+  const most = (key) => SCHEMAS.oneshots[key].options.length;
+  const again = (part, seed, choices = {}, rerolls = {}) => {
+    const roll = (turns) => generateOneShot({ ...parse('oneshots', { seed, ...choices }), rerolls: turns }).setup;
+    const before = roll(rerolls);
+    const next = rollAgain(part, { before, rerolls, roll, most });
+    return { before, next, after: next && roll(next) };
+  };
+  for (let i = 0; i < 12; i++) {
+    for (const part of Object.keys(PARTS)) {
+      const { before, next, after } = again(part, `again${i}`, {}, i % 2 ? { faction: 3, hazard: 2 } : {});
+      assert.notEqual(PARTS[part](after).id, PARTS[part](before).id, part);
+      assert.doesNotThrow(() => parse('oneshots', { rerolls: Object.entries(next).map((pair) => pair.join(':')).join(',') }));
+      for (const other of Object.keys(PARTS)) {
+        if (other === part || PARTS[other](after).id === PARTS[other](before).id) continue;
+        // Only what doesn't suit the new setting can change with it.
+        assert.equal(part, 'setting', `${part} changed the ${other}`);
+        if (other === 'faction') assert.ok(before.faction.id && !livesIn(factions.find(({ id }) => id === before.faction.id), after.setting.id));
+        else assert.equal(other, 'hazard');
+      }
+    }
+  }
+  // Locked enemies stay where they live, and there may be nowhere else.
+  for (const faction of factions.filter((f) => f.only)) {
+    const { before, after } = again('setting', 'home', { faction: faction.id });
+    if (!after) assert.equal(faction.only.length, 1);
+    else {
+      assert.notEqual(after.setting.id, before.setting.id);
+      assert.ok(livesIn(faction, after.setting.id));
+    }
   }
 });
 

@@ -14,6 +14,7 @@ import { rich } from '../kit/dice.js';
 import { statBlock } from '../encounter/statblock.js';
 import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { printLayout } from './layout.js';
+import { PARTS, rollAgain } from './again.js';
 import { findFile, findMap, findPerson, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 
 const GROUPS = {
@@ -247,9 +248,42 @@ function partyFields() {
     field('Danger', quickSelect('Danger', 'danger', danger)), field('Threat', quickSelect('Threat', 'threat', threat.id)));
 }
 
-function lock(label, field, value, id) {
+/** Swaps the quest, setting, enemies, villain or hazard for another, and leaves the rest alone wherever it can. */
+function rollPart(label, field) {
+  const before = shot.setup;
+  const turns = rerolls;
+  const { value: pinned } = form.elements[field];
+  form.elements[field].value = '';
+  const next = rollAgain(field, {
+    before, rerolls: turns, most: (key) => options[key].options.length,
+    roll: (tried) => {
+      rerolls = tried;
+      return make(readForm(shot.seed)).shot.setup;
+    },
+  });
+  if (!next) {
+    form.elements[field].value = pinned;
+    rerolls = turns;
+    say(`No other ${label.toLowerCase()} suits what is locked.`);
+    return;
+  }
+  rerolls = next;
+  if (field === 'villain') dropUse('villainNpc');
+  show(readForm(shot.seed), {
+    focus: `.locks [data-new="${field}"]`,
+    message: () => {
+      const { setup } = shot;
+      const also = [['faction', 'enemies'], ['hazard', 'hazard']].filter(([key]) => key !== field && PARTS[key](setup).id !== PARTS[key](before).id)
+        .map(([key, name]) => ` To suit it, the ${name} changed to ${PARTS[key](setup).name}.`);
+      return `New ${label.toLowerCase()}: ${field === 'villain' ? `${setup.villain.name}, ${setup.villain.type.name}` : PARTS[field](setup).name}.${also.join('')}`;
+    },
+  });
+}
+
+function lock(label, field) {
+  const { id, name: value } = PARTS[field](shot.setup);
   const locked = isPinned(field);
-  return lockRow({
+  const row = lockRow({
     label, value, locked,
     onToggle: () => {
       form.elements[field].value = locked ? '' : id;
@@ -259,6 +293,10 @@ function lock(label, field, value, id) {
       });
     },
   });
+  const another = bracketButton('New', () => rollPart(label, field), { 'aria-label': `New ${label.toLowerCase()}` });
+  another.dataset.new = field;
+  row.querySelector('.lock').before(another);
+  return row;
 }
 
 // ---------- From the other tools ----------
@@ -346,7 +384,6 @@ function mapBox() {
 }
 
 function header() {
-  const { setup } = shot;
   const newTitle = el('button', { type: 'button', id: 'new-name', textContent: 'New title' });
   newTitle.addEventListener('click', () => {
     title = '';
@@ -363,11 +400,7 @@ function header() {
         },
       })), newTitle)),
     el('dl', { className: 'locks' },
-      lock('Quest', 'goal', setup.goal.name, setup.goal.id),
-      lock('Setting', 'setting', setup.setting.name, setup.setting.id),
-      lock('Enemies', 'faction', setup.faction.name, setup.faction.id),
-      lock('Villain', 'villain', setup.villain.type.name, setup.villain.type.id),
-      lock('Hazard', 'hazard', setup.hazard.name, setup.hazard.id))),
+      lock('Quest', 'goal'), lock('Setting', 'setting'), lock('Enemies', 'faction'), lock('Villain', 'villain'), lock('Hazard', 'hazard'))),
     partyFields());
 }
 
@@ -462,7 +495,7 @@ function personBox(role, part, person, name) {
     dropUse(use);
     reroll(part);
     show(readForm(shot.seed), {
-      message: () => `Meet ${(part === 'person' ? shot.rooms[1].challenge.npc : shot.setup[part]).name}.`, focus: `[data-new="${part}"]`,
+      message: () => `Meet ${(part === 'person' ? shot.rooms[1].challenge.npc : shot.setup[part]).name}.`, focus: `.who [data-new="${part}"]`,
     });
   });
   another.dataset.new = part;

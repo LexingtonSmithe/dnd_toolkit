@@ -1,6 +1,6 @@
 // The page draws the fight that the generator makes. The rules are all in encounters/.
 import {
-  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts,
+  bracketButton, copyLink, createSaved, el, saveFile, savePicture, say, section, setupMenu, setupShortcuts,
 } from '../kit/kit.js';
 import { creatures, factions, generateEncounter, membersOf, plural, themes } from './encounters/encounter.js';
 import { MOST_KINDS, MOST_OF_ONE, ParamError, parseEncounter, RETIRED, SCHEMA } from './encounters/params.js';
@@ -32,10 +32,17 @@ const unlockEnemies = () => { delete kept.enemies; };
 
 // ---------- Showing a fight ----------
 
+const make = (query) => generateEncounter(parseEncounter(query));
+
+function draw(result) {
+  fight = result;
+  render();
+}
+
 /** The address always describes what is on screen, so it can be shared. Returns false if the options don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   try {
-    fight = generateEncounter(parseEncounter(query));
+    if (!saved.show(query, draw)) draw(make(query));
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     say(`Not valid: ${Object.keys(error.fields).map((name) => (SCHEMA[name]?.label ?? name).toLowerCase()).join(', ')}.`);
@@ -44,7 +51,6 @@ function show(query, { message, replace = false, focus } = {}) {
   const url = `?${new URLSearchParams({ ...query, seed: fight.seed })}`;
   if (replace) history.replaceState(null, '', url);
   else if (url !== location.search) history.pushState(null, '', url);
-  render();
   say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -62,9 +68,11 @@ function openAddress() {
   showPrint();
 }
 
+/** A theme used to be called a faction. */
+const modern = (query) => Object.fromEntries(Object.entries(query).filter(([key]) => !RETIRED.includes(key)).map(([key, value]) => [key === 'faction' ? 'theme' : key, value]));
+
 function showFromAddress() {
-  // A theme used to be called a faction.
-  const query = Object.fromEntries([...new URLSearchParams(location.search)].filter(([key]) => !RETIRED.includes(key)).map(([key, value]) => [key === 'faction' ? 'theme' : key, value]));
+  const query = modern(Object.fromEntries(new URLSearchParams(location.search)));
   setKept(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -233,7 +241,6 @@ document.getElementById('generate').addEventListener('click', () => {
 
 document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', startPrint);
-setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify(fight, null, 2), 'application/json', fight.group, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
@@ -242,11 +249,13 @@ setupMenu(document.getElementById('download'), document.getElementById('download
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
-const saved = createSaved('saved-encounters');
-// Saved with its enemies, so that it is still the same fight when the library changes, or in another tool.
-document.getElementById('save').addEventListener('click', () => saved.add({
-  name: fight.group, summary: `${fight.balance.rating.name} for ${partyText(fight)}`, query: { ...readKept(fight.seed), enemies: enemyList(fight.enemies) },
-}));
+const saved = createSaved('saved-encounters', modern);
+// Its link has its enemies, so that it is still the same fight in another tool or browser.
+document.getElementById('save').addEventListener('click', () => {
+  const query = { ...readKept(fight.seed), enemies: enemyList(fight.enemies) };
+  saved.add({ name: fight.group, summary: `${fight.balance.rating.name} for ${partyText(fight)}`, query, result: make(query) });
+});
 window.addEventListener('popstate', openAddress);
 
 openAddress();
+saved.fill(make);

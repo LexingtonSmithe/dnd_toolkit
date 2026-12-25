@@ -1,4 +1,4 @@
-// Puts the toolkit's bar on every tool's pages, and lists the modules that each one needs. There is no other build step.
+// Puts the toolkit's rail and foot on every page, and lists the modules that each one needs. There is no other build step.
 //   npm run pages            after changing public/toolkit/tools.js, or what a page's JavaScript imports
 //   npm run pages -- --check only says which pages are out of date, as the tests do
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,10 +12,45 @@ const read = (name) => (existsSync(join(PUBLIC, name)) ? readFileSync(join(PUBLI
 
 const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
-export function bar(tools, current) {
-  const link = (href, name, isCurrent) => `<a href="${href}"${isCurrent ? ' aria-current="page"' : ''}>${escape(name)}</a>`;
-  return `<nav class="toolkit-bar" aria-label="Toolkit">${link('/', 'Toolkit', false)}${tools.map(({ id, name }) => link(`/${id}/`, name, id === current)).join('')}</nav>`;
+/** The rail: every tool under its kind, dark mode, and what is saved. `current` is the tool whose page it is for, if it is for one. */
+export function rail(tools, current, { hasBox = false } = {}) {
+  const here = (isCurrent) => (isCurrent ? ' aria-current="page"' : '');
+  const link = ({ id, name }) => `<li><a href="/${id}/"${here(id === current)}><img src="/${id}/favicon.svg" alt="">${escape(name)}</a></li>`;
+  const kinds = [...new Set(tools.map(({ kind }) => kind))];
+  const now = tools.find(({ id }) => id === current);
+  const count = '<span>Saved <span id="saved-count">0</span></span>';
+  return [
+    `<nav class="rail${now ? '' : ' rail-home'}" aria-label="Toolkit">`,
+    `  <a class="brand" href="/"${now ? '' : ' aria-label="DnD Toolkit"'}><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>`,
+    `  <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu">${now ? `<span class="visually-hidden">Tools, now on </span>${escape(now.name)}` : 'Tools'}</button>`,
+    '  <div id="tools-menu">',
+    ...kinds.flatMap((kind) => [
+      `    <p class="rail-kind" aria-hidden="true">${escape(kind)}</p>`,
+      `    <ul aria-label="${escape(kind)}">${tools.filter((tool) => tool.kind === kind).map(link).join('')}</ul>`,
+    ]),
+    '    <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>',
+    '  </div>',
+    ...(!now ? [`  <a id="saved-button" href="#saved">${count}</a>`]
+      : hasBox ? [`  <button type="button" id="saved-button" aria-haspopup="dialog">${count}</button>`]
+        : [
+          `  <button type="button" id="saved-button" aria-expanded="false" aria-controls="saved">${count}</button>`,
+          '  <section id="saved" aria-labelledby="saved-title">',
+          `    <h2 id="saved-title">Saved ${escape(now.plural)}</h2>`,
+          '    <ul id="saved-list"></ul>',
+          '    <a class="rail-all" href="/#saved">Everything you’ve saved</a>',
+          '  </section>',
+        ]),
+    '</nav>',
+  ].map((line) => `  ${line}
+`).join('');
 }
+
+const KEEP = `      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+`;
 
 const IMPORT = /^\s*(?:import|export)\b[^'"`;]*?from\s*'(\.[^']+)'|^\s*import\s*'(\.[^']+)'/gm;
 
@@ -29,13 +64,18 @@ export function modulesOf(start, readFile = read) {
   return [...found];
 }
 
-/** A tool's page with its bar and its list of modules, in place of any that it has. */
+/** A page with its rail, its foot and its list of modules, in place of any that it has. The front page has no `id`. */
 export function finish(html, id, tools, readFile = read) {
-  const start = /<script type="module"[^>]* src="\/([^"]+)"/.exec(html)?.[1];
-  const head = ['  <link rel="stylesheet" href="/toolkit/bar.css">\n', ...(start ? modulesOf(start, readFile) : []).map((name) => `  <link rel="modulepreload" href="/${name}">\n`)].join('');
-  const page = html.replace(/^ *<link rel="(?:modulepreload" href="[^"]*|stylesheet" href="\/toolkit\/bar\.css)">\n/gm, '').replace(/\n *<nav class="toolkit-bar".*?<\/nav>/s, '')
-    .replace('</head>', () => `${head}</head>`).replace(/<body[^>]*>/, (body) => `${body}\n  ${bar(tools, id)}`);
-  if (!page.includes('/toolkit/bar.css') || !page.includes('class="toolkit-bar"')) throw new Error(`A page of ${id} has no <head> or <body> to put the bar in.`);
+  const start = /<script type="module"[^>]* src="\/((?!toolkit\/rail\.js)[^"]+)"/.exec(html)?.[1];
+  const modules = [...new Set([start, 'toolkit/rail.js'].filter(Boolean).flatMap((name) => modulesOf(name, readFile)))];
+  const head = ['  <link rel="stylesheet" href="/toolkit/rail.css">\n', '  <script type="module" blocking="render" src="/toolkit/rail.js"></script>\n',
+    ...modules.map((name) => `  <link rel="modulepreload" href="/${name}">\n`)].join('');
+  const page = html.replace(/^ *<(?:link rel="(?:modulepreload" href="[^"]*|stylesheet" href="\/toolkit\/rail\.css)"|script type="module" blocking="render" src="\/toolkit\/rail\.js"><\/script)>\n/gm, '')
+    .replace(/^ *<nav class="rail.*?<\/nav>\n/ms, '').replace(/^ *<div class="keep">.*?<\/div>\n/ms, '')
+    .replace('</head>', () => `${head}</head>`)
+    .replace(/<body[^>]*>\n?/, (body) => `${body.trimEnd()}\n${rail(tools, id, { hasBox: html.includes('<dialog id="saved"') })}`)
+    .replace(/<footer>\n/, (foot) => `${foot}${KEEP}`); // the map maker fills the window, so it has none
+  if (!page.includes('/toolkit/rail.css') || !page.includes('class="rail')) throw new Error(`${id ? `A page of ${id}` : 'The front page'} has no <head> or <body> to put the rail in.`);
   return page;
 }
 
@@ -51,8 +91,9 @@ export function checkTools(tools) {
 /** The pages that aren't as they should be, as [file, what it should hold]. */
 export function outOfDate() {
   checkTools(TOOLS);
-  return TOOLS.flatMap(({ id }) => readdirSync(join(PUBLIC, id), { recursive: true }).filter((name) => name.endsWith('.html'))
-    .map((name) => `${id}/${name.replaceAll('\\', '/')}`).map((name) => [name, finish(read(name), id, TOOLS)]).filter(([name, wanted]) => wanted !== read(name)));
+  const pages = TOOLS.flatMap(({ id }) => readdirSync(join(PUBLIC, id), { recursive: true }).filter((name) => name.endsWith('.html'))
+    .map((name) => [`${id}/${name.replaceAll('\\', '/')}`, id]));
+  return [['index.html', null], ...pages].map(([name, id]) => [name, finish(read(name), id, TOOLS)]).filter(([name, wanted]) => wanted !== read(name));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

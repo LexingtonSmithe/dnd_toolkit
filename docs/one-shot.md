@@ -20,7 +20,7 @@ The generator is in `public/one-shot/generator/`.
 - **Print** opens a page for laying out the print. Tick the boxes to include, drag them around or on to a new page, and drag a corner to resize them. Lines show when an edge is level with another box. **Borders** changes the lines around the boxes. **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side. The layout is kept for each one-shot until the browser tab is closed.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
 
-Links and saved one-shots store a seed and your choices, so changing the library can change what an old link shows.
+Links store a seed and your choices, so changing the library can change what an old link shows. Saved one-shots are also kept as they were, map included, until you change something. A map you drew yourself is the exception: changes you make to it show up in the one-shot.
 
 ## How threat scales
 
@@ -79,7 +79,7 @@ Links from before those maps use the map generator, in `public/map/maps/`.
 
 ## What comes from the other tools
 
-`public/one-shot/saved.js` lists what the other tools have saved in this browser. People and fights go in the address as their own links do, and are made again from that by the same code. A map drawn in the toolbox is too big for that, so the address only has its id, and it only works in the browser it is saved in.
+`public/one-shot/saved.js` lists what the other tools have saved in this browser. People and fights go in the address as their own links do, and are made again from that by the same code. Somebody whose finished version was saved is used as they were. A map drawn in the toolbox is too big for that, so the address only has its id, and it only works in the browser it is saved in.
 
 The story still decides what a saved NPC wants and hides here, with their own underneath. A saved fight brings its enemies, what they want and its twist. How it starts, where it is and its hazard are from the one-shot.
 

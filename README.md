@@ -1,6 +1,6 @@
 # The DnD Toolkit
 
-Five tools for D&D under one roof, with a bar across the top to move between them and a front page that lists everything saved in any of them. Plain HTML, CSS and JavaScript: no build step, no server and no dependencies. Everything is made in the browser.
+Five tools for D&D under one roof, with a rail down the side to move between them and a front page that lists everything saved in any of them. Plain HTML, CSS and JavaScript: no build step, no server and no dependencies. Everything is made in the browser.
 
 | Tool | Address | What it does |
 | --- | --- | --- |
@@ -24,18 +24,19 @@ npm test
 ## Where things are
 
 - `public/` is the whole site. Each tool has a folder, which is also its address.
-- `public/kit/` is what they share: the look, dark mode, shortcuts, saved lists, dice, print pages and PNG pictures.
-- `public/toolkit/` is the front page, the bar and backups. `tools.js` lists the tools.
+- `public/kit/` is what they share: the look, dark mode, shortcuts, saved lists, dice, print pages, PNG pictures and the random numbers behind every link.
+- `public/toolkit/` is the front page, the rail, the foot of each page and backups. `tools.js` lists the tools.
 - `test/` has a folder for each tool, and `toolkit.test.js` for what is about all of them.
+- `TODO.md` is what to build next, and what was decided against.
 - `scripts/` writes the files that are made from others. The server in `src/` is only for running it locally.
 
 The tools use each other's code directly. The one-shot maker makes its enemies with `public/encounter/encounters/`, its people with `public/npc/npcs/` and older maps with `public/map/maps/`. **So a change to one of those can change what an old one-shot link makes**, as well as the tool's own links: they store a seed and choices, not the result.
 
-The character maker has its own print page and dice, from before the kit had them.
+Anything saved also keeps its finished result (`public/kit/keep.js`), so it opens exactly as it was, whatever changes since. Changing something on it makes it again with the generators as they are now, except for a character's name and money. What a page draws from is therefore a format to look after: if a new version can't draw an old result, the item is made again from its choices. Maps from the old map generator only keep their choices.
 
 | After changing | Run |
 | --- | --- |
-| `tools.js`, or what a page's JavaScript imports | `npm run pages`, which puts the bar on each page and lists its modules, so that nothing jumps |
+| `tools.js`, or what a page's JavaScript imports | `npm run pages`, which writes the rail and foot on each page and lists its modules, so that nothing jumps |
 | A map in `ready-made-maps/` | `npm run ready-made-maps` |
 | Which creatures the encounter maker uses | `npm run statblocks:encounter` (needs the internet) |
 | Which stat blocks NPCs use | `npm run statblocks:npc` (needs the internet) |
@@ -44,12 +45,12 @@ The tests fail if one of the first two was forgotten.
 
 ## Backups
 
-Everything the tools save is only in the browser it was saved in. On the front page:
+Everything the tools save is only in the browser it was saved in. At the foot of every page but the map maker’s, which fills the window:
 
-- **Back up** (`B`) downloads one file with everything saved in every tool, notes, opened map files and the map left open in the toolbox. Settings such as dark mode are not in it. The file isn't encrypted, so anybody who has it can read the notes.
-- **Restore** (`R`) adds a backup to what is in this browser. Nothing here is replaced or removed. What is already here is skipped, two sets of notes on the same thing are joined, and a map that is different here is added beside it. If there isn't room for all of it, nothing is changed.
+- **Back up** (`B` on the front page) downloads one file with everything saved in every tool, notes, opened map files and the map left open in the toolbox. Settings such as dark mode are not in it. The file isn't encrypted, so anybody who has it can read the notes.
+- **Restore** (`R` on the front page) adds a backup to what is in this browser. Nothing here is replaced or removed. What is already here is skipped, two sets of notes on the same thing are joined, and a map that is different here is added beside it. If there isn't room for all of it, nothing is changed.
 
-The code is `public/toolkit/backup.js`.
+What goes in a backup is `public/toolkit/backup.js`, and the buttons are `backups.js`.
 
 ## Adding a tool
 
@@ -60,6 +61,7 @@ The code is `public/toolkit/backup.js`.
    - `print.js` and `print.css`: the page for laying out a print. The tool's own `layout.js` lists what can go on it.
    - `kit.js`: the behaviour. Status line, shortcuts, download menu, mode button, tabs, lock rows, typed title and saved list.
    - `dice.js`: dice to click in any text.
+   - `random.js`: random numbers that are always the same for the same seed. Changing it changes what every old link makes.
    - `theme.js`: load it in the head, so dark mode doesn't flash white.
 2. Add it to `public/toolkit/tools.js`, which explains each field:
 
@@ -67,15 +69,19 @@ The code is `public/toolkit/backup.js`.
    {
      id: 'loot',
      name: 'Loot',
+     plural: 'Loot',
+     kind: 'Adventure', // what it is listed under
      summary: 'What is in the chest.',
      saved: [{ key: 'saved-loot' }], // the name it gives createSaved, if it saves anything
      keeps: [{ key: 'loot-notes', kind: 'notes' }], // anything else to back up
    },
    ```
-3. Run `npm run pages`, then `npm test`. It is now on the bar in every tool, and on the front page.
+3. Run `npm run pages`, then `npm test`. It is now on the rail in every tool, and on the front page.
 
 What a tool has to do to fit:
 
+- `npm run pages` writes the rail, with dark mode and the saved list, and the start of the `<footer>`. The tool’s own credits go after that. Commands that are used less go in `#extra`, which is behind a More button on a phone.
+- The rail takes 224px from windows of 1100px and up, so add that to any `max-width` over 876px in the tool’s own styles.
 - Links in its HTML start with `/<id>/`, or `/kit/` for what is shared. In its JavaScript they are relative.
 - All the tools share one address, and so one `localStorage`. Anything a tool keeps needs a name that no other tool uses. `theme` is shared on purpose, so dark mode follows you around.
 - `public/_headers` only allows scripts, styles and fonts from this site, and nothing inline.

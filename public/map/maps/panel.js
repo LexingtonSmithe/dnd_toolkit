@@ -5,7 +5,7 @@ import { MapFileError } from './map-file.js';
 import { mapKey, toSvg } from './map-svg.js';
 import { maxRooms, openMap, REACH, readMap } from './map.js';
 import { describeMap, MAP_SCHEMA, parseMap } from './params.js';
-import { newSeed } from './random.js';
+import { newSeed } from '../../kit/random.js';
 
 export { ParamError } from './params.js';
 

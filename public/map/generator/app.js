@@ -1,5 +1,5 @@
 // The page round the map generator: its address, title and commands. The generator itself is in maps/, which other projects use too.
-import { copyLink, createSaved, el, saveFile, say, setupMenu, setupMode, setupShortcuts, titleField } from '../../kit/kit.js';
+import { copyLink, createSaved, el, saveFile, say, setupMenu, setupShortcuts, titleField } from '../../kit/kit.js';
 import { createMapPanel, ParamError } from '../maps/panel.js';
 import { asPng } from '../toolbox/paper.js';
 
@@ -75,7 +75,6 @@ document.getElementById('copy').addEventListener('click', async () => {
   if (maps.query().file && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Download the map file and send that too.');
 });
 document.getElementById('print').addEventListener('click', () => window.print());
-setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 const PNG_SCALE = 4; // times the size it is drawn at
 async function savePng() {
   say('Making the picture.');

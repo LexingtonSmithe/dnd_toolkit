@@ -1,5 +1,5 @@
 // Makes one person. Nothing in this folder needs a page, or anything outside it, so other projects can keep a copy.
-import { newSeed, pick, shuffle } from './random.js';
+import { newSeed, pick, shuffle } from '../../kit/random.js';
 import people from './library/people.js';
 import trades from './library/trades.js';
 import drives from './library/drives.js';
@@ -14,7 +14,7 @@ export { ancestries, people, trades };
 export const TEXTS = {
   name: 'Name', occupation: 'Profession', doing: 'Doing', greeting: 'Says first',
   height: 'Height', build: 'Build', years: 'Years', face: 'Face', eyes: 'Eyes', hair: 'Hair', clothes: 'Clothes', grooming: 'Cleanliness', smell: 'Smells of', look: 'Stands out',
-  weapons: 'Weapons', armour: 'Armour', magic: 'Magic', languages: 'Languages',
+  weapons: 'Weapons', armour: 'Armour', magic: 'Magic', languages: 'Languages', money: 'Money',
   voice: 'Voice', habit: 'Habit',
   trait: 'Good side', flaw: 'Bad side', past: 'Past', bond: 'Close to', want: 'Wants', secret: 'Secret', fear: 'Fears',
   reason: 'Why here', carries: 'Carries',
@@ -112,6 +112,11 @@ export function rollNpc(params = {}) {
     const known = ['Common', first, ...others.slice(0, Math.max(0, kit.languages - 2)), ...(kit.tongue ? [kit.tongue] : [])];
     return `${known.slice(0, -1).join(', ')} and ${known.at(-1)}${sometimes('languages', choose('languages', gear.speech), 4)}`;
   };
+  const moneyOf = () => {
+    const coins = (key, list) => choose(`money-${key}`, list, undefined, 'money');
+    const upToNine = Array.from({ length: 10 }, (_, i) => i);
+    return `${between(gear.gold[trade.id], coins('gold', SCALE))} GP, ${coins('silver', upToNine)} SP, ${coins('copper', upToNine)} CP`;
+  };
   const rolled = {
     name: () => `${choose('first', heritage.flatMap((one) => named(one, one.id)), undefined, 'name')} ${choose('last', heritage.flatMap((one) => one.last), undefined, 'name')}`,
     occupation: () => job.name,
@@ -129,6 +134,7 @@ export function rollNpc(params = {}) {
     armour: () => choose('armour', kit.armour),
     magic: magicOf,
     languages: languagesOf,
+    money: moneyOf,
     doing: () => choose('doing', [...trade.doing, ...details.doing]),
     greeting: () => choose('greeting', mood.greets),
     voice: () => choose('voice', share('voice', details.voices)),

@@ -4,20 +4,20 @@
   body { font-weight: 700; }
   dt { font-weight: 750; }
 }
-@media screen and (max-width: 1300px) { #sheet header { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 1524px) { #sheet header { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 850px) {
   .layout { padding: 1rem 0.75rem 2rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel, .locks { grid-template-columns: minmax(0, 1fr); }
   .tabs button { flex: 1; padding-inline: 0.25rem; }
-  .prompt { padding-inline: 0.75rem; }
-  .commands button { padding-inline: 0.6rem; }
+  .menu { --edge: 0.75rem; }
+  .commands { --pad: 0.6rem; }
 }
 @media screen and (max-width: 600px) {
   .window, #sheet header { padding-inline: 0.6rem; }
   section.window > h2, section.window > h3, #choices > summary { left: 0.25rem; padding-inline: 0.35rem; }
   .fields { grid-template-columns: minmax(0, 1fr); }
-  .commands button { padding-inline: 0.3rem; }
+  .commands { --pad: 0.55rem; }
 }
 
 /* Paper: every tab, one after another, always black on white */

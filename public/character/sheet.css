@@ -1,6 +1,6 @@
 /* How the sheet fits different screens, and paper if it is printed with the browser's own command.
    Turned off while laying out a print, where print.css takes over. */
-@media screen and (max-width: 1000px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media screen and (max-width: 1000px), screen and (min-width: 1100px) and (max-width: 1224px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media print, screen and (max-width: 600px) { .money { grid-template-columns: minmax(0, 1fr); } }
 @media screen {
   /* On screen, a weight of 600 leaves faint lines across the letters at this size. At 800 they fill in, so 8 looks like 0. */
@@ -10,12 +10,12 @@
   #box-spell-summary tbody tr > * { padding-bottom: 0.3rem; }
 }
 /* Too narrow for all five in a row at the same size */
-@media screen and (max-width: 1350px) {
+@media screen and (max-width: 1574px) {
   .vitals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .vitals .box { grid-column: span 2; }
   .vitals .tally { grid-column: span 3; }
 }
-@media screen and (max-width: 1300px) {
+@media screen and (max-width: 1524px) {
   /* Each slot's name goes above its item, as the columns are too narrow for both. */
   .equipped div { grid-template-columns: minmax(0, 1fr); padding-block: 0.35rem; }
   #sheet header { grid-template-columns: minmax(0, 1fr); }
@@ -28,8 +28,8 @@
   .equipped { grid-template: none; grid-auto-flow: row; }
   .equipped div:nth-child(n) { grid-template-columns: 7.25rem minmax(0, 1fr); padding: 0.1rem 0; border: 0; }
   .tabs button { flex: 1; padding-inline: 0.25rem; }
-  .prompt { padding-inline: 0.75rem; }
-  .commands button { padding-inline: 0.6rem; }
+  .menu { --edge: 0.75rem; }
+  .commands { --pad: 0.6rem; }
 }
 @media screen and (max-width: 600px) {
   .window, #sheet header { padding-inline: 0.6rem; }
@@ -47,10 +47,10 @@
   .ability-side, .numbers section { grid-area: auto; }
   .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
   .score { flex-direction: column; align-items: center; gap: 0; }
-  .commands button { padding-inline: 0.3rem; }
+  .commands { --pad: 0.55rem; }
 }
 /* Where the spell boxes are narrow */
-@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1060px) {
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1060px), screen and (min-width: 1100px) and (max-width: 1284px) {
   /* Room for all nine levels of slots */
   .slots:has(thead th:nth-child(6)) { width: 100%; table-layout: fixed; }
   .slots:has(thead th:nth-child(6)) tr > :first-child { width: 3.25rem; padding-right: 0; }
@@ -72,20 +72,20 @@
   #box-weapons .melee-or { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* Where the table is narrow, properties and damage type go on a second line. */
-@media screen and (min-width: 851px) and (max-width: 1300px) {
+@media screen and (min-width: 851px) and (max-width: 1524px) {
   #box-weapons tr { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 2.25rem 4rem; padding-bottom: 0.3rem; }
   #box-weapons tr > :nth-child(n + 4) { padding-right: 0; text-align: right; }
   #box-weapons tr > :nth-child(5) { grid-area: 2 / 4; }
   #box-weapons tr > :nth-child(6) { grid-area: 2 / 1 / 3 / 4; padding-left: 1rem; text-align: left; }
 }
-@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1300px) {
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1524px) {
   #box-proficiencies .facts { grid-template-columns: minmax(0, 1fr); }
 }
-@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1100px) {
+@media screen and (max-width: 600px), screen and (min-width: 851px) and (max-width: 1324px) {
   .combat-row, .facts.pairs { grid-template-columns: minmax(0, 1fr); }
 }
 /* Room for both ranges of a thrown weapon on one line */
-@media screen and (min-width: 950px) and (max-width: 1300px) {
+@media screen and (min-width: 950px) and (max-width: 1099.98px), screen and (min-width: 1174px) and (max-width: 1524px) {
   #box-weapons tr { grid-template-columns: minmax(0, 1fr) 9rem 2.25rem 4rem; }
 }
 /* Everything is sized in rem, so a smaller root fits the sheet on one page. Features follow on the next, at full width. */

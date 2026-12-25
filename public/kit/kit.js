@@ -1,5 +1,6 @@
 // Behaviour shared by the Rapid makers: the command bar, status line, tabs, locks and saved list.
 // Nothing here knows what is being made.
+import { fillResults, findResult, sameChoices } from './keep.js';
 
 /** Builds an element. Text is always added as text, never as HTML. */
 export function el(tag, props = {}, ...children) {
@@ -126,14 +127,15 @@ export function setupShortcuts(shortcutsNow) {
   });
 }
 
-/** A menu that opens under a button. `actions` is keyed by each item's data-format. */
-export function setupMenu(button, menu, actions) {
+/** A menu that opens under a button. `actions` is keyed by each item's data-format. It only opens if `ready` says so. */
+export function setupMenu(button, menu, actions, ready = () => true) {
   const items = [...menu.children];
   const toggle = (open) => {
     menu.hidden = !open;
     button.setAttribute('aria-expanded', open);
   };
   button.addEventListener('click', () => {
+    if (!ready()) return;
     toggle(menu.hidden);
     if (!menu.hidden) items[0].focus();
   });
@@ -228,28 +230,32 @@ export function recall(key) {
   }
 }
 
+/** The number beside Saved, on the rail. */
+export const countSaved = (count) => { document.getElementById('saved-count').textContent = count; };
+
 /** Whether something kept in this browser can be listed. A damaged entry would stop the whole page. */
 const isSaved = (entry) => typeof entry?.name === 'string' && Boolean(entry.query) && typeof entry.query === 'object';
 
-/** Saved links, as { name, summary, query }, listed in #saved. */
-export function createSaved(key) {
+/**
+ * Saved things, as { name, summary, query, result }, listed in #saved. `result` is whatever the tool needs to show it again
+ * without making it, and has to survive JSON. `modern` brings the choices from an older link up to date.
+ */
+export function createSaved(key, modern) {
   const read = () => {
     const saved = recall(key);
     return Array.isArray(saved) ? saved.filter(isSaved) : [];
   };
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const write = (saved) => {
-    if (store(key, JSON.stringify(saved))) return true;
-    say('This browser won’t let the page save anything.');
-    return false;
-  };
+  const write = (saved) => store(key, JSON.stringify(saved));
+  const refuse = () => say('This browser won’t let the page save anything.');
   const draw = () => {
     const saved = read();
-    document.getElementById('saved').hidden = !saved.length;
-    document.getElementById('saved-list').replaceChildren(...saved.map((entry) => {
+    countSaved(saved.length);
+    const none = saved.length ? [] : [el('li', { className: 'none', textContent: 'Nothing yet. Save something and it will be here to open again.' })];
+    document.getElementById('saved-list').replaceChildren(...none, ...saved.map((entry) => {
       const remove = el('button', { type: 'button', textContent: 'Remove', 'aria-label': `Remove ${entry.name}` });
       remove.addEventListener('click', () => {
-        if (write(read().filter((other) => !same(other.query, entry.query)))) draw();
+        if (write(read().filter((other) => !sameChoices(other.query, entry.query)))) draw();
+        else refuse();
       });
       return el('li', {},
         el('a', { href: `?${new URLSearchParams(entry.query)}` }, el('b', { textContent: entry.name }), el('span', { textContent: entry.summary ?? '' })),
@@ -258,12 +264,36 @@ export function createSaved(key) {
   };
   const add = (entry) => {
     const saved = read();
-    if (saved.some((other) => same(other.query, entry.query))) say(`${entry.name} is already saved.`);
+    const { result, ...link } = entry;
+    if (saved.some((other) => sameChoices(other.query, entry.query))) say(`${entry.name} is already saved.`);
     else if (write([entry, ...saved])) {
       draw();
       say(`Saved ${entry.name} in this browser.`);
+    } else if (result && write([link, ...saved])) {
+      draw();
+      say(`Saved ${entry.name}, but this browser is nearly full, so it may change if the toolkit does. Remove something to make room.`);
+    } else refuse();
+  };
+  /** The entry with the result for these choices, if there is one. */
+  const find = (query, ignore) => findResult(read(), query, { ignore, modern });
+  /** Shows the result kept for these choices. False if there isn't one, or it is from a version too different to show. */
+  const show = (query, draw) => {
+    const entry = find(query);
+    if (!entry) return false;
+    try {
+      draw(entry.result);
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
     }
   };
+  /** Gives a result to whatever was saved before they were kept. If there isn't room, everything stays as it was. */
+  const fill = (make) => {
+    const filled = fillResults(read(), make, modern);
+    if (filled) write(filled);
+  };
   draw();
-  return { add };
+  window.addEventListener('storage', draw); // saved in another tab, or restored
+  return { add, find, show, fill };
 }

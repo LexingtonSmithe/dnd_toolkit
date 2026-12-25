@@ -6,7 +6,8 @@
   html { scrollbar-gutter: auto; }
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 27rem; }
   .menu { flex: none; z-index: 2; } /* its dropdowns go over the title of the map */
-  .prompt { display: flex; align-items: center; justify-content: space-between; gap: 0 2rem; max-width: none; padding-block: 0.15rem; }
+  .menu { --edge: 1rem; }
+  .prompt { display: flex; align-items: center; justify-content: space-between; gap: 0 2rem; padding-block: 0.15rem; }
   .layout { flex: 1; min-height: 0; width: 100%; max-width: none; grid-template: minmax(0, 1fr) / 12.5rem minmax(0, 1fr); gap: 1rem; padding: 1rem 1rem 0.75rem; }
   main { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.4rem; min-height: 0; }
   .layout .window { display: flex; flex-direction: column; min-height: 0; }
@@ -21,7 +22,7 @@
 #map.moving, #map.moving * { cursor: grabbing !important; }
 /* Full screen: only the map, and a bar that goes away when nothing moves */
 #stage:not(.full) #full-bar { display: none; }
-#stage.full { position: fixed; inset: 0; z-index: 2; }
+#stage.full { position: fixed; inset: 0; z-index: 4; }
 #full-bar { position: absolute; bottom: 1.5rem; left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 1.25rem; width: max-content; max-width: calc(100% - 1rem); padding: 0.5rem 1rem; border: var(--frame); background: var(--back); }
 #full-bar input { width: 4.5rem; font: inherit; color: inherit; background: none; border: 2px solid var(--fore); min-height: 2rem; padding: 0 0.4rem; }
 #full-bar .bracketed { margin-left: 0; min-height: 2rem; }
@@ -88,6 +89,18 @@
 :is(#generate-menu, #print-menu) { position: absolute; top: 100%; left: 0; min-width: 100%; background: var(--fore); border: 2px solid var(--back); outline: 2px solid var(--fore); }
 :is(#generate-menu, #print-menu) button { display: block; width: 100%; text-align: left; }
 #download-menu button, #print-menu button { white-space: nowrap; }
+
+/* There are too many commands for some windows that have room for every other tool's. */
+@media screen and (max-width: 1000px), screen and (min-width: 1100px) and (max-width: 1224px) {
+  .others { display: block; position: relative; margin-left: auto; }
+  #more { display: block; }
+  #extra { display: none; position: absolute; top: 100%; right: 0; z-index: 1; min-width: 14rem; border: 2px solid var(--back); outline: 2px solid var(--fore); background: var(--fore); }
+  #extra[data-open] { display: block; }
+  #extra button { display: block; width: 100%; text-align: left; }
+  #extra .apart { margin-left: 0; }
+  #extra .apart::before { content: none; }
+  #extra [role="menu"] { position: static; padding-left: 1rem; border: 0; outline: 0; }
+}
 
 /* Paper: only the sheets, each on a page of its own */
 #paper { display: none; }

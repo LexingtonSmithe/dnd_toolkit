@@ -8,21 +8,26 @@ import { summariseSpells } from './generator/spellsummary.js';
 import { GLOSSARY } from './glossary.js';
 import { signed, isSet, weaponProperties, spellDetails } from './format.js';
 import { toMarkdown } from './markdown.js';
-import { el } from '../kit/kit.js';
+import {
+  copyLink, createSaved, createTabs, el, facts, saveFile, savePicture, say, section as plainSection, setupMenu, setupShortcuts, titleField,
+} from '../kit/kit.js';
+import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
+import { toPrint } from './layout.js';
 import { outstanding, spellProgress } from './outstanding.js';
-import { closePrint, isPrinting, openPrint, printPicture, ready } from './print.js';
 
 const SHORTCUTS = { r: 'roll', l: 'level-up', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
 const PRINT_SHORTCUTS = { b: 'print-back', r: 'print-reset', p: 'print-now' };
 const UNKNOWN = '--'; // shown for anything that depends on scores not yet rolled
-const SAVED_KEY = 'saved-characters';
 const FIELDS = ['race', 'subrace', 'class', 'subclass', 'background', 'alignment', 'stat_generation', 'spells'];
 const DEFAULTS = { stat_generation: 'standard_array', spells: 'random' }; // the rest default to blank
 
 const options = listOptions();
 const form = document.getElementById('options');
 const sheet = document.getElementById('sheet');
-const statusLine = document.getElementById('status');
+const saved = createSaved('saved-characters');
+const tabs = createTabs({
+  core: 'Core', equipment: 'Equipment', features: 'Features', spells: 'Spells', character: 'Character', about: 'About',
+}, 'Character sheet');
 
 let character;
 let level = 1;
@@ -45,8 +50,11 @@ const blank = () => el('span', {}, dots(), none());
 const onLine = (value) => el('span', { className: 'on-line' }, dots(200),
   isSet(value) ? el('span', { textContent: value }) : none());
 
-function say(message) {
-  statusLine.textContent = message;
+// Printing and the styles find each window by its id.
+function section(title, ...children) {
+  const window = plainSection(title, ...children);
+  window.id = `box-${title.toLowerCase().replaceAll(' ', '-')}`;
+  return window;
 }
 
 // ---------- Choices form ----------
@@ -224,31 +232,14 @@ function levelField() {
 }
 
 // The name can be typed over. Leaving it blank brings back the one that was rolled.
-function nameField() {
-  const field = el('span', {
-    className: 'name', contenteditable: 'plaintext-only', role: 'textbox', 'aria-label': 'Name', title: 'Type a name', spellcheck: false,
-    textContent: character.Name,
-  });
-  field.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') field.textContent = character.Name;
-    if (event.key !== 'Enter' && event.key !== 'Escape') return;
-    event.preventDefault();
-    field.blur();
-  });
-  field.addEventListener('blur', () => {
-    const typed = field.textContent.replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_LENGTH).trim();
-    if (typed !== character.Name) rename(typed);
-    else field.textContent = character.Name;
-  });
-  return field;
-}
+const nameField = () => titleField({ value: character.Name, label: 'Name', max: MAX_OPTION_LENGTH, onChange: rename });
 
 // Nothing else on the sheet has the name in it, and redrawing would lose a click elsewhere on it.
 function rename(name) {
   ownName = name;
   show(readForm(character.Seed), { redraw: false });
   nameTab();
-  sheet.querySelector('.name').textContent = character.Name;
+  sheet.querySelector('.name').replaceWith(nameField());
   say(`Now called ${character.Name}.`);
 }
 
@@ -300,20 +291,42 @@ function coinField(coin) {
 
 const nameTab = () => { document.title = `${character.Name}, ${raceTitle(character.Race)} ${character.Class.Class}`; };
 
+const make = (query) => createCharacter(readOptions(query));
+
+// Nothing else about a character depends on these, so changing them leaves the rest as it was saved.
+const APART = { name: 'Name', money: 'Money' };
+const findSaved = (query) => saved.find(query) ?? saved.find(query, Object.keys(APART));
+
+function fromSaved({ query: was, result }, query) {
+  const changed = Object.keys(APART).filter((name) => (query[name] ?? '') !== (was[name] ?? ''));
+  if (!changed.length) return result;
+  const fresh = make(query);
+  return { ...result, ...Object.fromEntries(changed.map((name) => [APART[name], fresh[APART[name]]])) };
+}
+
 // The address always describes the character on screen, so it can be shared.
 function show(query, { replace = false, redraw = true } = {}) {
-  character = createCharacter(readOptions(query));
+  const entry = findSaved(query);
+  character = entry ? fromSaved(entry, query) : make(query);
   const url = `?${new URLSearchParams(query)}`;
   if (replace) history.replaceState(null, '', url);
   else if (url !== location.search) history.pushState(null, '', url);
-  if (redraw) render();
+  if (!redraw) return;
+  try {
+    render();
+  } catch (error) {
+    if (!entry) throw error;
+    console.error(error); // saved by a version too different to show
+    character = make(query);
+    render();
+  }
 }
 
 function loadFromAddress() {
   const query = Object.fromEntries(new URLSearchParams(location.search));
   if (!query.seed) query.seed = createSeed();
   try {
-    createCharacter(readOptions(query));
+    if (!findSaved(query)) make(query);
     setForm(query);
     show(query, { replace: true });
     greet();
@@ -337,16 +350,6 @@ function openAddress() {
 
 function greet() {
   say(`${character.Name} enters the tavern.${needsScores() ? ' Roll the ability scores to finish.' : ''}`);
-}
-
-function section(title, ...children) {
-  return el('section', { id: `box-${title.toLowerCase().replaceAll(' ', '-')}`, className: 'window' }, el('h3', { textContent: title }), ...children);
-}
-
-// Layout is 'stacked' (label above) or 'row' (label and colon beside, all on one line where they fit).
-function facts(entries, layout = 'stacked') {
-  return el('dl', { className: `facts ${layout}` }, ...entries.map(([term, value]) => el('div', {},
-    el('dt', { textContent: layout === 'row' ? `${term}:` : term }), el('dd', {}, value))));
 }
 
 // A dropdown for each thing a feature asks the player to choose. The label is hidden
@@ -542,9 +545,9 @@ function spellcasting(spells, known) {
   const attack = spells['Spell attack modifier'];
   const modifier = attack - character.Stats['Proficiency Bonus'];
   return section('Spellcasting', facts([
-    ['Ability modifier', known(`${spells.Modifier} ${signed(modifier)}`)],
-    ['Attack bonus', known(signed(attack))],
-    ['Save DC', known(spells['Spell save DC'])],
+    ['Ability modifier:', known(`${spells.Modifier} ${signed(modifier)}`)],
+    ['Attack bonus:', known(signed(attack))],
+    ['Save DC:', known(spells['Spell save DC'])],
   ], 'row'));
 }
 
@@ -692,54 +695,6 @@ function glossary() {
     el('summary', { textContent: group }), facts(Object.entries(terms)))));
 }
 
-// ---------- Tabs ----------
-// Every panel stays in the page, so that printing can include them all.
-const TABS = ['Core', 'Equipment', 'Features', 'Spells', 'Character', 'About'];
-let currentTab = TABS[0];
-
-function panel(name, ...children) {
-  const id = name.toLowerCase();
-  const element = el('div', { id: `panel-${id}`, className: 'panel', hidden: name !== currentTab }, ...children);
-  element.setAttribute('role', 'tabpanel');
-  element.setAttribute('aria-labelledby', `tab-${id}`);
-  return element;
-}
-
-function openTab(name) {
-  currentTab = name;
-  for (const tab of sheet.querySelectorAll('[role="tab"]')) {
-    const selected = tab.textContent === name;
-    tab.setAttribute('aria-selected', selected);
-    tab.tabIndex = selected ? 0 : -1;
-    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
-  }
-}
-
-function tabBar() {
-  const tabs = TABS.map((name) => {
-    const id = name.toLowerCase();
-    const tab = el('button', { type: 'button', id: `tab-${id}`, textContent: name, tabIndex: name === currentTab ? 0 : -1 });
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', name === currentTab);
-    tab.setAttribute('aria-controls', `panel-${id}`);
-    tab.addEventListener('click', () => openTab(name));
-    return tab;
-  });
-  const bar = el('div', { className: 'tabs' }, ...tabs);
-  bar.setAttribute('role', 'tablist');
-  bar.setAttribute('aria-label', 'Character sheet');
-  bar.addEventListener('keydown', (event) => {
-    const from = tabs.indexOf(event.target);
-    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (from < 0 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-    event.preventDefault();
-    const next = tabs[(to + tabs.length) % tabs.length];
-    openTab(next.textContent);
-    next.focus();
-  });
-  return bar;
-}
-
 function render() {
   const c = character;
   const { Race: race, 'Sub-Race': subrace } = c.Race;
@@ -830,8 +785,8 @@ function render() {
         lockRow('subclass', subclassName(subclass), { class: charClass, subclass }, subclassLabel(charClass, subclass)),
         lockRow('background', c.Background.Name, { background: c.Background.Name }, 'Background'),
         lockRow('alignment', c.Alignment.Alignment, { alignment: c.Alignment.Alignment }, 'Alignment'))),
-    tabBar(),
-    panel('Core',
+    tabs.bar(),
+    tabs.panel('core',
       el('div', { className: 'numbers' },
         el('h3', { className: 'visually-hidden', textContent: 'Ability scores' }),
         el('div', { className: 'ability-side' }, rollButton, abilities),
@@ -856,16 +811,16 @@ function render() {
         spells.Modifier ? section('Spell slots', slotTable(spells.Slots, charClass === 'Chef' && needsScores())) : null,
         proficiencies,
         notes)),
-    panel('Equipment',
+    tabs.panel('equipment',
       section('Equipped', equippedList(c.Equipped)),
       section('Money', el('dl', { className: 'money' }, ...COINS.map((coin) => (
         el('div', {}, el('dt', { textContent: `${coin}:` }), el('dd', {}, coinField(coin))))))),
       section('Backpack', el('ul', { className: 'items' },
         ...c.Backpack.map((item) => el('li', { textContent: item }))))),
-    panel('Features',
+    tabs.panel('features',
       features(['Racial traits', c['Racial Abilities']], ['Background features', [c['Background Feature']]]),
       features(['Class features', c['Class Abilities']])),
-    panel('Spells',
+    tabs.panel('spells',
       ...(spells.Modifier ? [...spellBoxes(known, c['Spell List']), spellList(spells, c['Spell List'])] : [
         el('p', {
           className: 'no-spells',
@@ -873,7 +828,7 @@ function render() {
         }),
         c['Spell List'].length ? spellList(spells, c['Spell List']) : null,
       ])),
-    panel('Character',
+    tabs.panel('character',
       appearance,
       section('Personality', facts([
         ['Trait', c.Personality['Personality Trait']],
@@ -882,50 +837,11 @@ function render() {
         ['Flaw', c.Personality.Flaws],
       ])),
       section('Portrait')),
-    panel('About', about, glossary()),
+    tabs.panel('about', about, glossary()),
   );
   for (const trait of sheet.querySelectorAll('.trait')) {
     trait.open = wasOpen.get(trait.firstChild.textContent) ?? trait.open;
   }
-}
-
-// ---------- Saved characters ----------
-
-// Leaves out anything damaged, which would stop the whole page.
-const isSaved = (entry) => typeof entry?.name === 'string' && Boolean(entry.query) && typeof entry.query === 'object';
-
-function readSaved() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SAVED_KEY));
-    return Array.isArray(saved) ? saved.filter(isSaved) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeSaved(saved) {
-  try {
-    localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
-    return true;
-  } catch {
-    say('This browser won’t let the page save characters.');
-    return false;
-  }
-}
-
-function renderSaved() {
-  const saved = readSaved();
-  document.getElementById('saved').hidden = !saved.length;
-  document.getElementById('saved-list').replaceChildren(...saved.map((entry) => {
-    const link = el('a', { href: `?${new URLSearchParams(entry.query)}` },
-      el('b', { textContent: entry.name }), el('span', { textContent: entry.summary ?? '' }));
-    const remove = el('button', { type: 'button', textContent: 'Remove', 'aria-label': `Remove ${entry.name}` });
-    remove.addEventListener('click', () => {
-      const key = JSON.stringify(entry.query);
-      if (writeSaved(readSaved().filter((other) => JSON.stringify(other.query) !== key))) renderSaved();
-    });
-    return el('li', {}, link, remove);
-  }));
 }
 
 // ---------- Events ----------
@@ -939,7 +855,7 @@ form.addEventListener('submit', (event) => {
   level = 1;
   updateDependents();
   show(readForm(createSeed()));
-  if (needsScores()) openTab('Core');
+  if (needsScores()) tabs.open('core');
   greet();
 });
 
@@ -952,7 +868,7 @@ form.addEventListener('change', (event) => {
   updateDependents();
   show(readForm(character.Seed));
   if (event.target.name === 'stat_generation' && needsScores()) {
-    openTab('Core');
+    tabs.open('core');
     say('Roll the ability scores to finish.');
   }
 });
@@ -966,28 +882,13 @@ document.getElementById('level-up').addEventListener('click', levelUp);
 sheet.addEventListener('mousedown', () => { pressed = true; });
 document.addEventListener('mouseup', () => { pressed = false; });
 
-document.getElementById('save').addEventListener('click', () => {
-  const query = readForm(character.Seed);
-  const saved = readSaved();
-  if (saved.some((entry) => JSON.stringify(entry.query) === JSON.stringify(query))) {
-    say(`${character.Name} is already saved.`);
-    return;
-  }
-  const summary = `${raceTitle(character.Race)} ${character.Class.Class}${level > 1 ? `, level ${level}` : ''}`;
-  if (writeSaved([{ name: character.Name, summary, query }, ...saved])) {
-    renderSaved();
-    say(`Saved ${character.Name} in this browser.`);
-  }
-});
-
-document.getElementById('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    say('Link copied.');
-  } catch {
-    say('Couldn’t copy. Copy the address from the address bar instead.');
-  }
-});
+document.getElementById('save').addEventListener('click', () => saved.add({
+  name: character.Name,
+  summary: `${raceTitle(character.Race)} ${character.Class.Class}${level > 1 ? `, level ${level}` : ''}`,
+  query: readForm(character.Seed),
+  result: character,
+}));
+document.getElementById('copy').addEventListener('click', copyLink);
 
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
@@ -1010,17 +911,19 @@ function goToPrint() {
   showPrint();
 }
 
-// The layout has its own way to leave out what isn't prepared, so it needs every spell.
-function renderEverySpell() {
+// The layout has its own way to leave out what isn't prepared, so it needs every spell on the sheet.
+function showEverySpell() {
   const filtered = onlyPrepared;
   onlyPrepared = false;
   render();
   onlyPrepared = filtered;
 }
 
+const printOptions = (preparedOnly) => toPrint(sheet, { seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared: preparedOnly });
+
 function showPrint() {
-  renderEverySpell();
-  openPrint({ sheet, seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared, say });
+  showEverySpell();
+  openPrint(printOptions(onlyPrepared));
 }
 
 document.getElementById('print-anyway').addEventListener('click', () => {
@@ -1029,8 +932,9 @@ document.getElementById('print-anyway').addEventListener('click', () => {
 });
 document.getElementById('print-fix').addEventListener('click', () => {
   printCheck.close();
-  openTab(unfinished[0].tab);
-  document.getElementById(`tab-${unfinished[0].tab.toLowerCase()}`).focus();
+  const tab = unfinished[0].tab.toLowerCase();
+  tabs.open(tab);
+  document.getElementById(`tab-${tab}`).focus();
 });
 document.getElementById('print-back').addEventListener('click', () => {
   history.replaceState(null, '', location.search);
@@ -1040,110 +944,26 @@ document.getElementById('print-back').addEventListener('click', () => {
   document.getElementById('print').focus();
 });
 
-function saveFile(text, type, extension) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const fileName = `${character.Name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${extension}`;
-  el('a', { href: url, download: fileName }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  say(`Downloaded ${fileName}.`);
+function wholePicture() {
+  showEverySpell();
+  const everything = printOptions(false);
+  render();
+  return printPicture(everything);
 }
 
-async function savePicture() {
-  say('Making the picture.');
-  try {
-    await ready();
-    renderEverySpell();
-    const picture = printPicture({ sheet, seed: character.Seed, prepares: 'Prepared' in character['Spell Casting'], onlyPrepared: false, say });
-    render();
-    saveFile(await picture, 'image/png', 'png');
-  } catch (error) {
-    console.error(error);
-    say('This browser couldn’t make the picture. Try PDF instead.');
-  }
-}
-
-const DOWNLOADS = {
-  json: () => saveFile(JSON.stringify(character, null, 2), 'application/json', 'json'),
-  // The browser makes the PDF, from the same layout as printing.
-  pdf: startPrint,
-  png: savePicture,
-  markdown: () => saveFile(toMarkdown(character), 'text/markdown', 'md'),
-};
-
-const downloadButton = document.getElementById('download');
-const downloadMenu = document.getElementById('download-menu');
-const downloadItems = [...downloadMenu.children];
-
-function toggleDownloads(open) {
-  downloadMenu.hidden = !open;
-  downloadButton.setAttribute('aria-expanded', open);
-}
-
-downloadButton.addEventListener('click', () => {
-  if (needsScores()) {
-    say('Roll the ability scores before downloading.');
-    return;
-  }
-  toggleDownloads(downloadMenu.hidden);
-  if (!downloadMenu.hidden) downloadItems[0].focus();
-});
-
-for (const item of downloadItems) {
-  item.addEventListener('click', () => {
-    toggleDownloads(false);
-    downloadButton.focus();
-    DOWNLOADS[item.dataset.format]();
-  });
-}
-
-// While the menu is open, its own letters come before the shortcuts for the whole page.
-downloadMenu.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  const from = downloadItems.indexOf(event.target);
-  const to = { ArrowUp: from - 1, ArrowDown: from + 1, Home: 0, End: downloadItems.length - 1 }[event.key];
-  const chosen = downloadItems.find((item) => item.textContent[0].toLowerCase() === event.key.toLowerCase());
-  if (to !== undefined) downloadItems[(to + downloadItems.length) % downloadItems.length].focus();
-  else if (chosen) chosen.click();
-  else if (event.key === 'Escape') {
-    toggleDownloads(false);
-    downloadButton.focus();
-  } else return;
-  event.preventDefault();
-  event.stopPropagation();
-});
-
-// Clicking or tabbing away closes it.
-document.addEventListener('click', (event) => {
-  if (!event.target.closest('.dropdown')) toggleDownloads(false);
-});
-downloadMenu.addEventListener('focusout', (event) => {
-  if (event.relatedTarget && !event.relatedTarget.closest('.dropdown')) toggleDownloads(false);
+setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
+  json: () => saveFile(JSON.stringify(character, null, 2), 'application/json', character.Name, 'json'),
+  pdf: startPrint, // the browser makes the PDF, from the same layout as printing
+  png: () => savePicture(wholePicture, character.Name),
+  markdown: () => saveFile(toMarkdown(character), 'text/markdown', character.Name, 'md'),
+}, () => {
+  if (needsScores()) say('Roll the ability scores before downloading.');
+  return !needsScores();
 });
 
 document.getElementById('print').addEventListener('click', startPrint);
 
-// Single-key commands, except while a choice is being made from a list.
-document.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-  if (document.querySelector('dialog[open]')) return;
-  if (event.target.closest('select, input:not([type="checkbox"]), [contenteditable]')) return;
-  const id = (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS)[event.key.toLowerCase()];
-  if (id) document.getElementById(id).click();
-});
-
-// The button is named after the mode it switches to, not the one in use.
-const otherMode = () => (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-const nameMode = () => { document.getElementById('other-mode').textContent = otherMode() === 'light' ? 'Light' : 'Dark'; };
-nameMode();
-document.getElementById('mode').addEventListener('click', () => {
-  document.documentElement.dataset.theme = otherMode();
-  nameMode();
-  try {
-    localStorage.setItem('theme', document.documentElement.dataset.theme);
-  } catch {
-    // Storage is blocked, so the choice lasts until the page is closed.
-  }
-});
+setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
 window.addEventListener('popstate', openAddress);
 
@@ -1151,5 +971,5 @@ fillRaces();
 fillSelect('class', options.classes.map((entry) => entry.name));
 fillSelect('background', [...options.backgrounds].sort());
 fillSelect('alignment', options.alignments);
-renderSaved();
 openAddress();
+saved.fill(make);

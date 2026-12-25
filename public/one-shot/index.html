@@ -17,7 +17,8 @@
   <link rel="stylesheet" href="/one-shot/print.css" data-view="print" media="not all">
   <script src="/kit/theme.js"></script>
   <script type="module" blocking="render" src="/one-shot/app.js"></script>
-  <link rel="stylesheet" href="/toolkit/bar.css">
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
   <link rel="modulepreload" href="/kit/kit.js">
   <link rel="modulepreload" href="/one-shot/generator/params.js">
   <link rel="modulepreload" href="/one-shot/generator/oneshot.js">
@@ -31,10 +32,12 @@
   <link rel="modulepreload" href="/kit/print.js">
   <link rel="modulepreload" href="/one-shot/layout.js">
   <link rel="modulepreload" href="/one-shot/saved.js">
+  <link rel="modulepreload" href="/kit/keep.js">
   <link rel="modulepreload" href="/npc/npcs/params.js">
   <link rel="modulepreload" href="/encounter/encounters/params.js">
   <link rel="modulepreload" href="/map/maps/params.js">
-  <link rel="modulepreload" href="/one-shot/generator/random.js">
+  <link rel="modulepreload" href="/kit/random.js">
+  <link rel="modulepreload" href="/one-shot/generator/groups.js">
   <link rel="modulepreload" href="/one-shot/generator/template.js">
   <link rel="modulepreload" href="/one-shot/generator/encounter.js">
   <link rel="modulepreload" href="/encounter/encounters/encounter.js">
@@ -67,8 +70,8 @@
   <link rel="modulepreload" href="/encounter/encounters/library/themes.js">
   <link rel="modulepreload" href="/encounter/encounters/library/statblocks.js">
   <link rel="modulepreload" href="/encounter/encounters/library/descriptions.js">
-  <link rel="modulepreload" href="/encounter/encounters/random.js">
-  <link rel="modulepreload" href="/npc/npcs/random.js">
+  <link rel="modulepreload" href="/encounter/encounters/library/tactics.js">
+  <link rel="modulepreload" href="/encounter/encounters/teamwork.js">
   <link rel="modulepreload" href="/npc/npcs/library/people.js">
   <link rel="modulepreload" href="/npc/npcs/library/trades.js">
   <link rel="modulepreload" href="/npc/npcs/library/drives.js">
@@ -76,33 +79,57 @@
   <link rel="modulepreload" href="/npc/npcs/library/looks.js">
   <link rel="modulepreload" href="/npc/npcs/library/gear.js">
   <link rel="modulepreload" href="/npc/npcs/library/names.js">
-  <link rel="modulepreload" href="/map/maps/random.js">
   <link rel="modulepreload" href="/map/maps/map-kinds.js">
   <link rel="modulepreload" href="/encounter/encounters/library/levels.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
 </head>
 <body>
-  <nav class="toolkit-bar" aria-label="Toolkit"><a href="/">Toolkit</a><a href="/one-shot/" aria-current="page">One-Shot</a><a href="/encounter/">Encounter</a><a href="/npc/">NPC</a><a href="/map/">Map</a><a href="/character/">Character</a></nav>
+  <nav class="rail" aria-label="Toolkit">
+    <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu"><span class="visually-hidden">Tools, now on </span>One-Shot</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/" aria-current="page"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/"><img src="/map/favicon.svg" alt="">Map</a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <button type="button" id="saved-button" aria-expanded="false" aria-controls="saved"><span>Saved <span id="saved-count">0</span></span></button>
+    <section id="saved" aria-labelledby="saved-title">
+      <h2 id="saved-title">Saved One-Shots</h2>
+      <ul id="saved-list"></ul>
+      <a class="rail-all" href="/#saved">Everything you’ve saved</a>
+    </section>
+  </nav>
   <header class="menu">
     <div class="commands" id="sheet-commands">
       <button type="submit" form="options" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
       <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
-      <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
-      <div class="dropdown">
-        <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
-        <div id="download-menu" role="menu" aria-labelledby="download" hidden>
-          <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
-          <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+      <div class="others">
+        <button type="button" id="more" aria-expanded="false" aria-controls="extra">More</button>
+        <div id="extra">
+          <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+          <div class="dropdown">
+            <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+            <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+            </div>
+          </div>
+          <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
         </div>
       </div>
-      <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
-      <button type="button" id="mode" aria-keyshortcuts="m"><span id="other-mode">Dark</span> <u>m</u>ode</button>
     </div>
     <div class="commands" id="print-commands" hidden>
       <button type="button" id="print-back" aria-keyshortcuts="b"><u>B</u>ack to sheet</button>
       <button type="button" id="print-reset" aria-keyshortcuts="r"><u>R</u>eset layout</button>
-      <button type="button" id="print-now" aria-keyshortcuts="p"><u>P</u>rint or save as PDF</button>
+      <button type="button" id="print-now" aria-keyshortcuts="p"><u>P</u>rint<span class="longer"> or save as PDF</span></button>
     </div>
     <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
   </header>
@@ -113,17 +140,20 @@
         <div class="fields" id="fields"></div>
       </details>
     </form>
-    <section id="saved" class="window" aria-labelledby="saved-title" hidden>
-      <h2 id="saved-title">Saved</h2>
-      <ul id="saved-list"></ul>
-    </section>
     <main>
       <article id="sheet"></article>
       <noscript>This page needs JavaScript to generate one-shots.</noscript>
     </main>
     <footer>
-      <p id="attribution"></p>
-      <p>Rooms, characters and scripts are original to this site.</p>
+      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+      <div class="credits">
+        <p id="attribution"></p>
+        <p>Rooms, characters and scripts are original to this site.</p>
+      </div>
     </footer>
   </div>
 

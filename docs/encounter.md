@@ -11,11 +11,12 @@ It only does the enemies. Where the fight is, how it starts and what goes wrong 
 - **Theme** is what the enemies have in common. The broad ones, such as Deep Winter, Haunted House or An Army on the March, have many kinds of creature in them. Under those is each group by itself, such as goblins or devils.
 - **Mix** is a leader and followers, a few equals, a crowd, or one big enemy.
 - **Enemies**: use − and + to change how many there are, or add any others. The rating follows, and says what it would take to make the fight easier or harder. **Lock** keeps the enemies while you change the players or their levels, and changing them by hand locks them. **Generate**, or another danger, theme or mix, goes back to rolling.
+- **Tactics**: how each enemy fights, who it goes for and when it stops, and under those how a mixed group works together.
 - **Dice**: click anything with a dotted underline to roll it.
 - **Print** opens a page for laying out the print, and **Download**, **PDF** goes the same way. **Image (PNG)** saves everything in the starting layout as one picture, with its pages side by side.
 - Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode.
 
-Saved fights keep their enemies. Links store a seed, so changing the library can change what an old link shows, unless its enemies are locked. Links from when this also chose a place, a start and a twist still open, without those.
+Saved fights open exactly as they were, until you change something. Links store a seed, so changing the library can change what an old link shows, unless its enemies are locked. Links from when this also chose a place, a start and a twist still open, without those.
 
 ## How it is balanced
 
@@ -28,13 +29,19 @@ Saved fights keep their enemies. Links store a seed, so changing the library can
 
 The numbers are checked by tests. They haven't been playtested.
 
+## Where the tactics come from
+
+Each enemy has its own, in `library/tactics.js`, written from its stat block: what it is good at, how clever it is and how much it wants to live. **Together** is worked out in `teamwork.js` from the stat blocks of whoever is there, such as who can hold somebody still and who can stand in a dragon's fire.
+
+The approach is inspired by [*The Monsters Know What They're Doing*](https://www.simonandschuster.co.uk/books/The-Monsters-Know-What-Theyre-Doing/Keith-Ammann/The-Monsters-Know-What-They-re-Doing/9781982122669) by Keith Ammann. The words are original, so don't paste in text from the book or its blog.
+
 ## Adding a theme or an enemy
 
-Themes are in `public/encounter/encounters/library/themes.js` and groups of creatures in `factions.js` beside it. A new enemy needs a line in `descriptions.js`, and then `npm run statblocks:encounter` fetches its stat block from the open rules. `npm test` says if a theme can't make a fight for four players at some level.
+Themes are in `public/encounter/encounters/library/themes.js` and groups of creatures in `factions.js` beside it. A new enemy needs a line in `descriptions.js` and one in `tactics.js`, and then `npm run statblocks:encounter` fetches its stat block from the open rules. `npm test` says if a theme can't make a fight for four players at some level.
 
 ## Use the generator elsewhere
 
-`public/encounter/encounters/` is the whole generator. It needs nothing outside the folder, and runs in a browser or in Node.
+`public/encounter/encounters/` is the whole generator. It needs only `public/kit/random.js` from outside the folder, and runs in a browser or in Node.
 
 ```js
 import { generateEncounter } from './encounters/encounter.js';

@@ -53,6 +53,8 @@ export default {
     court: ['charm person', 'message', 'shield', 'detect magic'],
     stage: ['dancing lights', 'vicious mockery', 'disguise self', 'minor illusion and prestidigitation'],
   },
+  // The least and the most gold on somebody, for each kind of work. Silver and copper are from 0 to 9 for everybody.
+  gold: { craft: [2, 20], labour: [0, 6], arms: [1, 15], learning: [2, 20], faith: [0, 10], crime: [0, 30], land: [0, 10], court: [15, 80], stage: [0, 12] },
   // Mostly nothing.
   simpleArmour: ['none', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'none, beyond a thick shirt', 'leather armour', 'old leather armour'],
   // For fighters. `hidden` leaves both out of the first impression. `placed` gives the weapon one of `places`. `magic` is for blocks with spells of their own. `languages` is how many the block has, and `tongue` is one more that only they would know.

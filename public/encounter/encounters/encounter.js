@@ -3,8 +3,10 @@ import factionList from './library/factions.js';
 import themeList from './library/themes.js';
 import statblocks from './library/statblocks.js';
 import descriptions from './library/descriptions.js';
+import tactics from './library/tactics.js';
+import { teamwork } from './teamwork.js';
 import { adjustments, bossExtra, dangers, groupsWithin, isTooStrong, mixes, mixFor, nearest, rangeFor, rate, totalXp } from './balance.js';
-import { newSeed, pick, pickFit } from './random.js';
+import { newSeed, pick, pickFit } from '../../kit/random.js';
 
 export const factions = factionList;
 /** What a fight can be about: broad themes, and then each group of creatures by itself. */
@@ -152,11 +154,12 @@ export function generateEncounter({ seed = newSeed(), level, partySize, levels =
     party: { partySize: size, levels },
     danger: dangers.find(({ id }) => id === danger),
     mix: mixes.find(({ id }) => id === made),
-    theme: { id: about.id, name: about.name, style: about.style },
+    theme: { id: about.id, name: about.name },
     enemies: groups.map((group) => {
       const { id, name, description, count, cr, unique, statblock } = group;
-      return { id, name, description, count, cr, leader: group === leader, unique, statblock };
+      return { id, name, description, tactics: tactics[name], count, cr, leader: group === leader, unique, statblock };
     }),
+    teamwork: teamwork(groups, ({ name }, isMany) => (isMany ? plural(name) : name)),
     group: groupText(groups),
     custom,
     balance: { rating, xp, xpEach: Math.floor(xp / size), adjustments: adjustments(groups, levels, size) },

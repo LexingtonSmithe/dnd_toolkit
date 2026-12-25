@@ -21,7 +21,7 @@ The code is in `public/character/`, and the generator in `generator/` there.
 - **Copy link** shares the exact character on screen.
 - **Save** keeps a link to the character in your browser.
 
-Links and saved characters store a seed and your choices, not the finished sheet. Changing the generator or its data can change what an old link shows. Seeds of 10 hexadecimal characters were made before the subclasses from other books were added, so they never get one of those at random.
+Links store a seed and your choices, not the finished sheet, so changing the generator or its data can change what an old link shows. Saved characters also keep the finished sheet, so they open as they were. Their name and money can be changed without disturbing the rest, but any other change, such as a new level, makes them again with the generator as it is now. Seeds of 10 hexadecimal characters were made before the subclasses from other books were added, so they never get one of those at random.
 
 ## How characters are made
 

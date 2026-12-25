@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openMap } from '../../public/map/maps/map.js';
 import { mapKey, toSvg } from '../../public/map/maps/map-svg.js';
 import { ParamError, parseMap } from '../../public/map/maps/params.js';
-import { stream } from '../../public/map/maps/random.js';
+import { stream } from '../../public/kit/random.js';
 
 const FUZZ = Number(process.env.FUZZ ?? 6); // how many maps of each kind to change at random
 const base = { seed: 'edit', width: 30, height: 20, rooms: 5, environment: 'indoors', origin: 'construct' };

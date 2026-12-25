@@ -1,6 +1,6 @@
 // The page draws who the generator makes. The rules are all in npcs/.
 import {
-  bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, savePicture, say, section, setupMenu, setupMode, setupShortcuts, store, titleField,
+  bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, savePicture, say, section, setupMenu, setupShortcuts, store, titleField,
 } from '../kit/kit.js';
 import { rollNpc, TEXTS } from './npcs/npc.js';
 import { CHOICES, ParamError, parseNpc, SCHEMA } from './npcs/params.js';
@@ -22,6 +22,7 @@ const DRIVE = ['want', 'secret', 'fear'];
 
 const sheet = document.getElementById('sheet');
 let npc; // who is on screen
+let block; // their stat block
 let raw; // their text before {{they}} and so on are filled in, so that what is locked still follows the pronouns
 let kept = {}; // what is locked or typed in: the id of a choice, or text
 let rerolls = {}; // how many times each part has been rolled again
@@ -47,10 +48,28 @@ function unlock(key) {
 
 // ---------- Showing somebody ----------
 
+/** Everything needed to show somebody again. */
+function make(query) {
+  const rolled = rollNpc(parseNpc(query));
+  return { ...rolled, block: blockFor(rolled.npc) };
+}
+
+/** Anybody saved before there was money gets what their seed and work would roll. */
+function withMoney({ npc: who, raw: texts, ...rest }) {
+  if (who.money) return { npc: who, raw: texts, ...rest };
+  const { money } = rollNpc({ seed: who.seed, trade: who.trade.id }).npc;
+  return { npc: { ...who, money }, raw: { ...texts, money }, ...rest };
+}
+
+function draw(result) {
+  ({ npc, raw, block } = withMoney(result));
+  render();
+}
+
 /** The address always describes who is on screen, so it can be shared. Returns false if the options don't work. */
 function show(query, { message, replace = false, focus } = {}) {
   try {
-    ({ npc, raw } = rollNpc(parseNpc(query)));
+    if (!saved.show(query, draw)) draw(make(query));
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     say(`Not valid: ${Object.keys(error.fields).map((name) => (SCHEMA[name]?.label ?? name).toLowerCase()).join(', ')}.`);
@@ -59,7 +78,6 @@ function show(query, { message, replace = false, focus } = {}) {
   const url = `?${new URLSearchParams({ ...query, seed: npc.seed })}`;
   if (replace) history.replaceState(null, '', url);
   else if (url !== location.search) history.pushState(null, '', url);
-  render();
   say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -77,11 +95,15 @@ function openAddress() {
   showPrint();
 }
 
-function showFromAddress() {
-  const { place, knows: _knows, offers: _offers, role: _role, type: _type, rolledFor: _rolledFor, ...query } = Object.fromEntries(new URLSearchParams(location.search));
-  // Older links have a place, a role and two lines that are gone.
+/** Older links have a place, a role and two lines that are gone. */
+function modern({ place, knows: _knows, offers: _offers, role: _role, type: _type, rolledFor: _rolledFor, ...query }) {
   if (place) query.origin ??= place;
   if (query.rerolls) query.rerolls = query.rerolls.replace(/\bplace:/, 'origin:').split(',').filter((part) => !/^(knows|offers|role|type):/.test(part)).join();
+  return query;
+}
+
+function showFromAddress() {
+  const query = modern(Object.fromEntries(new URLSearchParams(location.search)));
   setKept(query);
   if (show(query, { replace: true, message: meet })) return;
   const reason = document.getElementById('status').textContent;
@@ -221,7 +243,6 @@ function render() {
     box.classList.toggle('wide', wide);
     return box;
   });
-  const block = blockFor(npc);
   sheet.replaceChildren(header(), el('div', { className: 'boxes' }, ...windows, statBlock(block, `In a fight: ${block.name}`), notesBox()));
 }
 
@@ -254,17 +275,17 @@ document.getElementById('generate').addEventListener('click', () => {
 
 document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', startPrint);
-setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
-  json: () => saveFile(JSON.stringify({ ...npc, statblock: blockFor(npc), attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
+  json: () => saveFile(JSON.stringify({ ...npc, statblock: block, attribution: ATTRIBUTION }, null, 2), 'application/json', npc.name, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
   png: () => savePicture(() => printPicture(toPrint()), npc.name),
-  markdown: () => saveFile(toMarkdown(npc, blockFor(npc), ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
+  markdown: () => saveFile(toMarkdown(npc, block, ATTRIBUTION, notes()), 'text/markdown', npc.name, 'md'),
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
-const saved = createSaved('saved-npcs');
-document.getElementById('save').addEventListener('click', () => saved.add({ name: npc.name, summary: summary(npc), query: readKept(npc.seed) }));
+const saved = createSaved('saved-npcs', modern);
+document.getElementById('save').addEventListener('click', () => saved.add({ name: npc.name, summary: summary(npc), query: readKept(npc.seed), result: { npc, raw, block } }));
 window.addEventListener('popstate', openAddress);
 
 openAddress();
+saved.fill(make);

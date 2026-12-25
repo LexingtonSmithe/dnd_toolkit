@@ -1,12 +1,12 @@
 // The page draws what the generator makes. The rules are all in generator/.
 import {
   bracketButton, copyLink, createSaved, createTabs, el, facts, lockRow, recall, saveFile, savePicture, say, section,
-  setupMenu, setupMode, setupShortcuts, store, titleField,
+  setupMenu, setupShortcuts, store, titleField,
 } from '../kit/kit.js';
 import { describeOptions, ParamError, parse } from './generator/params.js';
 import { generateOneShot } from './generator/oneshot.js';
 import { groupBy } from './generator/tables.js';
-import { countMaps, generatedMap, readyMap } from './shot-map.js';
+import { countMaps, generatedMap, readText, readyMap } from './shot-map.js';
 import { toSvg } from '../map/toolbox/draw.js';
 import { writeLink } from '../map/toolbox/map-file.js';
 import { toMarkdown } from './markdown.js';
@@ -14,7 +14,7 @@ import { rich } from '../kit/dice.js';
 import { statBlock } from '../encounter/statblock.js';
 import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { printLayout } from './layout.js';
-import { findFile, findMap, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
+import { findFile, findMap, findPerson, savedFights, savedMaps, savedPeople, sameMap } from './saved.js';
 
 const GROUPS = {
   Party: ['level', 'partySize', 'danger', 'threat'],
@@ -90,9 +90,11 @@ function readForm(seed, forMap = generated) {
   return { ...query, ...inAddress(forMap) };
 }
 
+const turnIn = ({ mapTurn: turn }) => (/^\d{1,3}$/.test(turn) ? Number(turn) : 0);
+
 function setForm(query) {
   title = query.title ?? '';
-  mapTurn = /^\d{1,3}$/.test(query.mapTurn) ? Number(query.mapTurn) : 0;
+  mapTurn = turnIn(query);
   uses = Object.fromEntries(USES.filter((name) => query[name]).map((name) => [name, query[name]]));
   picks = Object.fromEntries(Object.entries(query).filter(([name]) => name.endsWith('Pick')));
   rerolls = Object.fromEntries((query.rerolls ?? '').split(',').filter(Boolean).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
@@ -108,8 +110,8 @@ function setAddress(query, replace) {
   else if (url !== location.search) history.pushState(null, '', url);
 }
 
-/** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
-function show(query, { message, replace = false, focus } = {}) {
+/** Makes the one-shot and map that some choices describe. `missing` is what is wrong if the map isn't in this browser, and `query` leaves it out. */
+function make(query) {
   const [forShot, forMap] = [{}, {}];
   const { mapSaved, mapTurn: _turn, ...rest } = query;
   const isGone = Boolean(mapSaved) && !findMap(mapSaved);
@@ -121,23 +123,51 @@ function show(query, { message, replace = false, focus } = {}) {
   const file = forMap.file ? findFile(forMap.file) : null;
   const isLost = Boolean(forMap.file) && !file;
   const next = isLost ? {} : forMap;
+  // Somebody saved in the NPC maker is as they were then.
+  const people = Object.fromEntries(USES.filter((name) => name.endsWith('Npc') && query[name]).map((name) => [name, findPerson(query[name])]));
+  const made = generateOneShot({ ...parse('oneshots', forShot), people });
+  const { seed, setup: { setting } } = made;
+  const drawn = mapSaved && !isGone ? findMap(mapSaved) : Object.keys(next).length ? generatedMap(next, seed, file) : readyMap(setting.id, seed, turnIn(query));
+  return {
+    shot: made, map: drawn, generated: next, missing: isGone ? 'saved' : isLost ? 'file' : null,
+    query: isGone || isLost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(next) } : query,
+  };
+}
+
+function draw(result) {
+  ({ shot, map, generated } = result);
+  render();
+}
+
+/** What to keep of a one-shot. The text of its map is enough to draw it again. */
+const keep = (made) => ({ shot: made.shot, map: { title: made.map.title, text: made.map.text } });
+
+/** Shows a one-shot as it was saved. If the map was drawn by hand and is still here, any changes to it since are shown. */
+const drawSaved = (query) => (result) => draw({
+  shot: result.shot,
+  map: (query.mapSaved && findMap(query.mapSaved)) || { ...readText(result.map.text), title: result.map.title },
+  generated: Object.fromEntries(Object.entries(MAP_NAMES).filter(([name]) => query[name] !== undefined).map(([name, field]) => [field, query[name]])),
+});
+
+/** Shows the one-shot and map that some choices describe. Returns false if the choices don't work. */
+function show(query, { message, replace = false, focus } = {}) {
+  let made = null; // unless it was saved
   try {
-    const nextShot = generateOneShot(parse('oneshots', forShot));
-    const { seed, setup: { setting } } = nextShot;
-    map = mapSaved && !isGone ? findMap(mapSaved) : Object.keys(next).length ? generatedMap(next, seed, file) : readyMap(setting.id, seed, mapTurn);
-    shot = nextShot;
-    generated = next;
+    if (!saved.show(query, drawSaved(query))) {
+      made = make(query);
+      // The choices left out of the address aren't in use either.
+      if (made.missing === 'saved') delete uses.mapSaved;
+      draw(made);
+    }
   } catch (error) {
     if (!(error instanceof ParamError)) throw error;
     // Every allowed value is too much for the status line, so this only names what was wrong.
     say(`Not valid: ${Object.keys(error.fields).map((name) => ((options[name] ?? mapOptions[name])?.label ?? name).toLowerCase()).join(', ')}.`);
     return false;
   }
-  if (isGone) delete uses.mapSaved;
-  setAddress(isGone || isLost ? { ...forShot, ...(mapSaved && !isGone && { mapSaved }), ...inAddress(next) } : query, replace);
-  render();
-  if (isGone) say('The map in this link is saved in another browser, so here’s one for the setting.');
-  else if (isLost) say('The map in this link came from a file this browser hasn’t opened, so here’s one for the setting.');
+  setAddress(made?.query ?? query, replace);
+  if (made?.missing === 'saved') say('The map in this link is saved in another browser, so here’s one for the setting.');
+  else if (made?.missing) say('The map in this link came from a file this browser hasn’t opened, so here’s one for the setting.');
   else say(typeof message === 'function' ? message() : message ?? '');
   if (focus) sheet.querySelector(focus)?.focus();
   return true;
@@ -155,9 +185,11 @@ function openAddress() {
   showPrint();
 }
 
+/** Older links can still have a tone. */
+const modern = ({ tone: _tone, ...query }) => query;
+
 function showFromAddress() {
-  const query = Object.fromEntries(new URLSearchParams(location.search));
-  delete query.tone; // older links can still have one
+  const query = modern(Object.fromEntries(new URLSearchParams(location.search)));
   setForm(query);
   if (show(query, { replace: true, message: begins })) return;
   const reason = document.getElementById('status').textContent;
@@ -526,7 +558,6 @@ document.getElementById('copy').addEventListener('click', async () => {
   if ((uses.mapSaved || generated.file) && status.textContent.startsWith('Link copied')) say('Link copied, but the map is only in this browser. Open it in Rapid Map Maker to get a link to send too.');
 });
 document.getElementById('print').addEventListener('click', startPrint);
-setupMode(document.getElementById('mode'), document.getElementById('other-mode'));
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {
   json: () => saveFile(JSON.stringify(shot, null, 2), 'application/json', shot.title, 'json'),
   pdf: startPrint, // the browser makes the PDF, from the same layout as printing
@@ -535,13 +566,18 @@ setupMenu(document.getElementById('download'), document.getElementById('download
 });
 setupShortcuts(() => (isPrinting() ? PRINT_SHORTCUTS : SHORTCUTS));
 
-const saved = createSaved('saved-one-shots');
+const saved = createSaved('saved-one-shots', modern);
 document.getElementById('save').addEventListener('click', () => saved.add({
   name: shot.title,
   summary: `${shot.setup.faction.name}, ${shot.setup.setting.name}, level ${shot.settings.level}`,
   query: readForm(shot.seed),
+  result: keep({ shot, map }),
 }));
 window.addEventListener('popstate', openAddress);
 
 buildFields();
 openAddress();
+saved.fill((query) => {
+  const made = make(query);
+  return made.missing ? null : keep(made);
+});

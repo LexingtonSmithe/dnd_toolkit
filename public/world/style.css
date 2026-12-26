@@ -1,0 +1,6 @@
+/* Only for the world map maker. It has the same toolbox as the battle map maker, whose styles are in map/toolbox/toolbox.css. */
+.aim, #map .aim :is(path, text) { pointer-events: none; }
+.aim { stroke-width: 1.2; }
+#map.over { cursor: move; }
+/* Its Print is a button, not a menu. */
+#print::after { content: none; }

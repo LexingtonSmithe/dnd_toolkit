@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid World Map Maker</title>
+  <meta name="description" content="Draw a world map for D&amp;D: land and sea, forests, rivers, roads and towns. Then print it, or download it as a picture.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/world/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/kit/sheet.css">
+  <link rel="stylesheet" href="/map/maps/maps.css">
+  <link rel="stylesheet" href="/map/toolbox/toolbox.css">
+  <link rel="stylesheet" href="/world/style.css">
+  <script src="/kit/theme.js"></script>
+  <script type="module" blocking="render" src="/world/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/kit/random.js">
+  <link rel="modulepreload" href="/map/toolbox/paper.js">
+  <link rel="modulepreload" href="/world/draw.js">
+  <link rel="modulepreload" href="/world/world.js">
+  <link rel="modulepreload" href="/world/world-file.js">
+  <link rel="modulepreload" href="/kit/keep.js">
+  <link rel="modulepreload" href="/map/toolbox/draw.js">
+  <link rel="modulepreload" href="/map/toolbox/floor.js">
+  <link rel="modulepreload" href="/map/maps/map-lines.js">
+  <link rel="modulepreload" href="/map/toolbox/map-file.js">
+  <link rel="modulepreload" href="/map/toolbox/things.js">
+  <link rel="modulepreload" href="/map/maps/map.js">
+  <link rel="modulepreload" href="/map/maps/map-file.js">
+  <link rel="modulepreload" href="/map/maps/map-edit.js">
+  <link rel="modulepreload" href="/map/maps/map-kinds.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
+</head>
+<body>
+  <nav class="rail" aria-label="Toolkit">
+    <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu"><span class="visually-hidden">Tools, now on </span>World Map</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li><li><a class="planned" href="/soon/?for=campaign"><img src="/soon/icons/campaign.svg" alt="">Campaign <i>Soon</i></a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li><li><a class="planned" href="/soon/?for=villain"><img src="/soon/icons/villain.svg" alt="">Villain <i>Soon</i></a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/"><img src="/map/favicon.svg" alt="">Map</a></li><li><a href="/world/" aria-current="page"><img src="/world/favicon.svg" alt="">World Map</a></li><li><a class="planned" href="/soon/?for=location"><img src="/soon/icons/location.svg" alt="">Location <i>Soon</i></a></li><li><a class="planned" href="/soon/?for=shop"><img src="/soon/icons/shop.svg" alt="">Shop <i>Soon</i></a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <button type="button" id="saved-button" aria-haspopup="dialog"><span>Saved <span id="saved-count">0</span></span></button>
+  </nav>
+  <header class="menu">
+    <div class="commands many">
+      <button type="button" id="undo" aria-keyshortcuts="Control+z">Undo</button>
+      <button type="button" id="redo" aria-keyshortcuts="Control+y">Redo</button>
+      <button type="button" id="save" class="apart" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <div class="others">
+        <button type="button" id="more" aria-expanded="false" aria-controls="extra">More</button>
+        <div id="extra">
+          <button type="button" id="open" aria-keyshortcuts="o"><u>O</u>pen</button>
+          <button type="button" id="blank" aria-keyshortcuts="b"><u>B</u>lank map</button>
+          <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+          <div class="dropdown">
+            <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+            <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="file"><u>M</u>ap file, to open here again</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="normal"><u>N</u>ormal PNG, 16 pixel squares</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="large"><u>L</u>arge PNG, 32 pixel squares</button>
+            </div>
+          </div>
+          <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+          <button type="button" id="grid" class="apart" aria-keyshortcuts="g"><span id="other-grid">Hide</span> <u>g</u>rid</button>
+        </div>
+      </div>
+    </div>
+    <div class="prompt">
+      <p>&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+      <div class="zoom">
+        <label for="zoom">Zoom: <output id="zoom-shown" for="zoom"></output></label>
+        <input type="range" id="zoom" min="0" max="3" step="0.05">
+        <button type="button" id="whole" class="bracketed">Whole map</button>
+      </div>
+    </div>
+  </header>
+  <input type="file" id="file" accept=".json,application/json" aria-label="World map file" hidden>
+  <div class="layout">
+    <section class="window toolbox" aria-labelledby="toolbox-title">
+      <h2 id="toolbox-title">Toolbox</h2>
+      <ul id="tools"></ul>
+    </section>
+    <main>
+      <section class="window map-window">
+        <h2 id="title"></h2>
+        <div id="stage">
+          <div id="map" class="map"></div>
+        </div>
+      </section>
+      <p id="hint"></p>
+      <noscript>This page needs JavaScript to make maps.</noscript>
+    </main>
+  </div>
+  <dialog id="saved" class="window" aria-labelledby="saved-title">
+    <h2 id="saved-title">Open a map</h2>
+    <p>Saved in this browser:</p>
+    <p id="saved-none">Nothing yet. Save this map and it will be here to open again.</p>
+    <ul id="saved-list"></ul>
+    <div class="answers">
+      <button type="button" id="choose-file" class="bracketed">Open a world map file</button>
+      <button type="button" id="close-saved" class="bracketed">Close</button>
+    </div>
+  </dialog>
+  <div id="paper"></div>
+</body>
+</html>

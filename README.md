@@ -1,6 +1,6 @@
 # The DnD Toolkit
 
-Five tools for D&D under one roof, with a rail down the side to move between them and a front page that lists everything saved in any of them. Plain HTML, CSS and JavaScript: no build step, no server and no dependencies. Everything is made in the browser.
+Six tools for D&D under one roof, with a rail down the side to move between them and a front page that lists everything saved in any of them. Plain HTML, CSS and JavaScript: no build step, no server and no dependencies. Everything is made in the browser.
 
 | Tool | Address | What it does |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ Five tools for D&D under one roof, with a rail down the side to move between the
 | [Encounter](docs/encounter.md) | `/encounter/` | A balanced fight for any party, with stat blocks |
 | [NPC](docs/npc.md) | `/npc/` | Somebody to meet: how to play them, what they want and what they hide |
 | [Map](docs/map.md) | `/map/` | Battle maps to draw, generate, print and show on a screen |
+| [World Map](docs/world.md) | `/world/` | Lands and seas to paint, with forests, rivers, roads and towns |
 | [Character](docs/character.md) | `/character/` | Characters to roll, change and level up |
 
 Each page above says how to use the tool, and how to change what it makes.
@@ -46,7 +47,7 @@ The tests fail if one of the first two was forgotten.
 
 ## Backups
 
-Everything the tools save is only in the browser it was saved in. At the foot of every page but the map maker’s, which fills the window:
+Everything the tools save is only in the browser it was saved in. At the foot of every page but the two map makers’, which fill the window:
 
 - **Back up** (`B` on the front page) downloads one file with everything saved in every tool, notes, opened map files and the map left open in the toolbox. Settings such as dark mode are not in it. The file isn't encrypted, so anybody who has it can read the notes.
 - **Restore** (`R` on the front page) adds a backup to what is in this browser. Nothing here is replaced or removed. What is already here is skipped, two sets of notes on the same thing are joined, and a map that is different here is added beside it. If there isn't room for all of it, nothing is changed.

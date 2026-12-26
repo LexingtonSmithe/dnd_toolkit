@@ -7,6 +7,8 @@
 .slot .line { grid-template-columns: 6.5rem minmax(0, 1fr); }
 .slot .goods :is(th, .sold td):nth-child(4) { display: none; }
 .slot .goods :is(th, .sold td):nth-child(3) { padding-right: 0; }
+.slot .board .dish > td:last-child { display: none; }
+.slot .board .dish > td:nth-child(2) { padding-right: 0; }
 .slot .about { padding: 0; }
 .slot .written { white-space: pre-wrap; overflow-wrap: anywhere; }
 

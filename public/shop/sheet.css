@@ -12,12 +12,20 @@
   .goods .sold td:nth-child(4) { grid-column: 1 / -1; width: auto; text-align: right; }
   .goods .sold td:nth-child(2):not(:empty)::before { content: "× "; }
   .goods .more:not([hidden]) { display: grid; }
+  .board, .board > tbody { display: block; }
+  .board .part { display: flex; justify-content: space-between; align-items: baseline; }
+  .board .dish { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .board > tbody > .part > td:last-child { width: auto; }
+  .board > tbody > .dish > td:last-child { grid-column: 1 / -1; width: auto; }
+  .board .more:not([hidden]) { display: block; }
 }
 @media print {
   .line { grid-template-columns: 6.5rem minmax(0, 1fr); break-inside: avoid; }
   .line dd:nth-child(3), .tools, .add, .goods :is(th, .sold td):nth-child(4) { display: none; }
   .boxes { gap: 1.2rem; }
-  .goods tr { break-inside: avoid; }
+  .board .dish > td:last-child { display: none; }
+  .part button { display: none; }
+  :is(.goods, .board) tr { break-inside: avoid; }
   textarea { border: 0; resize: none; }
   textarea::placeholder { color: transparent; }
 }

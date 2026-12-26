@@ -1,6 +1,6 @@
 // Lines that suit any shop. {{they}}, {{their}} and the rest are the shopkeeper's, and {{last}} is their last name.
 export default {
-  // How big the place is that it is in. `shelves` is how many things it sells, `most` is the dearest magic item and `purse` is the gold it has to buy things with.
+  // How big the place is that it is in, smallest first. `shelves` is how many things it sells, `most` is the dearest magic item and `purse` is the gold it has to buy things with.
   sizes: [
     { id: 'village', name: 'Village', shelves: 9, magic: { none: 0, few: 2, many: 5 }, rarities: ['Common', 'Uncommon'], most: 600, purse: [20, 120] },
     { id: 'town', name: 'Town', shelves: 13, magic: { none: 0, few: 3, many: 7 }, rarities: ['Common', 'Uncommon', 'Rare'], most: 6000, purse: [150, 700] },
@@ -9,6 +9,8 @@ export default {
   prices: [
     { id: 'bargain', name: 'Cheap (−20%)', times: 0.8 }, { id: 'fair', name: 'Fair', times: 1 }, { id: 'dear', name: 'Dear (+25%)', times: 1.25 }, { id: 'robbery', name: 'Robbery (+50%)', times: 1.5 },
   ],
+  // How good a tavern is, from the bottom up. It decides what is on the menu.
+  standings: [{ id: 'rough', name: 'Rough' }, { id: 'modest', name: 'Modest' }, { id: 'comfortable', name: 'Comfortable' }, { id: 'grand', name: 'Grand' }],
   magic: [{ id: 'none', name: 'None' }, { id: 'few', name: 'A little' }, { id: 'many', name: 'Plenty' }],
 
   adjectives: ['Rusty', 'Golden', 'Crooked', 'Lucky', 'Last', 'Honest', 'Sleepy', 'Broken', 'Silver', 'Merry', 'Second', 'Blue', 'Wandering', 'Hungry', 'Gilded', 'Nervous', 'Old', 'Laughing', 'Red', 'Upside-Down', 'Quiet', 'Borrowed', 'Grumpy', 'Polished'],

@@ -1,5 +1,5 @@
 // The Markdown download.
-import { factsOf, keeperLines, priceOf, summary, textOf, TEXTS, WINDOWS } from './sheet.js';
+import { effectsOf, factsOf, keeperLines, priceOf, summary, textOf, TEXTS, WINDOWS } from './sheet.js';
 
 const lead = (label, text) => `**${label}:** ${text}`;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -14,7 +14,9 @@ export function toMarkdown(shop, credits, notes) {
     shop.impression.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n'),
     `## Shopkeeper: ${shop.keeper.name}`, ...keeperLines(shop).map(([name, text]) => lead(name, text)),
     ...WINDOWS.flatMap(([title, keys]) => [`## ${title}`, ...keys.map((key) => lead(TEXTS[key], capital(shop[key])))]),
-    '## Stock', table(shop.stock),
+    ...(shop.menu ? ['## Menu', ...shop.menu.flatMap(({ name, lines }) => [`### ${name}`, lines.map((line) => `- **${line.name}**, ${priceOf(line)}. ${line.text}`).join('\n')])] : []),
+    ...(effectsOf(shop).length ? ['## What the menu does', ...effectsOf(shop).map(({ name, effect }) => lead(name, effect))] : []),
+    shop.menu ? '## Also for sale' : '## Stock', table(shop.stock),
     ...(shop.treasure.length ? ['## Magic items', table(shop.treasure), ...shop.treasure.flatMap((line) => [`### ${line.name}`, factsOf(line).join(' '), paragraphs(textOf(line))])] : []),
     ...(notes ? ['## Notes', notes] : []),
     '---', ...credits,

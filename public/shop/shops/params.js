@@ -7,6 +7,7 @@ const seed = (label) => ({ type: 'text', label, max: 40, pattern: /^[\w-]+$/ });
 export const CHOICES = {
   type: choice('Sells', types),
   size: choice('Where', details.sizes),
+  standing: choice('Standing', details.standings), // only taverns have one
   prices: choice('Prices', details.prices),
   magic: choice('Magic', details.magic),
 };

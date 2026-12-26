@@ -1,7 +1,11 @@
 // What can be printed, and where it starts. kit/print.js does the arranging.
 import { el, section } from '../kit/kit.js';
+import { effectsOf } from './sheet.js';
 
-export const ROWS = [['box-details'], ['box-impression', 'box-keeper'], ['box-stock', 'box-business'], ['box-magic', 'box-going-on'], ['box-notes'], ['box-rules']];
+const ROWS = [['box-details'], ['box-impression', 'box-keeper'], ['box-stock', 'box-business'], ['box-magic', 'box-going-on'], ['box-notes'], ['box-rules']];
+// The menu starts a page of its own, so that it can be handed to the players.
+const TAVERN_ROWS = [['box-details'], ['box-impression', 'box-keeper'], ['box-business', 'box-going-on'], ['box-stock', 'box-effects'], ['box-magic'], ['box-notes'], ['box-rules'], ['box-menu']];
+export const rowsFor = (shop) => (shop.menu ? TAVERN_ROWS : ROWS);
 
 /** A copy with nothing in it to click: text stays, and buttons go. */
 function plain(original) {
@@ -35,7 +39,15 @@ function notesBox(notes) {
   return { id: 'box-notes', group: 'The shop', title: 'Notes', node: section('Notes', flow), flow, size: { w: 24, min: 4, h: 80 } };
 }
 
-export function printBoxes(sheet, notes, credit) {
+/** What the food and drink do is only for the DM, so it isn't on the menu. */
+function effectsBox(shop) {
+  const effects = effectsOf(shop);
+  if (!effects.length) return null;
+  const list = el('dl', { className: 'stack' }, ...effects.map(({ name, effect }) => el('div', {}, el('dt', {}, el('b', { textContent: name })), el('dd', { textContent: effect }))));
+  return { id: 'box-effects', group: 'What it sells', title: 'What the menu does', node: section('What the menu does', list), flow: list, size: { w: 12, min: 7 } };
+}
+
+export function printBoxes(shop, sheet, notes, credit) {
   const box = (id, group, title, from, size, more = {}) => {
     const node = plain(sheet.querySelector(from));
     return { id, group, title, node, size, ...more };
@@ -44,13 +56,19 @@ export function printBoxes(sheet, notes, credit) {
     const made = box(...args);
     return { ...made, flow: made.node.querySelector('tbody') };
   };
+  const menuBox = (...args) => {
+    const made = table(...args);
+    made.node.querySelector('h3').textContent = `Menu: ${shop.name}`; // the players only get this page
+    return made;
+  };
   return [
     box('box-details', 'The shop', 'Name and details', 'header', { w: 24, min: 8 }),
     box('box-impression', 'The shop', 'First impression', '#impression', { w: 12, min: 7 }),
     box('box-keeper', 'The shop', 'Shopkeeper', '#keeper', { w: 12, min: 7 }),
     box('box-business', 'The shop', 'How it does business', '#business', { w: 12, min: 7 }),
     box('box-going-on', 'The shop', 'What is going on', '#going-on', { w: 12, min: 7 }),
-    table('box-stock', 'What it sells', 'Stock', '#stock', { w: 12, min: 8 }, { credit }),
+    ...(shop.menu ? [menuBox('box-menu', 'What it sells', 'Menu', '#menu', { w: 24, min: 8, apart: true }), effectsBox(shop)] : []),
+    table('box-stock', 'What it sells', shop.menu ? 'Also for sale' : 'Stock', '#stock', { w: 12, min: 8 }, { credit }),
     ...(sheet.querySelector('#magic tbody') ? [table('box-magic', 'What it sells', 'Magic items', '#magic', { w: 12, min: 8 }, { credit })] : []),
     rulesBox(sheet, credit),
     notesBox(notes),

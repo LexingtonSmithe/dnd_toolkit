@@ -8,6 +8,7 @@ Generates shops for D&D: what is for sale, what it costs, who is behind the coun
 - **Sells, Where, Prices and Magic** are chosen from lists. A bigger place has more on the shelves, dearer magic and more money to buy things from the party.
 - **Stock**: click a name for its numbers and rules. **New** swaps one thing for another, **Lock** keeps it for the next shop, and **New stock** changes all of it.
 - **Add** puts any item in the library on the shelf, locked. For a magic weapon, say which: "Weapon, +1 (Dagger)". Leave that out and one is chosen. Some things have no price, so they can't be added.
+- **Taverns** have a menu as well: drink, food, rooms, stables and services. **Standing**, from rough to grand, decides what is on it. **New** and **Lock** work as they do for stock, and each part has a button to roll all of it. Click a name with a **+** for what it does in the rules, which only the DM sees. On the print page the menu is a box of its own, without those, so it can be handed to the players.
 - **Shopkeeper**: **New** finds somebody else, and **Lock** gives them the next shop too. **Open in the NPC maker** shows the same person with everything else about them.
 - **Every other line** has **New** and **Lock**. Click the text to write your own, which locks it. Clear it to go back to what was rolled.
 - **Notes** are kept in this browser for each shop.
@@ -21,22 +22,24 @@ Links store a seed and your changes, so changing the library, the items or the N
 - Each kind of shop always has a few things, and the rest is chosen from its list.
 - Fair prices are the usual ones. The others are rounded, and the item says what it usually costs.
 - How many there are depends on the price. Food, rooms and services aren't counted.
+- The names, prices and effects on a tavern's menu are this site's own. The prices are set around what the rules charge for ale, wine, meals and rooms.
 - Magic items are never legendary, never without a price, and never on the "gamechanging" list unless they are armour. A village stops at uncommon and 600 gp, a town at rare and 6,000 gp, and a city at very rare and 40,000 gp. Those limits are this site's own, not from the rules. Anything with a price can still be added by hand.
 
 ## What can be in a link
 
 | Option | What it is |
 | --- | --- |
-| `type`, `size`, `prices`, `magic` | Chosen from a list |
+| `type`, `size`, `standing`, `prices`, `magic` | Chosen from a list. Only a tavern (`inn`) has a `standing` |
 | `name`, `front`, `inside`, `buys`, `purse`, `haggle`, `rule`, `guard`, `customer`, `special`, `trouble`, `talk` | Your own text, up to 300 characters (64 for a name) |
 | `keeper` | The shopkeeper's own seed |
 | `keep`, `out` | Up to 60 items that are locked, or were swapped: `torch.12,weapon-1~dagger.1` is 12 torches and one +1 dagger |
 | `seed` | The same seed and options always give the same shop |
-| `rerolls` | `name:1,stock:2` rolls those parts again. `treasure` is the magic items |
+| `rerolls` | `name:1,stock:2` rolls those parts again. `treasure` is the magic items, and `drink`, `food`, `rooms`, `stables` and `services` are the menu |
 
 ## Changing the content
 
 Everything is in `public/shop/shops/library/`. Add an entry and reload.
 
 - `types.js`: the kinds of shop. The top of the file says what each part is for. The names of items have to match the library, which the tests check.
+- `menu.js`: what taverns sell, with the standings that have it. A name can't be the same as anything in the item library.
 - `details.js`: how big a place is, how dear its prices are, and the lines that suit any shop. Write `{{they}}`, `{{their}}` and so on for the shopkeeper, and `{{last}}` for their last name.

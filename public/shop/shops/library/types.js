@@ -2,7 +2,9 @@
 //   trade, jobs   the shopkeeper's kind of work in the NPC maker, and their profession
 //   where         where they are when somebody comes in, to read out
 //   nouns, signs  for names: "Brand's Forge" and "The Rusty Anvil"
-//   inside        what is through the door, to read out. Whole sentences
+//   inside        what is through the door, to read out. Whole sentences. With a menu, a list for each standing
+//   menu          it is a tavern, so it sells what is in menu.js as well
+//   shelves       multiplies how many things are in stock
 //   always, stock what every one of them has, and what the rest is chosen from
 //   magic         which magic items it might have: their `kinds`, or `names` to look for. `usual` is how much there is, and `more` multiplies it
 //   buys          what they will buy from the party. Reads after "Buys"
@@ -85,11 +87,16 @@ export default [
     stock: ['Draught horse', 'Pony', 'Mule', 'Donkey', 'Warhorse', 'Camel', 'Mastiff', 'Pack saddle', 'Military saddle', 'Exotic saddle', 'Saddlebags', 'Cart', 'Wagon', 'Carriage', 'Chariot', 'Sled', 'Barding: Leather', 'Barding: Padded', 'Whip', 'Bucket', 'Blanket'],
     magic: { usual: ['none', 'none', 'few'], names: /^(Horseshoes|Saddle of|Potion of Animal Friendship|Ring of Animal Influence|Golden Lions|Onyx Dog|Marble Elephant|Ivory Goats)/ },
     buys: 'animals, tack and anything with wheels', wealth: 1.2 },
-  { id: 'inn', name: 'Inn or tavern', trade: 'craft', jobs: ['innkeeper', 'brewer', 'pot washer'], where: 'Behind the bar',
-    nouns: ['Rest', 'Tavern', 'Arms', 'Inn'], signs: ['Goose', 'Pony', 'Boar', 'Tankard', 'Dragon'],
-    inside: ['A fire is going, and the talk stops for as long as it takes everybody to look at you.', 'The ceiling is low and black with smoke. Every table has initials carved in it, and one has a whole poem.', 'It is packed, loud and warm. The only free table is the one that wobbles.'],
-    always: ['Ale', 'Modest meals', 'Modest inn', 'Common wine'],
-    stock: ['Ale (gallon)', 'Banquet', 'Bread', 'Cheese', 'Meat', 'Fine wine', 'Squalid inn', 'Poor inn', 'Comfortable inn', 'Wealthy inn', 'Poor meals', 'Comfortable meals', 'Wealthy meals', 'Stabling (1 day)', 'Animal feed (1 day)', 'Rations (1 day)', 'Candle', 'Dice set', 'Playing card set', 'Untrained hireling', 'Messenger'],
+  { id: 'inn', name: 'Tavern', trade: 'craft', jobs: ['innkeeper', 'brewer', 'pot washer'], where: 'Behind the bar', menu: true, shelves: 0.4,
+    nouns: ['Rest', 'Tavern', 'Arms', 'Inn'], signs: ['Goose', 'Pony', 'Boar', 'Tankard', 'Dragon', 'Stag', 'Kettle', 'Giant', 'Wheel', 'Moon'],
+    inside: {
+      rough: ['The ceiling is low and black with smoke. Every table has initials carved in it, and one has a whole poem.', 'The floor is sawdust, and it is there for a reason. The only free table is the one that wobbles.', 'The talk stops for as long as it takes everybody to look at you. Then somebody spits, and it starts again.'],
+      modest: ['A fire is going, a dog is asleep in front of it, and something good is in the pot.', 'It is packed, loud and warm. Somebody moves along a bench to make room without being asked.', 'Mugs hang from hooks along the beams, each with a name on it. The menu is on a board by the fire.'],
+      comfortable: ['The tables are polished, the lamps are lit and there are cushions on the chairs. Boots are left by the door.', 'A fiddle is playing in the corner, softly enough to talk over. Everything smells of roast meat and beeswax.', 'There are flowers on the bar and a real carpet on the stairs. People here say please.'],
+      grand: ['A hundred candles are reflected in a wall of mirrors. Somebody takes your coat before you have decided to stay.', 'The ceiling is painted with clouds and small fat gods. Nobody raises their voice, but everybody looks up.', 'Each table has a cloth, a silver bell and somebody standing just out of the light, waiting for it to ring.'],
+    },
+    always: ['Candle', 'Playing card set'],
+    stock: ['Rations (1 day)', 'Dice set', 'Torch', 'Tinderbox', 'Soap', 'Waterskin', 'Oil (flask)', 'Blanket', 'Flask or tankard', 'Ale (gallon)', 'Bread', 'Cheese', 'Glass bottle', 'Mess kit', 'Lamp', 'Sack', 'Hempen rope (50 feet)', 'Common clothes'],
     magic: { usual: ['none', 'none', 'none', 'few'], names: /^(Potion of (Healing|Climbing|Heroism|Poison|Fire Breath)|Philter of Love|Alchemy Jug|Hat of Disguise|Eversmoking Bottle)$/ },
     buys: 'fresh game and full barrels, and takes other things to settle a bill', wealth: 0.7 },
   { id: 'food', name: 'Grocer', trade: 'craft', jobs: ['grocer', 'baker', 'spice trader', 'cheese maker'], where: 'Behind a stack of cheeses',

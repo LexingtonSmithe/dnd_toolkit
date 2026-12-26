@@ -1,6 +1,6 @@
 // Draws a world map as SVG text, in two colours. Nothing here depends on a stylesheet, so pictures look the same as the page.
 import { outlines, scatter } from '../map/maps/map-lines.js';
-import { barOf, bridgeTurn, LABELS, TERRAINS, terrainsOn, treeAt } from './world.js';
+import { barOf, LABELS, PLACES, TERRAINS, terrainsOn, treeAt, turnOf } from './world.js';
 
 export const S = 5; // units to a square, a quarter of one on a battle map
 export const MARGIN = 8; // units round the map
@@ -11,23 +11,25 @@ const round = (n) => Math.round(n * 10) / 10;
 /**
  * What fills each terrain: a tile of simple strokes that repeats, and how thick they are. They differ in tone as well as
  * in direction, so that they can be told apart when they are too small to make out. Tundra is bare, and the ocean has waves.
+ * Each tile is a whole number of squares, with its strokes in the middle of them, so that they line up with the grid.
  */
 export const FILLS = {
-  grass: { tile: [9, 10], width: 0.6, d: 'M2.25 1.2v2.6M6.75 6.2v2.6' },
-  plains: { tile: [18, 10], width: 0.6, d: 'M2 3.4L7 1.6M11 8.4L16 6.6' },
-  swamp: { tile: [22, 14], width: 0.7, d: 'M2.5 3.5q1.5-2 3 0t3 0M13.5 10.5q1.5-2 3 0t3 0' },
-  desert: { tile: [5.6, 5.6], width: 0.9, d: 'M1.4 1.4h0M4.2 4.2h0' },
+  grass: { tile: [10, 10], width: 0.6, d: 'M2.5 1.2v2.6M7.5 6.2v2.6' },
+  plains: { tile: [20, 10], width: 0.6, d: 'M.6 3.2L4.4 1.8M10.6 8.2L14.4 6.8' },
+  swamp: { tile: [20, 20], width: 0.7, d: 'M1 2.5q2-.45 4 0t4 0M11 12.5q2-.45 4 0t4 0' },
+  desert: { tile: [5, 5], width: 0.9, d: 'M1.25 1.25h0M3.75 3.75h0' },
 };
 
-const WAVES = 9; // units between one wave and the next
+const WAVES = 2 * S; // units between one wave and the next, each along the middle of a row of squares
 /** Waves right across the map, like the water on a battle map but further apart. Whoever draws them trims them to the coast. */
 let waves = { size: '', d: '' };
 function wavesOver(wide, high) {
   const size = `${wide},${high}`;
   if (waves.size === size) return waves.d;
   let d = '';
-  for (let y = -WAVES; y < high + WAVES; y += WAVES) {
-    for (let x = 0; x <= wide; x += 2.5) d += `${x ? 'L' : 'M'}${round(x)} ${round(y + 1.5 * Math.sin(x / 5 + y / 9) + 2.6 * Math.sin(x / 27 - y / 21))}`;
+  for (let y = S / 2; y < high; y += WAVES) {
+    // Some stretches are calmer than others, but none leaves its row. It takes 4 squares to rise and fall, half of that out of step with the next.
+    for (let x = 0; x <= wide; x += 1.25) d += `${x ? 'L' : 'M'}${round(x)} ${round(y + (1.3 + 0.6 * Math.sin(x / 27 - y / 21)) * Math.sin(((x + y) * Math.PI) / (2 * S)))}`;
   }
   waves = { size, d };
   return d;
@@ -46,11 +48,13 @@ function smoothLoop(loop) {
   return `M${middle(points.at(-1), points[0])}${points.map(([x, y], i) => `Q${round(x * S)} ${round(y * S)} ${middle([x, y], points[(i + 1) % points.length])}`).join('')}z`;
 }
 
-/** A dot at each corner of the squares */
+/** Faint lines between the squares, with gaps where they would cross, which keeps them light. */
 function drawGrid({ width, height, hasGrid }, { fore }) {
   if (!hasGrid) return '';
-  const d = Array.from({ length: height - 1 }, (_, y) => `M${S} ${(y + 1) * S}H${(width - 1) * S + 0.1}`).join('');
-  return `<path fill="none" stroke="${fore}" stroke-width="0.5" stroke-linecap="round" stroke-dasharray="0 ${S}" d="${d}"/>`;
+  const gap = 1; // on each side of a crossing
+  const lines = (size) => Array.from({ length: size - 1 }, (_, i) => (i + 1) * S);
+  const d = lines(height).map((y) => `M0 ${y}H${width * S}`).join('') + lines(width).map((x) => `M${x} 0V${height * S}`).join('');
+  return `<path fill="none" stroke="${fore}" stroke-opacity="0.35" stroke-width="0.4" stroke-dasharray="${S - 2 * gap} ${2 * gap}" stroke-dashoffset="${-gap}" d="${d}"/>`;
 }
 
 /** The terrain, with the rivers, which run under the sea and so end at the coast. */
@@ -79,21 +83,21 @@ function drawTerrain(state, { fore, back, name }) {
 
 // ---------- Trees ----------
 
-/** Each tree, as path data round its middle. The first is filled in, and the second is only lines. */
+/** Each tree, as path data round its middle: what is filled in, from back to front, then what is only lines, then what is solid. */
 const TREES = {
-  oak: ['M-.8 5V1.5H.8V5zM-2.6 2.4a2.3 2.3 0 0 1-1.2-4a2.6 2.6 0 0 1 2.6-3.2a2.8 2.8 0 0 1 4.4 1.2a2.4 2.4 0 0 1 .6 4.6a2.4 2.4 0 0 1-3.2 1.6a2.6 2.6 0 0 1-3.2-.2z', ''],
-  acacia: ['M-5.4-1.4Q-4.6-4.6 0-4.6T5.4-1.4Q2.6-.4 0-1T-5.4-1.4z', 'M0 5V2L-2.6-.9M0 2L2.6-.9'],
-  dead: ['', 'M0 5V-4.6M0 1.6L-3.2-1.4V-3.6M-1.8-.2L-3.8 .2M0-.4L2.8-2.8L3-4.8M1.6-1.8L3.8-1.4'],
-  cactus: ['M-1.1 5V1.4H-2.4Q-3.8 1.4-3.8 0V-2H-2.4V-.1H-1.1V-3.6Q-1.1-4.8 0-4.8T1.1-3.6V.9H2.4V-1.2H3.8V1Q3.8 2.4 2.4 2.4H1.1V5z', ''],
-  pine: ['M-.7 5V3H.7V5zM0-5.6L2.4-1.6H1.4L3.8 3H-3.8L-1.4-1.6H-2.4z', ''],
+  oak: [['M-1 5.6V1H1V5.6z', 'M-2.6 2.3A2.2 2.2 0 0 1-4.1-1.3A2.3 2.3 0 0 1-1.9-4.2A2.3 2.3 0 0 1 1.9-4.2A2.3 2.3 0 0 1 4.1-1.3A2.2 2.2 0 0 1 2.6 2.3A3.6 3.6 0 0 1-2.6 2.3z'], '', ''],
+  acacia: [['M-5.4-1.4Q-4.6-4.6 0-4.6T5.4-1.4Q2.6-.4 0-1T-5.4-1.4z'], 'M0 5V2L-2.6-.9M0 2L2.6-.9', ''],
+  dead: [[], '', 'M-1 5.6L-.6 2.6L-.9 1L-2-.2L-4.6 .4L-2.9-.9L-5.7-2.4L-2.4-1.7L-3.1-5L-1.5-1.7L-.1-.3L.5-1.7L.3-6L1.4-2.6L3.8-5.6L2.3-2.1L5.8-2.6L2.2-1L1.2 .8L1.1 2.6L1.7 5.6z'],
+  cactus: [['M-1.1 5V1.4H-2.4Q-3.8 1.4-3.8 0V-2H-2.4V-.1H-1.1V-3.6Q-1.1-4.8 0-4.8T1.1-3.6V.9H2.4V-1.2H3.8V1Q3.8 2.4 2.4 2.4H1.1V5z'], '', ''],
+  pine: [['M-.7 5V3H.7V5zM0-5.6L2.4-1.6H1.4L3.8 3H-3.8L-1.4-1.6H-2.4z'], '', ''],
 };
 
-const drawTree = (kind, x, y, { fore, back }) => {
-  const [solid, lines] = TREES[kind];
-  const at = `transform="translate(${round(x * S)} ${round(y * S)})" stroke="${fore}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"`;
-  const clear = `<path ${at.replace(fore, back).replace('".9"', '"3.4"')} fill="none" d="${solid}${lines}"/>`; // an edge that keeps it apart from the terrain
-  return `${clear}${lines && `<path ${at} fill="none" d="${lines}"/>`}${solid && `<path ${at} fill="${back}" d="${solid}"/>`}`;
-};
+function drawTree(kind, x, y, { fore, back }) {
+  const [solid, lines, dark] = TREES[kind];
+  const pen = (inside, colour, size, d) => (d ? `<path fill="${inside}" stroke="${colour}" stroke-width="${size}" d="${d}"/>` : '');
+  // The first is an edge that keeps it apart from the terrain.
+  return `<g transform="translate(${round(x * S)} ${round(y * S)})" stroke-linecap="round" stroke-linejoin="round">${pen('none', back, 3.4, [...solid, lines, dark].join(''))}${pen('none', fore, 0.9, lines)}${solid.map((d) => pen(back, fore, 0.9, d)).join('')}${pen(fore, fore, 0.3, dark)}</g>`;
+}
 
 // ---------- Hills and mountains ----------
 
@@ -157,18 +161,38 @@ const LOOKS = {
   city: [[keep(-9.6, 2, 4.4, 10), keep(5.4, 2, 4.4, 9), house(-5.4, 1, 5.4, 6), house(.4, 1, 5, 4.6), house(-2.6, 2, 5.4, 9), 'M-12 9V1h2v1.6h2V1h2v1.6h2V1h2v1.6h4V1h2v1.6h2V1h2v1.6h2V1h2V9z'], '', 'M-2 9V6.4a2 2 0 0 1 4 0V9zM-.6-6h1.2v2.4H-.6z'],
   castle: [[keep(-3.6, 4, 7.2, 13), 'M-7 8V0H7V8z', keep(-10, 8, 5, 12), keep(5, 8, 5, 12)], 'M0-9V-14', 'M-2 8V5a2 2 0 0 1 4 0V8zM0-14l4 1.6L0-10.8zM-8-1h1.2v2.6H-8zM6.9-1h1.2v2.6H6.9zM-.6-6H.6v2.6H-.6z'],
   tower: [['M-3.4 8L-2.8-5H2.8L3.4 8z', keep(-4.4, -4, 8.8, 5)], '', 'M-1.3 8V5.4a1.3 1.3 0 0 1 2.6 0V8zM-.6-2H.6V.8H-.6z'],
-  dock: [['M0-9a2 2 0 1 0 .01 0z'], '', 'M-.9-5.2H.9V-3.4H4.4V-1.8H.9V5.6Q4.6 5 5.6 1.8L4 2.4L7-1.6L8.6 3L7.4 2.4Q5.6 7.6 0 8.6Q-5.6 7.6-7.4 2.4L-8.6 3L-7-1.6L-4 2.4L-5.6 1.8Q-4.6 5-.9 5.6V-1.8H-4.4V-3.4H-.9z'],
+  dock: [['M-1.6 2.6H9.6V8H-1.6z', 'M-7-9.6H-1.6V8H-7z'], 'M-7-6.6H-1.6M-7-3.6H-1.6M-7-.6H-1.6M-7 2.4H-1.6M-7 5.2H-1.6M1.4 2.6V8M4.2 2.6V8M7 2.6V8', 'M-7 -7.6a1 1 0 1 0 .01 0zM-1.6 -7.6a1 1 0 1 0 .01 0zM-7 -1.6a1 1 0 1 0 .01 0zM-7 7a1 1 0 1 0 .01 0zM1.4 7a1 1 0 1 0 .01 0zM9.6 7a1 1 0 1 0 .01 0zM9.6 1.6a1 1 0 1 0 .01 0z'],
   bridge: [['M-7-3H7V3H-7z'], 'M-9.6-5.4L-7-3H7L9.6-5.4M-9.6 5.4L-7 3H7L9.6 5.4M-4.2-3V3M-1.4-3V3M1.4-3V3M4.2-3V3', ''],
+  ruins: [['M-9.4 7V-4.6L-8-6.4L-6.8-4.4L-5.4-7V7z', 'M-2 7V.4L-.6 2L.6-1L2 .8V7z', 'M5.4 7V-7H9.4V7z', 'M3-7V-9.8H8L9-8.4L10.8-9.8V-7z', 'M-11.4 9.4V7H11.4V9.4z'], 'M-7.4-2.4V5M7.4-5V5', ''],
+  cave: [['M-11.4 8L-9.4 1.4L-5.8-1.6L-3.4-7L2-8.6L6-4.8L8.8-1L11.4 8z'], 'M-7.6 4.4L-6.2 1.6M6.4-1.6L7.8 1.8', 'M-4.6 8V3.4Q-4.4-2.2 0-2.6T4.8 3.4V8z'],
+  stones: [['M-4.6 4V-6H-1.6V4z', 'M1.6 4V-6H4.6V4z', 'M-6-6V-9.2H6V-6z', 'M-11.6 7L-11-3.4L-8.4-4L-7.8 7z', 'M7.8 7L8.2-1.6L10.8-2.6L11.8 7z', 'M-3.4 8.6L-2.8 6.4H2.4L3.4 8.6z'], '', ''],
+  arrow: [[], '', 'M0-10L6.4-2.4H2.4V9H-2.4V-2.4H-6.4z'],
+  skull: [['M-7.4-2A7.4 7 0 0 1 7.4-2Q7.4 2.4 4.2 3.6V7.8H-4.2V3.6Q-7.4 2.4-7.4-2z'], 'M-1.4 5.4V7.8M1.4 5.4V7.8', 'M-3.2 -3a2 2 0 1 0 .01 0zM3.2 -3a2 2 0 1 0 .01 0zM0 1.4L1.3 3.6H-1.3z'],
+  x: [[], '', 'M-7.4-5L-5-7.4L0-2.4L5-7.4L7.4-5L2.4 0L7.4 5L5 7.4L0 2.4L-5 7.4L-7.4 5L-2.4 0z'],
+  fire: [['M0 8.4Q-6.8 8.4-6.8 2.2Q-6.8-2-3.2-5Q-3.2-2.6-1.6-1.8Q-2.2-7.4 2.4-10.4Q2-6.2 4.8-3.4Q7-1 6.8 2.6Q6.4 8.4 0 8.4z'], '', 'M0 8.4Q-3.4 8.4-3.4 5Q-3.2 2 0-.6Q3.6 2.2 3.4 5Q3.4 8.4 0 8.4z'],
+  mushroom: [['M-2.4 0Q-1.6 4-3 8H3Q1.6 4 2.4 0z', 'M-8.6 0Q-8.2-8.6 0-8.6T8.6 0Q4 1.6 0 1.6T-8.6 0z'], '', 'M-4.2 -4a1.4 1.4 0 1 0 .01 0zM0.6 -6.7a1.5 1.5 0 1 0 .01 0zM4.6 -3.4a1.2 1.2 0 1 0 .01 0z'],
+  // Walking to the left with a paw up, like the one on the flag of Wales
+  dragon: [[], '', 'M-12.6-6.2L-9.6-8.6L-9.8-11L-7.4-8.8Q-5-8.4-4.4-5.6L-3.2-4.4L-1.4-13Q.6-9.6 4.6-11.6Q4.2-8.4 8.4-8Q5.6-6.2 5-3.4L7-3Q9.6-2.4 9.8 .2Q12.4 .2 12-3Q11.8-5 11-6.2L9.2-6L11-10L13.8-6.8L12.4-6.6Q14.8-1.4 12.4 1.4Q11.2 2.6 9.4 2.4L8.6 4.4L9.6 6L8.6 8.6H4.8L5.8 7.2H6.8L6.2 5L4.6 2.8L3.6 4.6L4 6.6L3.2 8.6H-.4L.6 7.2H1.6L1 4.4L1.6 2.4L-2.4 1.8L-2.8 4.4L-2 6.8L-2.8 8.6H-6.4L-5.4 7.2H-4.4L-5 4L-5.2 1L-8 .8L-9.4 2.4L-11.8 2.4L-10.8 1.2L-12.4 0L-10.2-.4L-8.6-1.6L-6-1.8L-7-3Q-7.2-4.8-8.4-5L-10-4L-11.8-3.6L-10.6-5.2z'],
+  anchor: [['M0-9a2 2 0 1 0 .01 0z'], '', 'M-.9-5.2H.9V-3.4H4.4V-1.8H.9V5.6Q4.6 5 5.6 1.8L4 2.4L7-1.6L8.6 3L7.4 2.4Q5.6 7.6 0 8.6Q-5.6 7.6-7.4 2.4L-8.6 3L-7-1.6L-4 2.4L-5.6 1.8Q-4.6 5-.9 5.6V-1.8H-4.4V-3.4H-.9z'],
+  flag: [[], 'M-5 9V-10', 'M-5-10L8-6L-5-2z'],
+  number: [['M0 -6.8a6.8 6.8 0 1 0 .01 0z'], '', ''],
+};
+
+/** A number, with smaller figures the more of them there are, so that they fit in its circle. */
+const drawNumber = (number, fore) => {
+  const size = [9.5, 8, 6][String(number).length - 1] ?? 4;
+  return `<text y="${round(size * 0.36)}" fill="${fore}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="${size}" font-weight="700">${number}</text>`;
 };
 
 /** A marker as SVG text, with a clear edge round it. `turn` is in degrees. */
-export function drawMarker({ kind, x, y }, turn, { fore, back }) {
+export function drawMarker({ kind, x, y, number }, turn, { fore, back }) {
   const [solid, lines, dark] = LOOKS[kind];
   const pen = (colour, size) => `stroke="${colour}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round"`;
   const everything = [...solid, lines, dark].join('');
-  return `<g transform="translate(${round(x * S)} ${round(y * S)})${turn ? ` rotate(${turn})` : ''}"><path fill="none" ${pen(back, 4)} d="${everything}"/>${solid.map((d) => `<path fill="${back}" ${pen(fore, 1.1)} d="${d}"/>`).join('')}${lines && `<path fill="none" ${pen(fore, 1)} d="${lines}"/>`}${dark && `<path fill="${fore}" d="${dark}"/>`}</g>`;
+  return `<g transform="translate(${round(x * S)} ${round(y * S)})${turn ? ` rotate(${turn})` : ''}"><path fill="none" ${pen(back, 4)} d="${everything}"/>${solid.map((d) => `<path fill="${back}" ${pen(fore, 1.1)} d="${d}"/>`).join('')}${lines && `<path fill="none" ${pen(fore, 1)} d="${lines}"/>`}${dark && `<path fill="${fore}" d="${dark}"/>`}${kind === 'number' ? drawNumber(number, fore) : ''}</g>`;
 }
-const drawMarkers = (state, ink) => [...state.markers].sort((a, b) => a.y - b.y).map((marker) => drawMarker(marker, marker.kind === 'bridge' ? bridgeTurn(state, marker) : 0, ink)).join('');
+/** Symbols go on top of places. */
+const drawMarkers = (state, ink) => [...state.markers].sort((a, b) => PLACES.includes(b.kind) - PLACES.includes(a.kind) || a.y - b.y).map((marker) => drawMarker(marker, turnOf(state, marker), ink)).join('');
 
 // ---------- Labels ----------
 
@@ -230,7 +254,7 @@ export const LAYERS = {
   terrain: { needs: ['terrain', 'paths', 'hasGrid'], draw: drawTerrain },
   paths: { needs: ['paths'], draw: (state, ink) => drawPaths(state, ink, ['road', 'dotted']) },
   standing: { needs: ['trees', 'peaks', 'terrain'], draw: drawStanding },
-  markers: { needs: ['markers', 'paths'], draw: drawMarkers },
+  markers: { needs: ['markers', 'paths', 'terrain'], draw: drawMarkers },
   labels: { needs: ['labels'], draw: (state, ink) => state.labels.map((label) => drawLabel(label, ink)).join('') },
   scale: { needs: ['scale'], draw: drawScale },
   key: { needs: ['key', 'terrain', 'scale'], draw: drawKey },

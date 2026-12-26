@@ -1,6 +1,6 @@
 // A world map as a file, which is also how maps are kept in the browser and in links.
 import { FILE_MOST, MapFileError, readLink, TITLE_MOST, writeLink } from '../map/toolbox/map-file.js';
-import { cleanName, CORNERS, isOn, LABEL_MOST, LABELS, LETTERS, levelled, MARKERS, MILES, NO_SCALE, OLD_PEAKS, PATHS, PEAKS, scatterPeaks, SIZE, terrainAt, treeAt } from './world.js';
+import { cleanName, CORNERS, DIRECTIONS, isOn, LABEL_MOST, LABELS, LETTERS, levelled, MARKERS, MILES, NO_SCALE, OLD_PEAKS, PATHS, PEAKS, PLACES, scatterPeaks, SIZE, terrainAt, treeAt } from './world.js';
 
 export { FILE_MOST, MapFileError, readLink, TITLE_MOST, writeLink };
 const FORMAT = 'rapid-world';
@@ -37,7 +37,9 @@ export function readWorld(text) {
   check(isList(trees) && trees.every((tree) => isPlace(tree) && isOn(state, tree) && treeAt(state, tree)), 'trees');
   check(isList(peaks) && peaks.every((peak) => typeof peak?.kind === 'string' && Object.hasOwn(PEAKS, peak.kind) && isPlace([peak.x, peak.y]) && ![null, 'ocean'].includes(terrainAt(state, [peak.x, peak.y]))), 'peaks');
   check(isList(paths) && paths.every((path) => PATHS.includes(path?.kind) && isList(path.points) && path.points.length > 1 && path.points.every(isPlace)), 'paths');
-  check(isList(markers) && markers.every((marker) => MARKERS.includes(marker?.kind) && isPlace([marker.x, marker.y])), 'markers');
+  check(isList(markers) && markers.every((marker) => (PLACES.includes(marker?.kind) || MARKERS.includes(marker?.kind)) && isPlace([marker.x, marker.y])
+    && (marker.kind !== 'arrow' || Object.values(DIRECTIONS).includes(marker.turn))
+    && (marker.kind !== 'number' || (Number.isInteger(marker.number) && marker.number > 0 && isNumber(marker.number, width * height)))), 'markers');
   check(isList(labels) && labels.every((label) => typeof label?.kind === 'string' && Object.hasOwn(LABELS, label.kind) && isPlace([label.x, label.y])
     && typeof label.text === 'string' && label.text !== '' && label.text.length <= LABEL_MOST && cleanName(label.text) === label.text), 'labels');
   check(CORNERS.includes(scale?.corner) && isNumber(scale.miles, MILES.most) && scale.miles >= MILES.least, 'scale');
@@ -48,7 +50,7 @@ export function readWorld(text) {
     trees: trees.map(([x, y]) => [x, y]),
     peaks: peaks.map(({ kind, x, y }) => ({ kind, x, y })),
     paths: paths.map(({ kind, points }) => ({ kind, points: points.map(([x, y]) => [x, y]) })),
-    markers: markers.map(({ kind, x, y }) => ({ kind, x, y })),
+    markers: markers.map(({ kind, x, y, turn, number }) => ({ kind, x, y, ...(kind === 'arrow' && { turn }), ...(kind === 'number' && { number }) })),
     labels: labels.map(({ kind, text, x, y }) => ({ kind, text, x, y })),
   });
   // Hills and mountains that were painted are now scattered where they were.

@@ -19,7 +19,12 @@ export const OLD_PEAKS = { h: 'hill', m: 'mountain' };
 /** How many squares across each brush is. */
 export const BRUSHES = { small: 1, medium: 5, large: 11 };
 export const PATHS = ['river', 'road', 'dotted'];
-export const MARKERS = ['farm', 'church', 'village', 'city', 'castle', 'tower', 'dock', 'bridge'];
+/** Points of interest, which are part of the land and have it cleared for them. */
+export const PLACES = ['farm', 'church', 'village', 'city', 'castle', 'tower', 'dock', 'bridge', 'ruins', 'cave', 'stones'];
+/** Symbols to mark a map with, which go on top of whatever is there. */
+export const MARKERS = ['arrow', 'skull', 'x', 'fire', 'mushroom', 'dragon', 'anchor', 'flag', 'number'];
+/** The ways an arrow can point, and how far each is turned from north, in degrees. */
+export const DIRECTIONS = Object.fromEntries(['north', 'north east', 'east', 'south east', 'south', 'south west', 'west', 'north west'].map((name, i) => [name, i * 45]));
 /** What a label can name, with the size of its letters, in squares, and about how wide each one is as a part of that. */
 export const LABELS = { town: { size: 2.2, wide: 0.55 }, sea: { size: 2.8, wide: 0.7 }, region: { size: 3, wide: 0.95 } };
 export const LABEL_MOST = 40; // characters
@@ -46,7 +51,8 @@ export function sizeFor(shape) {
 
 /**
  * `terrain` has a letter for each square, in rows. `trees` are [x, y], and which kind each is comes from the terrain under it.
- * `peaks` are { kind, x, y } from the middle of their foot. `paths` are { kind, points } and `markers` are { kind, x, y }, and `labels` are { kind, text, x, y } from their middle. `scale`
+ * `peaks` are { kind, x, y } from the middle of their foot. `paths` are { kind, points } and `markers` are { kind, x, y }, with the `turn` of an arrow and the
+ * `number` of a number, and are places as well as symbols. `labels` are { kind, text, x, y } from their middle. `scale`
  * is how many `miles` across a square is, and the `corner` that the bar for it is in. `key` is the corner that the key is in. Places are in squares, from the top left corner of the map.
  */
 export const blank = (width = SIZE.width, height = SIZE.height, terrain = 'ocean') => ({
@@ -175,7 +181,7 @@ export const fell = (state, tree) => ({ ...state, trees: state.trees.filter((oth
 
 /**
  * Scatters trees over squares, with a space between them. Going over the same squares again adds no more.
- * They stay off peaks, rivers, roads and markers.
+ * They stay off peaks, rivers, roads and places.
  */
 export function scatterTrees(state, squares) {
   const added = [];
@@ -184,7 +190,7 @@ export function scatterTrees(state, squares) {
   for (const [x, y] of open.sort((a, b) => scatter(...a, 1) - scatter(...b, 1))) {
     const place = [tidy(x + 0.1 + scatter(x, y, 2) * 0.8), tidy(y + 0.1 + scatter(x, y, 3) * 0.8)];
     if (isNear(state.trees, place, APART) || isNear(added, place, APART) || state.peaks.some((peak) => isHidden(peak, place))) continue;
-    if (state.markers.some((marker) => Math.hypot(marker.x - place[0], marker.y - place[1]) < 3)) continue;
+    if (state.markers.some((marker) => isPlace(marker) && Math.hypot(marker.x - place[0], marker.y - place[1]) < 3)) continue;
     if (paths.some((path) => offPath(place, path) < CLEAR)) continue;
     added.push(place);
   }
@@ -196,7 +202,7 @@ export function scatterTrees(state, squares) {
 /** Whether a tree would be behind a peak, or stand on it. */
 const isHidden = (peak, [x, y]) => Math.abs(x - peak.x) < 1.9 && y > peak.y - 2.8 && y < peak.y + 0.8;
 const middleOfPeak = ({ x, y }) => [x, y - 0.9];
-const isInWay = (peak, marker) => Math.hypot(marker.x - peak.x, marker.y - peak.y + 0.9) < 2.8;
+const isInWay = (peak, marker) => isPlace(marker) && Math.hypot(marker.x - peak.x, marker.y - peak.y + 0.9) < 2.8;
 
 function withPeaks(state, added) {
   return { ...state, peaks: [...state.peaks, ...added], trees: without(state.trees, (tree) => added.some((peak) => isHidden(peak, tree))) };
@@ -308,19 +314,40 @@ export const changePath = (state, path, kind) => ({
 
 /** Markers go in the middle of a square. */
 export const spotFor = ({ width, height }, [x, y]) => [Math.max(0, Math.min(width - 1, Math.floor(x))) + 0.5, Math.max(0, Math.min(height - 1, Math.floor(y))) + 0.5];
-export const markerNear = (state, [x, y]) => state.markers.findLast((marker) => Math.max(Math.abs(marker.x - x), Math.abs(marker.y - y)) < 2) ?? null;
+const isPlace = ({ kind }) => PLACES.includes(kind);
+/** The marker at a place, out of those of some kinds. */
+export const markerNear = (state, [x, y], kinds = PLACES) => state.markers.findLast((marker) => kinds.includes(marker.kind) && Math.max(Math.abs(marker.x - x), Math.abs(marker.y - y)) < 2) ?? null;
 
-export function addMarker(state, kind, place) {
+/** The first number that isn't on the map yet. */
+function nextNumber({ markers }) {
+  const used = new Set(markers.map(({ number }) => number));
+  let number = 1;
+  while (used.has(number)) number++;
+  return number;
+}
+
+/** What a new marker of a kind has besides its place. `turn` is only for an arrow. */
+const extrasFor = (state, kind, turn) => ({ ...(kind === 'arrow' && { turn }), ...(kind === 'number' && { number: nextNumber(state) }) });
+/** A marker that isn't on the map yet. */
+export function newMarker(state, kind, place, turn = 0) {
   const [x, y] = spotFor(state, place);
-  // Any trees and peaks there make way for it.
-  return { ...state, markers: [...state.markers, { kind, x, y }], peaks: without(state.peaks, (peak) => isInWay(peak, { x, y })), trees: without(state.trees, (tree) => Math.hypot(tree[0] - x, tree[1] - y) < 2.5) };
+  return { kind, x, y, ...extrasFor(state, kind, turn) };
+}
+
+export function addMarker(state, kind, place, turn) {
+  const marker = newMarker(state, kind, place, turn);
+  const next = { ...state, markers: [...state.markers, marker] };
+  if (!isPlace(marker)) return next;
+  const { x, y } = marker;
+  // Any trees and peaks there make way for a place.
+  return { ...next, peaks: without(state.peaks, (peak) => isInWay(peak, marker)), trees: without(state.trees, (tree) => Math.hypot(tree[0] - x, tree[1] - y) < 2.5) };
 }
 
 const NAME_REACH = 5; // squares that a town's name can be from its marker
-/** The names of towns that belong to a marker, which are those that are close to it and no closer to another. */
-const namesOf = (state, marker) => state.labels.filter((label) => {
+/** The names of towns that belong to a place, which are those that are close to it and no closer to another. */
+const namesOf = (state, marker) => (isPlace(marker) ? state.labels : []).filter((label) => {
   const off = ({ x, y }) => Math.hypot(x - label.x, y - label.y);
-  return label.kind === 'town' && off(marker) <= NAME_REACH && state.markers.every((other) => off(other) >= off(marker));
+  return label.kind === 'town' && off(marker) <= NAME_REACH && state.markers.every((other) => !isPlace(other) || off(other) >= off(marker));
 });
 
 /** Moves a marker, and its name with it. */
@@ -336,10 +363,12 @@ export function moveMarker(state, marker, place) {
   };
 }
 
-/** Takes a marker away, or makes it another kind. */
-export const changeMarker = (state, marker, kind) => ({
-  ...state, markers: marker.kind === kind ? state.markers.filter((other) => other !== marker) : state.markers.map((other) => (other === marker ? { ...marker, kind } : other)),
-});
+/** Takes a marker away, or makes it another kind, or turns it if it is an arrow that points another way. */
+export function changeMarker(state, marker, kind, turn = 0) {
+  if (marker.kind === kind && (kind !== 'arrow' || marker.turn === turn)) return { ...state, markers: state.markers.filter((other) => other !== marker) };
+  const { x, y } = marker;
+  return { ...state, markers: state.markers.map((other) => (other === marker ? { kind, x, y, ...extrasFor(state, kind, turn) } : other)) };
+}
 
 // ---------- Labels ----------
 
@@ -348,7 +377,7 @@ export const UNDRAWABLE = /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu;
 /** A name as it was typed, without anything that can't be drawn. */
 export const cleanName = (text) => text.replace(/\s+/g, ' ').replace(UNDRAWABLE, '').trim().slice(0, LABEL_MOST).trim();
 
-/** Where a label goes. The name of a town goes under its marker, if it is put on one. */
+/** Where a label goes. The name of a town goes under its place, if it is put on one. */
 export function labelSpot(state, kind, [x, y]) {
   const marker = kind === 'town' ? markerNear(state, [x, y]) : null;
   const [a, b] = marker ? [marker.x, marker.y + 3.2] : [x, y];
@@ -398,7 +427,20 @@ export function barOf({ width, scale: { miles } }) {
   return { miles: tidy(length), squares: length / miles };
 }
 
-// ---------- Bridges ----------
+// ---------- Turning ----------
+
+/** How far a marker is turned, in degrees. Only some of them are. */
+export function turnOf(state, marker) {
+  return marker.kind === 'arrow' ? marker.turn : marker.kind === 'bridge' ? bridgeTurn(state, marker) : marker.kind === 'dock' ? dockTurn(state, marker) : 0;
+}
+
+/** A dock starts from the side that has the most land and goes out over the water. */
+function dockTurn(state, { x, y }) {
+  const landTo = ([dx, dy]) => [1, 2, 3].flatMap((far) => [-1, 0, 1].map((side) => [x + dx * far + dy * side, y + dy * far + dx * side])).filter((place) => isLand(state, place)).length;
+  const land = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(landTo);
+  const more = land.map((n, i) => n - land[(i + 2) % 4]);
+  return more.indexOf(Math.max(...more)) * 90;
+}
 
 /** How far a bridge is turned, in degrees. It goes along the road under it, or else across the river. */
 export function bridgeTurn(state, { x, y }) {

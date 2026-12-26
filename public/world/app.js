@@ -3,7 +3,7 @@ import { bracketButton, countSaved, el, recall, saveFile, say, setupMenu, setupS
 import { newSeed } from '../kit/random.js';
 import { asPng } from '../map/toolbox/paper.js';
 import { drawLabel, drawMarker, extent, LAYERS, MARGIN, S, toSvg } from './draw.js';
-import { addLabel, addMarker, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, erase, fell, fill, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, roughened, scatterPeaks, scatterTrees, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear } from './world.js';
+import { addLabel, addMarker, blank, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, DIRECTIONS, erase, fell, fill, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, newMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, roughened, scatterPeaks, scatterTrees, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear, turnOf } from './world.js';
 import { FILE_MOST, MapFileError, readLink, readWorld, TITLE_MOST, writeLink, writeWorld } from './world-file.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -14,13 +14,14 @@ const TOOLS = {
   terrain: { name: 'Terrain', hint: 'Drag to paint. A rough brush leaves gaps, and going over them fills more in. Or choose Fill and click to paint everything of one terrain that is joined together. Trees become the kind that grows on the new terrain, or go if none does.', options: { way: ['Paint with', ['brush', 'fill']], brush: BRUSH, terrain: ['Terrain', Object.keys(TERRAINS)] } },
   scenery: { name: 'Scenery', hint: 'Scatter adds trees, hills or mountains wherever you drag. Single adds one with a click, or takes away the one you click. The terrain decides the kind of tree.', options: { scenery: ['Type', ['tree', ...Object.keys(PEAKS)]], sceneryWay: ['Place', ['scatter', 'single']], sceneryBrush: BRUSH } },
   path: { name: 'Paths', hint: 'Drag to draw. An end that is close to another path joins it. Click a path to take it away, or to change it to the other type.', options: { path: ['Path', PATHS] } },
-  marker: { name: 'Markers', hint: 'Click where the marker goes. Drag one that is there to move it, and its name, or click it to take it away or change it to another type. A bridge turns to go along a road, or across a river.', options: { marker: ['Marker', MARKERS] } },
-  label: { name: 'Labels', hint: 'Type a name, then click where it goes. A town’s name goes under its marker if you click on that. Drag a label to move it, or click it to take it away or change it to the other type. The name goes back in the box, to put it somewhere else or correct it.', options: { label: ['Name of a', Object.keys(LABELS)] } },
-  erase: { name: 'Erase', hint: 'Drag over scenery, paths, markers and labels to rub them out. The terrain stays, so paint over that instead.', options: { eraseBrush: BRUSH } },
-  scale: { name: 'Scale and key', hint: 'Choose a corner for the scale bar and the key, or none, and say how many miles across each square is. The key names each terrain, once there are two or more on the map.', options: { corner: ['Scale bar', CORNERS], key: ['Key', CORNERS] } },
+  place: { name: 'Points of interest', hint: 'Click where it goes. Drag one that is there to move it, and its name, or click it to take it away or change it to another type. A bridge turns to go along a road, or across a river, and a dock to go out from the shore.', options: { place: ['Type', PLACES] } },
+  marker: { name: 'Markers', hint: 'Click where the marker goes, which can be on top of anything. Drag one that is there to move it, or click it to take it away or change it to another type. Numbers count up as you add them. To turn an arrow, choose a direction and click it.', options: { marker: ['Marker', MARKERS], direction: ['Pointing', Object.keys(DIRECTIONS)] } },
+  label: { name: 'Labels', hint: 'Type a name, then click where it goes. A town’s name goes under its point of interest if you click on that. Drag a label to move it, or click it to take it away or change it to the other type. The name goes back in the box, to put it somewhere else or correct it.', options: { label: ['Name of a', Object.keys(LABELS)] } },
+  erase: { name: 'Erase', hint: 'Drag over scenery, paths, points of interest, markers and labels to rub them out. The terrain stays, so paint over that instead.', options: { eraseBrush: BRUSH } },
+  scale: { name: 'Scale and key', hint: 'Choose a corner for the scale bar and the key, or none, and say how many miles across each square is. A square is the size of the small brush, and Show grid draws them all. The key names each terrain, once there are two or more on the map.', options: { corner: ['Scale bar', CORNERS], key: ['Key', CORNERS] } },
 };
 /** What is chosen for each tool, which it keeps while others are in use. */
-const chosen = { way: 'brush', rough: 0, corner: 'none', key: 'none', brush: 'large', terrain: 'grass', scenery: 'tree', sceneryWay: 'scatter', sceneryBrush: 'medium', path: 'river', marker: 'village', label: 'town', eraseBrush: 'medium' };
+const chosen = { way: 'brush', rough: 0, corner: 'none', key: 'none', brush: 'large', terrain: 'grass', scenery: 'tree', sceneryWay: 'scatter', sceneryBrush: 'medium', path: 'river', place: 'village', marker: 'x', direction: 'north', label: 'town', eraseBrush: 'medium' };
 const holder = document.getElementById('map');
 const toolbox = document.getElementById('tools');
 let state;
@@ -75,8 +76,12 @@ const labelBoxes = () => [...holder.querySelectorAll('[data-layer="labels"] > te
   return { x: x / S, y: y / S, width: width / S, height: height / S };
 });
 const labelAt = ([x, y]) => state.labels[labelBoxes().findLastIndex((box) => x >= box.x && y >= box.y && x < box.x + box.width && y < box.y + box.height)] ?? null;
+/** The kinds that each of the two tools for markers is for. They leave each other's alone. */
+const KINDS = { place: PLACES, marker: MARKERS };
+const isMarking = () => Object.hasOwn(KINDS, tool ?? '');
+const turnChosen = () => DIRECTIONS[chosen.direction];
 /** What is there already for the tool to move or change. */
-const thingAt = (place) => (tool === 'marker' ? markerNear(state, place) : tool === 'label' ? labelAt(place) : null);
+const thingAt = (place) => (isMarking() ? markerNear(state, place, KINDS[tool]) : tool === 'label' ? labelAt(place) : null);
 
 /** Shows what a click would do. */
 function mark(shown = state) {
@@ -86,12 +91,12 @@ function mark(shown = state) {
   if (!hover || isIdle() || !isOn(state, hover)) return;
   const ring = ([x, y], size) => svg.append(...parts(`<circle class="aim" cx="${x * S}" cy="${y * S}" r="${size * S}"/>`));
   const [x, y] = spotFor(state, hover);
-  if (tool === 'marker') {
-    const there = drag?.held ? null : markerNear(state, hover);
+  if (isMarking()) {
+    const there = drag?.held ? null : thingAt(hover);
     if (there) ring([there.x, there.y], 2.8);
     else if (!drag) {
-      const ghost = { kind: chosen.marker, x, y };
-      const [node] = parts(drawMarker(ghost, ghost.kind === 'bridge' ? bridgeTurn(shown, ghost) : 0, INK));
+      const ghost = newMarker(state, chosen[tool], hover, turnChosen());
+      const [node] = parts(drawMarker(ghost, turnOf(shown, ghost), INK));
       node.setAttribute('class', 'aim');
       svg.append(node);
     }
@@ -272,9 +277,9 @@ function writeSaved(next) {
 
 /** Saves the map in this browser, in place of the last save of the same one. */
 function save() {
-  const count = state.markers.length;
+  const count = state.markers.filter(({ kind }) => PLACES.includes(kind)).length;
   const id = savedAs ?? newSeed();
-  const entry = { id, name: shownTitle(), summary: `${state.width} by ${state.height}, ${count} ${count === 1 ? 'marker' : 'markers'}`, map: asText() };
+  const entry = { id, name: shownTitle(), summary: `${state.width} by ${state.height}, ${count} ${count === 1 ? 'point' : 'points'} of interest`, map: asText() };
   // The latest is first, as another tab may have saved something since.
   savedMaps = readSaved();
   if (!writeSaved([entry, ...savedMaps.filter((other) => other.id !== id)])) return;
@@ -460,10 +465,10 @@ holder.addEventListener('pointerdown', (event) => {
 function follow(point) {
   // It is only a click until the mouse has gone far enough, which is further for an unsteady finger.
   if (!drag.isMoved && Math.hypot(point[0] - drag.from[0], point[1] - drag.from[1]) >= Math.max(0.6, 6 / (S * camera.scale))) drag.isMoved = true;
-  if (tool === 'marker' || tool === 'label') {
+  if (isMarking() || tool === 'label') {
     if (!drag.there || !drag.isMoved) return;
     drag.held = drag.there;
-    drag.latest = (tool === 'marker' ? moveMarker : moveLabel)(state, drag.there, [drag.there.x + point[0] - drag.from[0], drag.there.y + point[1] - drag.from[1]]);
+    drag.latest = (isMarking() ? moveMarker : moveLabel)(state, drag.there, [drag.there.x + point[0] - drag.from[0], drag.there.y + point[1] - drag.from[1]]);
   } else if (tool === 'path') {
     drag.line.push(point);
     if (!drag.isMoved) return;
@@ -481,11 +486,19 @@ function follow(point) {
   waiting = requestAnimationFrame(() => draw(shown));
 }
 
+/** What to call the kinds that aren't just "a" something. */
+const CALLED = { arrow: 'an arrow', anchor: 'an anchor', x: 'an X', ruins: 'ruins', stones: 'standing stones' };
+
 /** What a click does, for the tools that aren't only dragged. */
 function click(point, there) {
-  if (tool === 'marker') {
-    if (there) return keep(changeMarker(state, there, chosen.marker), there.kind === chosen.marker ? `${capital(there.kind)} removed.` : `Changed to a ${chosen.marker}.`);
-    if (isOn(state, point)) keep(addMarker(state, chosen.marker, point), `${capital(chosen.marker)} added.`);
+  if (isMarking()) {
+    const kind = chosen[tool];
+    if (there) {
+      const next = changeMarker(state, there, kind, turnChosen());
+      const isGone = next.markers.length < state.markers.length;
+      return keep(next, isGone ? `${capital(there.kind)} removed.` : there.kind === kind ? `Turned to point ${chosen.direction}.` : `Changed to ${CALLED[kind] ?? `a ${kind}`}.`);
+    }
+    if (isOn(state, point)) keep(addMarker(state, kind, point, turnChosen()), `${capital(kind)} added.`);
   } else if (tool === 'label') {
     if (there) {
       const isGone = there.kind === chosen.label;
@@ -554,7 +567,7 @@ function lift(event) {
 }
 
 const DONE = {
-  terrain: () => `Painted as ${chosen.terrain}.`, scenery: () => `${capital(chosen.scenery)}s added.`, erase: () => 'Erased.', marker: () => 'Moved.', label: () => 'Moved.',
+  terrain: () => `Painted as ${chosen.terrain}.`, scenery: () => `${capital(chosen.scenery)}s added.`, erase: () => 'Erased.', place: () => 'Moved.', marker: () => 'Moved.', label: () => 'Moved.',
   path: () => `${chosen.path === 'dotted' ? 'Dotted line' : capital(chosen.path)} added.`,
 };
 const NOTHING = {
@@ -570,7 +583,7 @@ holder.addEventListener('pointerup', (event) => {
   follow(point);
   cancelAnimationFrame(waiting);
   const { latest, isMoved, there, from } = drag;
-  const isClick = isSingle() || isFilling() || (!isMoved && ['marker', 'label', 'path'].includes(tool));
+  const isClick = isSingle() || isFilling() || (!isMoved && ['place', 'marker', 'label', 'path'].includes(tool));
   drag = null;
   if (isClick) return click(from, there);
   if (keep(latest, DONE[tool]())) return;
@@ -614,6 +627,7 @@ function choose(key, value) {
   for (const button of groups[key].querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.value === value);
   if (key === 'sceneryWay') groups.sceneryBrush.hidden = value === 'single';
   if (key === 'way') groups.brush.hidden = value === 'fill';
+  if (key === 'marker') groups.direction.hidden = value !== 'arrow';
   roughChoice.hidden = !canBeRough();
 }
 
@@ -693,6 +707,7 @@ on('grid', () => {
   setGrid(!hasGrid);
   draw();
   remember();
+  say(hasGrid ? `Grid shown. Each square is ${milesText(state.scale.miles)} across.` : 'Grid hidden.');
 });
 const picker = document.getElementById('file');
 on('open', () => (savedMaps.length ? savedBox.showModal() : picker.click()));

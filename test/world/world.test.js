@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FILLS, toSvg } from '../../public/world/draw.js';
 import { MapFileError, readLink, readWorld, writeLink, writeWorld } from '../../public/world/world-file.js';
-import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, roughened, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt } from '../../public/world/world.js';
+import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, DIRECTIONS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, roughened, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt, turnOf } from '../../public/world/world.js';
 
 const INK = { fore: '#000', back: '#fff' };
 const spot = (state, place, size = 'large') => brushed(state, place, place, BRUSHES[size]);
@@ -15,7 +15,8 @@ function full() {
   state = scatterTrees(state, brushed(state, [5, 60], [115, 60], 11));
   Object.keys(PEAKS).forEach((kind, i) => { state = scatterPeaks(state, brushed(state, [10 + i * 20, 32], [25 + i * 20, 32], 5), kind); });
   PATHS.forEach((kind, i) => { state = lay(state, kind, [[5, 15 + i * 8], [60, 20 + i * 8], [110, 15 + i * 8]]); });
-  MARKERS.forEach((kind, i) => { state = addMarker(state, kind, [10 + i * 12, 45]); });
+  PLACES.forEach((kind, i) => { state = addMarker(state, kind, [5 + i * 10, 45]); });
+  MARKERS.forEach((kind, i) => { state = addMarker(state, kind, [10 + i * 12, 55], 90); });
   Object.keys(LABELS).forEach((kind, i) => { state = addLabel(state, kind, `<Tom & "Jo"> ${kind}`, [30 + i * 30, 30]); });
   return state;
 }
@@ -110,6 +111,43 @@ test('markers can be moved, changed and taken away', () => {
   assert.equal(moveMarker(state, marker, [50.9, 40.1]), state);
   assert.equal(changeMarker(state, marker, 'city').markers[0].kind, 'city');
   assert.deepEqual(changeMarker(state, marker, 'village').markers, []);
+});
+
+test('markers go on top of anything, and leave it and its name alone', () => {
+  let state = addMarker(raise(plant(blank(120, 80, 'grass'), [60, 40]), 'hill', [50, 40]), 'city', [20, 20]);
+  state = addLabel(state, 'town', 'Ashford', [20, 20]);
+  const marked = [[60, 40], [50, 40], [20, 20]].reduce((it, place) => addMarker(it, 'skull', place), state);
+  assert.deepEqual([marked.trees, marked.peaks, marked.markers.length], [state.trees, state.peaks, 4]);
+  assert.equal(markerNear(marked, [20, 20]).kind, 'city');
+  const skull = markerNear(marked, [20, 20], MARKERS);
+  assert.equal(skull.kind, 'skull');
+  assert.equal(moveMarker(marked, skull, [30, 60]).labels, marked.labels);
+});
+
+test('arrows point where they are told, and a click with another direction turns them', () => {
+  const state = addMarker(blank(), 'arrow', [50, 40], DIRECTIONS.east);
+  const [arrow] = state.markers;
+  assert.equal(turnOf(state, arrow), 90);
+  const turned = changeMarker(state, arrow, 'arrow', DIRECTIONS.south);
+  assert.equal(turned.markers[0].turn, 180);
+  assert.deepEqual(changeMarker(turned, turned.markers[0], 'arrow', DIRECTIONS.south).markers, []);
+  assert.deepEqual(changeMarker(state, arrow, 'flag').markers, [{ kind: 'flag', x: 50.5, y: 40.5 }]);
+});
+
+test('numbers count up, and fill any gap', () => {
+  let state = [10, 20, 30].reduce((it, x) => addMarker(it, 'number', [x, 40]), blank());
+  assert.deepEqual(state.markers.map(({ number }) => number), [1, 2, 3]);
+  state = addMarker(changeMarker(state, state.markers[1], 'number'), 'number', [40, 40]);
+  assert.deepEqual(state.markers.map(({ number }) => number), [1, 3, 2]);
+});
+
+test('a dock goes out from the shore, whichever side that is on', () => {
+  const sides = [['north', [[0, 0], [120, 39]]], ['east', [[61, 0], [120, 80]]], ['south', [[0, 41], [120, 80]]], ['west', [[0, 0], [59, 80]]]];
+  sides.forEach(([side, [[left, top], [right, bottom]]], i) => {
+    const sea = blank(120, 80, 'ocean');
+    const state = { ...sea, terrain: sea.terrain.map((row, y) => [...row].map((it, x) => (x >= left && x < right && y >= top && y < bottom ? TERRAINS.grass.letter : it)).join('')) };
+    assert.equal(turnOf(state, addMarker(state, 'dock', [60, 40]).markers[0]), i * 90, side);
+  });
 });
 
 test('labels can be moved, changed and taken away, and a town goes under its marker', () => {
@@ -211,6 +249,29 @@ test('erasing cuts a path, and leaves the terrain', () => {
   assert.equal(erase(state, [60, 10], [60, 10], 5), state);
 });
 
+test('the strokes of each terrain line up with the squares', () => {
+  for (const [kind, { tile }] of Object.entries(FILLS)) assert.ok(tile.every((size) => size % 5 === 0), kind);
+  const [, d] = /-sea\)"><path [^>]*? d="([^"]+)"/.exec(toSvg(blank(120, 80), INK));
+  const waves = d.split('M').slice(1).map((wave) => wave.split('L').map((point) => Number(point.split(' ')[1])));
+  assert.equal(waves.length, 40);
+  waves.forEach((wave, i) => assert.ok(wave.every((y) => y > i * 10 && y < i * 10 + 5), `wave ${i}`));
+});
+
+test('the grid is faint lines between the squares, with a gap wherever two cross', () => {
+  for (const [width, height] of [[120, 80], [41, 43], [240, 40]]) {
+    const state = blank(width, height);
+    assert.doesNotMatch(toSvg(state, { ...INK, hasGrid: false }), /stroke-opacity/);
+    const [, dash, gap, offset, d] = /stroke-opacity="[^"]+" stroke-width="[^"]+" stroke-dasharray="(\S+) (\S+)" stroke-dashoffset="(\S+)" d="([^"]+)"/.exec(toSvg(state, { ...INK, hasGrid: true }));
+    assert.equal(Number(dash) + Number(gap), 5);
+    assert.equal(Number(offset), -gap / 2);
+    const [down, along] = [[...d.matchAll(/M0 (\d+)H(\d+)/g)], [...d.matchAll(/M(\d+) 0V(\d+)/g)]];
+    for (const [lines, size, length] of [[down, height, width], [along, width, height]]) {
+      assert.deepEqual(lines.map(([, at]) => Number(at)), Array.from({ length: size - 1 }, (_, i) => (i + 1) * 5));
+      assert.ok(lines.every(([, at, end]) => Number(at) < size * 5 && Number(end) === length * 5));
+    }
+  }
+});
+
 test('each terrain on a map is filled in its own way, and tundra is bare', () => {
   assert.equal(new Set(Object.values(FILLS).map(({ d }) => d)).size, Object.keys(TERRAINS).length - 2);
   const waves = /<g clip-path="url\(#one-sea\)">/;
@@ -298,6 +359,7 @@ test('damaged files are refused', () => {
     { peaks: null }, { peaks: [null] }, { peaks: [{ kind: 'volcano', x: 26, y: 40 }] }, { peaks: [{ kind: 'constructor', x: 26, y: 40 }] }, { peaks: [{ kind: 'hill', x: 0, y: 0 }] }, { peaks: [{ kind: 'hill', x: '26', y: 40 }] },
     { terrain: null }, { trees: [[1]] }, { trees: [[1, '2']] }, { trees: [[500, 2]] }, { trees: [[0.5, 0.5]] }, { trees: 'no' }, { paths: [null] }, { paths: [{ kind: 'canal', points: [[1, 1], [2, 2]] }] },
     { paths: [{ kind: 'river', points: [[1, 1]] }] }, { markers: [{ kind: '"><script>', x: 1, y: 1 }] }, { markers: [{ kind: 'farm', x: -1, y: 1 }] },
+    { markers: [{ kind: 'arrow', x: 1, y: 1 }] }, { markers: [{ kind: 'arrow', x: 1, y: 1, turn: '0)"><script>' }] }, { markers: [{ kind: 'number', x: 1, y: 1 }] }, { markers: [{ kind: 'number', x: 1, y: 1, number: '<script>' }] }, { markers: [{ kind: 'number', x: 1, y: 1, number: 1.5 }] },
     ...[{ kind: 'constructor' }, { text: '' }, { text: 5 }, { text: 'a'.repeat(41) }, { text: 'a\u0000b' }, { x: 999 }].map((change) => ({ labels: [{ kind: 'sea', text: 'Sea', x: 1, y: 1, ...change }] })), { labels: [null] },
     { key: null }, { key: 'middle' }, { scale: null }, { scale: { miles: 0, corner: 'none' } }, { scale: { miles: '6', corner: 'none' } }, { scale: { miles: 6, corner: 'middle' } },
   ];

@@ -21,7 +21,8 @@ const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 const label = ({ id, name }) => ({ id, name });
 
 // ---------- Things on the shelves ----------
-// Each is a token: the item's id, what it is made from or which piece it is, and how many there are. "weapon-1~dagger.1" is one +1 dagger.
+// Each is a token: the item's id, what it is made from or which piece it is, how many there are and what it costs in copper, if that was typed in.
+// "weapon-1~dagger.1" is one +1 dagger, and "torch.12@5" is 12 torches for 5 cp each.
 
 /** What is on a tavern's menu, by id. */
 const dishes = new Map(menu.flatMap(({ items }) => items).map((item) => [idOf(item.name), item]));
@@ -43,39 +44,42 @@ function kindsOf(item) {
   return item.plusBase && !item.base ? (MADE_FROM[item.madeFrom] ?? []).map(({ name }) => idOf(name)) : [];
 }
 
+const isUnpriced = (item) => item.price === null && !item.prices;
+export const tokenOf = ({ key, count = null, price = null }) => `${key}${count === null ? '' : `.${count}`}${price === null ? '' : `@${Math.round(price * 100)}`}`;
+
+/** Null if there is no such thing, or if it has no price and wasn't given one. */
 export function readToken(token) {
-  const [, id, kind, count] = /^([a-z0-9-]+)(?:~([a-z0-9-]+))?(?:\.(\d{1,3}))?$/.exec(token) ?? [];
+  const [, id, kind, count, copper] = /^([a-z0-9-]+)(?:~([a-z0-9-]+))?(?:\.(\d{1,3}))?(?:@(\d{1,10}))?$/.exec(token) ?? [];
   const item = itemById(id) ?? dishes.get(id);
-  if (!item || item.price === null && !item.prices) return null;
+  if (!item || isUnpriced(item) && !copper) return null;
   const kinds = kindsOf(item);
   if (kinds.length ? !kinds.includes(kind) : kind) return null;
-  return { id, kind, item, count: count ? Number(count) : null, key: kind ? `${id}~${kind}` : id };
+  return { id, kind, item, count: count ? Number(count) : null, price: copper ? Number(copper) / 100 : null, key: kind ? `${id}~${kind}` : id };
 }
 
 /** Cheaper things are in bigger piles. Services, food and rooms aren't counted. */
 function countOf(key, item, seed) {
   if (item.section || ['Service', 'Food and drink', 'Lodging'].includes(item.kind) || item.name.startsWith('Stabling')) return null;
   const roll = stream(seed, `count:${key}`)();
-  const upTo = item.rarity ? (item.list === 'consumable' && item.price <= 200 ? 4 : item.list === 'consumable' && item.price <= 600 ? 2 : 1)
+  const upTo = isUnpriced(item) ? 1 : item.rarity ? (item.list === 'consumable' && item.price <= 200 ? 4 : item.list === 'consumable' && item.price <= 600 ? 2 : 1)
     : item.price < 1 ? 30 : item.price <= 5 ? 12 : item.price <= 30 ? 6 : item.price <= 100 ? 3 : 1;
   return 1 + Math.floor(roll * upTo);
 }
-const withCount = (key, seed) => {
-  const { item } = readToken(key);
-  const count = countOf(key, item, seed);
-  return count ? `${key}.${count}` : key;
+const withCount = (token, seed) => {
+  const { key, item, count, price } = readToken(token);
+  return tokenOf({ key, count: count ?? countOf(key, item, seed), price });
 };
 
-/** A name that can be typed, such as "Weapon, +1 (Dagger)", as a token. Undefined if there is no such thing, and null if it has no price. */
-export function tokenFor(typed, seed) {
+/** A name that can be typed, such as "Weapon, +1 (Dagger)", as a token. Undefined if there is no such thing, and null if it has no price and none is given. */
+export function tokenFor(typed, seed, price = null) {
   const [, name, kind] = /^(.*?)(?: \(([^()]*)\))?$/.exec(typed.trim());
   const item = find(typed) ?? find(name) ?? dishes.get(idOf(typed));
   if (!item) return undefined;
-  if (item.price === null && !item.prices) return null;
+  if (isUnpriced(item) && price === null) return null;
   const kinds = kindsOf(item);
   const id = idOf(item.name);
   const which = kinds.length ? (kinds.includes(idOf(kind ?? '')) ? idOf(kind) : pick(seed, `kind:${id}`, kinds)) : null;
-  return withCount(which ? `${id}~${which}` : id, seed);
+  return withCount(tokenOf({ key: which ? `${id}~${which}` : id, price }), seed);
 }
 
 /** Prices that aren't the usual ones come out round. */
@@ -87,15 +91,18 @@ function charge(price, times) {
 }
 
 function lineOf(token, times) {
-  const { item, kind, count, key } = readToken(token);
+  const { item, kind, count, key, price } = readToken(token);
   const base = item.plusBase && kind ? itemById(kind).name : undefined;
   const piece = item.prices && Object.keys(item.prices).find((name) => idOf(name) === kind);
   const usual = piece ? item.prices[piece] : fullPrice(item, base);
   const plus = /^(?:Weapon|Armour), (\+\d)$/.exec(item.name);
   const name = plus ? `${base}, ${plus[1]}` : base ?? piece ? `${item.name} (${base ?? piece})` : item.count ? `${item.name} (${item.count})` : item.name;
   const { text, effect } = item.section ? item : {};
-  return { token, key, item: item.name, name, count, price: charge(usual, times), usual, per: piece ? undefined : item.per, ...(item.rarity && { rarity: item.rarity }), ...(text && { text }), ...(effect && { effect }) };
+  return { token, key, item: item.name, name, count, price: price ?? charge(usual, times), usual, per: piece ? undefined : item.per, ...(item.rarity && { rarity: item.rarity }), ...(text && { text }), ...(effect && { effect }) };
 }
+
+/** Where something of the DM's own can go. */
+export const PARTS = ['stock', 'treasure', ...menu.map(({ id }) => id)];
 
 /** What a shop has of one sort: what is kept, then as many as fit from the deck. What was swapped out only comes back when there is nothing else. */
 function shelf(deck, size, kept, out) {
@@ -110,7 +117,7 @@ function shelf(deck, size, kept, out) {
 /** `shop` is the finished shop, and `raw` has each text before {{they}} and {{last}} are filled in, to give back later. */
 export function rollShop(params = {}) {
   const seed = params.seed ?? newSeed();
-  const { rerolls = {}, keep = [], out = [] } = params;
+  const { rerolls = {}, keep = [], out = [], own = [] } = params;
   const turn = (key) => rerolls[key] ?? 0;
   const choose = (key, list, part = key) => pick(seed, `shop:${key}`, list, turn(part));
 
@@ -126,7 +133,7 @@ export function rollShop(params = {}) {
   const { npc } = rollNpc(query);
   const { words } = byId(people.pronouns, npc.pronouns.id);
 
-  const kept = keep.map((token) => readToken(token)).filter(Boolean).map(({ key, count }) => (count ? `${key}.${count}` : key));
+  const kept = keep.map((token) => readToken(token)).filter(Boolean).map(tokenOf);
   const isTreasure = (token) => Boolean(readToken(token).item.rarity);
   const wanted = (list) => list.map(idOf).filter((id) => magic.id !== 'none' || !isTreasure(id));
   const deck = [...wanted(type.always), ...shuffle(seed, `shop:stock:${turn('stock')}`, wanted(type.stock))];
@@ -164,13 +171,16 @@ export function rollShop(params = {}) {
 
   const kind = [npc.build, npc.age.id === 'adult' ? null : npc.age.name.toLowerCase()].filter(Boolean).join(', ');
   const { they, are } = words;
-  const lines = (tokens) => tokens.map((token) => lineOf(readToken(token).count ? token : withCount(token, seed), prices.times)).sort((a, b) => a.price - b.price || (a.name < b.name ? -1 : 1));
+  // Something of the DM's own goes where they said, or with the rest of the stock if this isn't a tavern.
+  const ownIn = (part) => own.map((item, i) => ({ ...item, key: `own:${i}`, own: i, count: item.count ?? null }))
+    .filter((item) => (item.part === 'treasure' || type.menu && menu.some(({ id }) => id === item.part) ? item.part : 'stock') === part);
+  const lines = (tokens, part) => [...tokens.map((token) => lineOf(withCount(token, seed), prices.times)), ...ownIn(part)].sort((a, b) => a.price - b.price || (a.name < b.name ? -1 : 1));
   const grade = details.standings.indexOf(standing) + 1;
   const board = type.menu && menu.map(({ id, name, sizes, items }) => {
     const served = items.filter(({ from, to }) => grade >= from && grade <= to);
     const order = [...served.filter((item) => item.always), ...shuffle(seed, `shop:menu:${id}:${turn(id)}`, served.filter((item) => !item.always))];
     const mine = kept.filter((token) => readToken(token).item.section === id);
-    return { id, name, lines: lines(shelf(order.map((item) => idOf(item.name)), sizes[details.sizes.indexOf(size)], mine, out)) };
+    return { id, name, lines: lines(shelf(order.map((item) => idOf(item.name)), sizes[details.sizes.indexOf(size)], mine, out), id) };
   });
   const shop = {
     seed, ...text, type: label(type), size: label(size), ...(standing && { standing: label(standing) }), prices: label(prices), magic: label(magic),
@@ -178,7 +188,7 @@ export function rollShop(params = {}) {
     impression: [text.front, text.inside, `${type.where} is ${article(kind)} ${kind} ${npc.ancestry.name.toLowerCase()} with ${npc.look}. ${capital(they)} ${are} wearing ${npc.clothes}.`, `“${npc.greeting}”`].join('\n\n'),
     keeper: { ...npc, query },
     ...(board && { menu: board }),
-    stock: lines(goods.filter((token) => !isTreasure(token))), treasure: lines([...goods, ...treasure].filter(isTreasure)),
+    stock: lines(goods.filter((token) => !isTreasure(token)), 'stock'), treasure: lines([...goods, ...treasure].filter(isTreasure), 'treasure'),
   };
   return { shop, raw };
 }

@@ -24,7 +24,7 @@ export const effectsOf = ({ menu = [] }) => menu.flatMap(({ lines }) => lines.fi
 const feet = (range) => `${range} ft.`;
 /** The numbers for something in stock, each as one short sentence. */
 export function factsOf(line) {
-  const item = find(line.item);
+  const item = line.item && find(line.item);
   if (!item) return [];
   const { weapon, armour, weight, holds, speed, carries, contents, rarity, attunement } = item;
   const flags = weapon && [weapon.finesse && 'finesse', weapon.light && 'light', weapon.heavy && 'heavy', weapon.reach && 'reach', weapon.twoHanded && 'two-handed', weapon.loading && 'loading',
@@ -32,12 +32,15 @@ export function factsOf(line) {
   const dexterity = armour?.base && (armour.maxDexterity === undefined ? ' + Dexterity' : armour.maxDexterity ? ` + Dexterity (up to ${armour.maxDexterity})` : '');
   return [
     rarity && `${item.kind}, ${rarity.toLowerCase()}${attunement ? `, needs attunement${attunement === true ? '' : ` by ${attunement}`}` : ''}`,
-    line.price !== line.usual && `Usually ${coins(line.usual)}`,
+    line.usual === null ? 'No usual price' : line.price !== line.usual && `Usually ${coins(line.usual)}`,
     weapon && `${weapon.category} ${weapon.kind} weapon${weapon.dice ? `, ${weapon.dice} ${weapon.type.toLowerCase()}` : ''}${flags.length ? `, ${flags.join(', ')}` : ''}`,
     armour && (armour.bonus ? `+${armour.bonus} to AC` : `${armour.proficiency}, AC ${armour.base}${dexterity}${armour.strength ? `, needs Strength ${armour.strength}` : ''}${armour.noisy ? ', disadvantage on Stealth' : ''}`),
     weight && `${weight} lb.`, holds && `Holds ${holds.charAt(0).toLowerCase()}${holds.slice(1)}`, speed && `Speed ${speed}`, carries && `Carries ${carries}`,
     contents && `Has ${contents.map(([name, count]) => (count > 1 ? `${name} × ${count}` : name)).join(', ').toLowerCase()}`,
   ].filter(Boolean).map((text) => `${text.replace(/\.$/, '')}.`);
 }
-export const textOf = (line) => find(line.item)?.text ?? weaponText(line);
-const weaponText = (line) => find(line.item)?.weapon?.special ?? '';
+/** The rules for it, or what the DM wrote about something of their own. */
+export function textOf(line) {
+  const item = line.item && find(line.item);
+  return item ? item.text ?? item.weapon?.special ?? '' : line.text ?? '';
+}

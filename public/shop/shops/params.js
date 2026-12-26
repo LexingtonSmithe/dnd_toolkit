@@ -1,5 +1,5 @@
 // The options for one shop, and checking them.
-import { details, readToken, REROLLABLE, TEXTS, types } from './shop.js';
+import { details, PARTS, readToken, REROLLABLE, TEXTS, types } from './shop.js';
 
 const choice = (label, entries) => ({ type: 'choice', label, options: entries.map(({ id, name }) => ({ id, name })) });
 const seed = (label) => ({ type: 'text', label, max: 40, pattern: /^[\w-]+$/ });
@@ -17,10 +17,12 @@ export const SCHEMA = {
   keeper: seed('Shopkeeper'),
   keep: { type: 'items', label: 'Locked stock' },
   out: { type: 'items', label: 'Swapped stock' },
+  own: { type: 'own', label: 'Your own items' },
   seed: seed('Seed'),
   rerolls: { type: 'rerolls', label: 'Rerolls' },
 };
 const MOST_ITEMS = 60;
+export const OWN = { most: 30, name: 80, per: 20, text: 300, price: 1e7, count: 999 };
 
 export class ParamError extends Error {
   constructor(fields) {
@@ -39,6 +41,30 @@ function parseItems(raw) {
   return tokens.length <= MOST_ITEMS && keys.every(Boolean) && new Set(keys).size === keys.length ? tokens : null;
 }
 
+/** Things the DM made up, as JSON: [{ name, price, per, count, text, part }]. Only the name and the price are needed. */
+function parseOwn(raw) {
+  let list;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const words = (value, max) => value === undefined || typeof value === 'string' && value.trim() !== '' && value.length <= max;
+  const fits = (item) => item && typeof item === 'object' && Object.keys(item).every((key) => ['name', 'price', 'per', 'count', 'text', 'part'].includes(key))
+    && item.name !== undefined && words(item.name, OWN.name) && words(item.per, OWN.per) && words(item.text, OWN.text)
+    && typeof item.price === 'number' && item.price >= 0 && item.price <= OWN.price
+    && (item.count === undefined || Number.isInteger(item.count) && item.count >= 0 && item.count <= OWN.count)
+    && (item.part === undefined || PARTS.includes(item.part));
+  return Array.isArray(list) && list.length <= OWN.most && list.every(fits) ? list.map((item) => ({ ...item, price: Math.round(item.price * 100) / 100 })) : null;
+}
+
+const PARSERS = { items: parseItems, own: parseOwn, rerolls: parseRerolls };
+const HELP = {
+  items: `Up to ${MOST_ITEMS} different items with a price, by id.`,
+  own: `JSON with up to ${OWN.most} items, each with a name and a price in gold.`,
+  rerolls: `Use part:count pairs, e.g. name:1,stock:2. Parts: ${REROLLABLE.join(', ')}.`,
+};
+
 /** Validates input. Anything blank, and any choice of "random", is rolled. */
 export function parseShop(input) {
   const fields = {};
@@ -56,9 +82,9 @@ export function parseShop(input) {
       if (value.length <= rule.max && (!rule.pattern || rule.pattern.test(value))) out[key] = value;
       else fields[key] = rule.pattern ? `Up to ${rule.max} letters, numbers, dashes or underscores.` : `Up to ${rule.max} characters.`;
     } else {
-      const parsed = (rule.type === 'items' ? parseItems : parseRerolls)(value);
+      const parsed = PARSERS[rule.type](value);
       if (parsed) out[key] = parsed;
-      else fields[key] = rule.type === 'items' ? `Up to ${MOST_ITEMS} different items with a price, by id.` : `Use part:count pairs, e.g. name:1,stock:2. Parts: ${REROLLABLE.join(', ')}.`;
+      else fields[key] = HELP[rule.type];
     }
   }
   if (Object.keys(fields).length) throw new ParamError(fields);

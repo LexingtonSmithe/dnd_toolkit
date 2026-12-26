@@ -22,7 +22,7 @@ fullPrice(find('Weapon, +1'), 'Dagger');   // 1002
 
 ## Fields
 
-Prices are numbers of gold pieces, so 5 cp is 0.05. `coins()` writes them out. Weights are in pounds.
+Prices are numbers of gold pieces, so 5 cp is 0.05. `coins()` writes them out. `gold()` reads them back from what somebody typed, or gives null. Weights are in pounds.
 
 - **Mundane:** `price` is `null` for the few things that only come in a pack. `count` is how many you get for the price, such as 20 arrows. `weapon` has the same fields as the character maker's `equipment.js`, and so does `armour`, except that `maxDexterity` is left out where there is no limit. Some have `holds`, `speed`, `carries` or `contents`.
 - **Magic:** `rarity`, `attunement` (`true`, or who can), `text`, `family` for one of several varieties, and `list`, which is one of the five in `prices.js`. `summary` marks the ones from `beyond.js`.

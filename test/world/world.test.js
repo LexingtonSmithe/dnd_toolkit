@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FILLS, toSvg } from '../../public/world/draw.js';
 import { MapFileError, readLink, readWorld, writeLink, writeWorld } from '../../public/world/world-file.js';
-import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt } from '../../public/world/world.js';
+import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, roughened, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt } from '../../public/world/world.js';
 
 const INK = { fore: '#000', back: '#fff' };
 const spot = (state, place, size = 'large') => brushed(state, place, place, BRUSHES[size]);
@@ -34,6 +34,28 @@ test('each brush covers more than the last, and none goes off the map', () => {
   // A quick drag with the smallest leaves no gaps.
   const line = new Set(brushed(state, [10, 10], [40, 27], 1).map(String));
   for (let i = 0; i <= 100; i++) assert.ok(line.has(`${Math.floor(10.5 + i * 0.3)},${Math.floor(10.5 + i * 0.17)}`));
+});
+
+test('a rough brush leaves gaps, more of them the rougher it is and nearer its edge', () => {
+  const state = blank();
+  const [from, to] = [[20, 40], [100, 40]];
+  const all = brushed(state, from, to, 11);
+  const kept = (rough, stroke = 7) => roughened(all, from, to, 11, rough, stroke);
+  assert.equal(kept(0), all);
+  const counts = [0, 0.2, 0.4, 0.6, 0.8, 1].map((rough) => kept(rough).length / all.length);
+  counts.slice(1).forEach((count, i) => assert.ok(count < counts[i], `${counts}`));
+  assert.ok(counts.at(-1) > 0.2 && counts.at(-1) < 0.5, `${counts}`);
+  const share = (rough, isIn) => kept(rough).filter(isIn).length / all.filter(isIn).length;
+  const [middle, edge] = [([, y]) => Math.abs(y - 40) <= 1, ([, y]) => Math.abs(y - 40) >= 5];
+  assert.ok(share(0.3, middle) > 0.9 && share(0.3, edge) < 0.85);
+  // Another pass has other gaps, but the same one never changes its mind.
+  assert.deepEqual(kept(1), kept(1));
+  assert.notDeepEqual(kept(1), kept(1, 8));
+  // A click with either of the larger brushes still paints something.
+  for (const across of [5, 11]) for (let stroke = 0; stroke < 300; stroke++) {
+    const at = [60, 40];
+    assert.ok(roughened(brushed(state, at, at, across), at, at, across, 1, stroke).length > 0, `${across} ${stroke}`);
+  }
 });
 
 test('trees are the kind for their terrain, and none grow in the ocean', () => {

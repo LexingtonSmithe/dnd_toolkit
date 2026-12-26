@@ -2,5 +2,6 @@
 .aim, #map .aim :is(path, text) { pointer-events: none; }
 .aim { stroke-width: 1.2; }
 #map.over { cursor: move; }
+.rough input { width: 100%; }
 /* Its Print is a button, not a menu. */
 #print::after { content: none; }

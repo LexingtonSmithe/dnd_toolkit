@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { marksOn, toSvg } from '../../public/world/draw.js';
+import { FILLS, toSvg } from '../../public/world/draw.js';
 import { MapFileError, readLink, readWorld, writeLink, writeWorld } from '../../public/world/world-file.js';
-import { addLabel, addMarker, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, erase, evenly, LABELS, lay, markerNear, MARKERS, moveLabel, moveMarker, paint, pathNear, PATHS, plant, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, treeAt } from '../../public/world/world.js';
+import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt } from '../../public/world/world.js';
 
 const INK = { fore: '#000', back: '#fff' };
 const spot = (state, place, size = 'large') => brushed(state, place, place, BRUSHES[size]);
@@ -11,8 +11,9 @@ const sound = (state) => assert.doesNotMatch(toSvg(state, INK), /NaN|undefined|I
 /** A map with some of everything. */
 function full() {
   let state = blank();
-  Object.keys(TERRAINS).forEach((terrain, i) => { state = paint(state, brushed(state, [10 + i * 13, 10], [10 + i * 13, 70], 11), terrain); });
+  Object.keys(TERRAINS).forEach((terrain, i) => { state = paint(state, brushed(state, [10 + i * 16, 10], [10 + i * 16, 70], 11), terrain); });
   state = scatterTrees(state, brushed(state, [5, 60], [115, 60], 11));
+  Object.keys(PEAKS).forEach((kind, i) => { state = scatterPeaks(state, brushed(state, [10 + i * 20, 32], [25 + i * 20, 32], 5), kind); });
   PATHS.forEach((kind, i) => { state = lay(state, kind, [[5, 15 + i * 8], [60, 20 + i * 8], [110, 15 + i * 8]]); });
   MARKERS.forEach((kind, i) => { state = addMarker(state, kind, [10 + i * 12, 45]); });
   Object.keys(LABELS).forEach((kind, i) => { state = addLabel(state, kind, `<Tom & "Jo"> ${kind}`, [30 + i * 30, 30]); });
@@ -35,8 +36,8 @@ test('each brush covers more than the last, and none goes off the map', () => {
   for (let i = 0; i <= 100; i++) assert.ok(line.has(`${Math.floor(10.5 + i * 0.3)},${Math.floor(10.5 + i * 0.17)}`));
 });
 
-test('trees are the kind for their terrain, and none grow on hills, mountains or ocean', () => {
-  const kinds = { grass: 'oak', plains: 'acacia', swamp: 'dead', desert: 'cactus', tundra: 'pine', hills: null, mountains: null, ocean: null };
+test('trees are the kind for their terrain, and none grow in the ocean', () => {
+  const kinds = { grass: 'oak', plains: 'acacia', swamp: 'dead', desert: 'cactus', tundra: 'pine', ocean: null };
   for (const [terrain, kind] of Object.entries(kinds)) {
     const state = blank(120, 80, terrain);
     assert.equal(treeAt(state, [50, 40]), kind);
@@ -55,7 +56,7 @@ test('trees change with the terrain painted under them, or go', () => {
   const state = plant(blank(120, 80, 'grass'), [50.2, 40.3]);
   const desert = paint(state, spot(state, [50, 40]), 'desert');
   assert.equal(treeAt(desert, desert.trees[0]), 'cactus');
-  assert.deepEqual(paint(state, spot(state, [50, 40]), 'mountains').trees, []);
+  assert.deepEqual(paint(state, spot(state, [50, 40]), 'ocean').trees, []);
   assert.equal(paint(state, spot(state, [50, 40]), 'grass'), state);
 });
 
@@ -106,9 +107,68 @@ test('labels can be moved, changed and taken away, and a town goes under its mar
   assert.equal(erase(state, [50, 50], [50, 50], 5), state);
 });
 
-test('maps from before there were labels still open', () => {
-  const { labels: _labels, ...old } = JSON.parse(writeWorld(full()));
+test('maps from before there were labels, a scale and a key still open, without them', () => {
+  const { labels: _labels, scale: _scale, key: _key, ...old } = JSON.parse(writeWorld(full()));
   assert.deepEqual(readWorld(JSON.stringify(old)).state.labels, []);
+  assert.deepEqual(readWorld(JSON.stringify(old)).state.scale, { miles: 6, corner: 'none' });
+  assert.equal(readWorld(JSON.stringify(old)).state.key, 'none');
+});
+
+test('the name of a town goes with its marker, and no other label does', () => {
+  let state = addMarker(addMarker(blank(), 'city', [20, 20]), 'farm', [28, 20]);
+  state = addLabel(addLabel(addLabel(state, 'town', 'Bree', [20, 20]), 'town', 'Farm', [28, 20]), 'region', 'The North', [20, 22]);
+  const [bree, farm, north] = state.labels;
+  const moved = moveMarker(state, state.markers[0], [50.2, 40.8]);
+  assert.deepEqual(moved.labels, [{ ...bree, x: bree.x + 30, y: bree.y + 20 }, farm, north]);
+  const edge = moveMarker(state, state.markers[0], [500, 500]).labels[0];
+  assert.deepEqual([edge.x, edge.y], [119.5, 80]);
+  assert.equal(moveMarker(state, state.markers[0], [20, 20]), state);
+});
+
+test('fill stops at another terrain, and does nothing where there is nothing to change', () => {
+  const ring = paint(blank(), brushed(blank(), [20, 10], [20, 70], 5), 'grass');
+  const wall = paint(ring, Array.from({ length: 80 }, (_, y) => [60, y]), 'tundra');
+  const next = fill(wall, [100, 40], 'desert');
+  assert.deepEqual([[100, 40], [61, 0], [60, 40], [40, 40], [20, 40]].map((place) => terrainAt(next, place)), ['desert', 'desert', 'tundra', 'ocean', 'grass']);
+  assert.equal(fill(wall, [100, 40], 'ocean'), wall);
+  assert.equal(fill(wall, [-1, 40], 'desert'), wall);
+  assert.ok(fill(blank(), [5, 5], 'grass').terrain.every((row) => /^g+$/.test(row)));
+  assert.equal(fill(plant(blank(120, 80, 'grass'), [50, 40]), [5, 5], 'ocean').trees.length, 0);
+});
+
+test('the scale bar is a round number of miles that fits, in any corner', () => {
+  for (const [width, height] of [[40, 240], [120, 80], [240, 40]]) for (const miles of [0.1, 0.3, 1, 6, 24, 999, 1000]) for (const corner of CORNERS) {
+    const state = changeScale(blank(width, height), { miles, corner });
+    const bar = barOf(state);
+    assert.match(String(bar.miles), /^(0\.)?[125]0*$/);
+    assert.ok(bar.squares >= 5 && bar.squares <= Math.max(16, width / 4), `${width} ${miles} ${bar.squares}`);
+    assert.ok(Math.abs(bar.squares * miles - bar.miles) < 1e-6);
+    sound(state);
+  }
+  assert.equal(changeScale(blank(), { miles: 1e9 }).scale.miles, 1000);
+  const state = blank();
+  assert.equal(changeScale(state, { miles: 6 }), state);
+});
+
+test('the key names the terrains on the map, and keeps clear of the scale bar', () => {
+  const ink = { fore: '#000', back: '#fff' };
+  const keyOf = (state) => toSvg(state, ink).split('<g data-layer="key">')[1];
+  const named = (state) => Object.keys(TERRAINS).filter((kind) => keyOf(state).includes(`>${kind[0].toUpperCase()}${kind.slice(1)}</text>`));
+  assert.deepEqual(named(blank()), []);
+  const some = paint(blank(), brushed(blank(), [20, 20], [40, 20], 5), 'swamp');
+  assert.deepEqual(named(some), terrainsOn(some));
+  assert.deepEqual(named(some).sort(), ['ocean', 'swamp']);
+  assert.deepEqual(named(full()), Object.keys(TERRAINS));
+  assert.deepEqual(named(moveKey(full(), 'none')), []);
+  const top = (state) => Number(keyOf(state).match(/translate\([\d.]+ (-?[\d.]+)\)/)[1]);
+  const [apart, together] = ['top right', 'top left'].map((corner) => changeScale(moveKey(full(), 'top left'), { corner }));
+  assert.ok(top(together) - top(apart) >= 22);
+  for (const [width, height] of [[40, 40], [240, 40], [40, 240]]) {
+    const all = Object.keys(TERRAINS).reduce((state, terrain, x) => paint(state, [[x, 0]], terrain), blank(width, height));
+    assert.equal(terrainsOn(all).length, 6);
+    assert.ok(top(changeScale(moveKey(all, 'bottom left'), { corner: 'bottom left' })) > 0, `${width} by ${height}`);
+  }
+  assert.equal(moveKey(some, some.key), some);
 });
 
 test('a bridge goes across a river, or along a road', () => {
@@ -129,14 +189,76 @@ test('erasing cuts a path, and leaves the terrain', () => {
   assert.equal(erase(state, [60, 10], [60, 10], 5), state);
 });
 
-test('even one square of a terrain has something drawn on it', () => {
+test('each terrain on a map is filled in its own way, and tundra is bare', () => {
+  assert.equal(new Set(Object.values(FILLS).map(({ d }) => d)).size, Object.keys(TERRAINS).length - 2);
+  const waves = /<g clip-path="url\(#one-sea\)">/;
   for (const terrain of Object.keys(TERRAINS)) {
-    const around = blank(120, 80, terrain === 'grass' ? 'ocean' : 'grass');
+    const around = blank(120, 80, terrain === 'grass' ? 'plains' : 'grass');
     const state = paint(around, [[33, 21]], terrain);
     assert.equal(terrainAt(state, [33.5, 21.5]), terrain);
-    assert.deepEqual(marksOn(state)[terrain], [[33, 21]]);
+    const svg = toSvg(state, { ...INK, name: 'one' });
+    for (const kind of Object.keys(FILLS)) {
+      const isThere = kind === terrain || terrainAt(around, [0, 0]) === kind;
+      assert.equal(svg.split(`<pattern id="one-${kind}"`).length - 1, isThere ? 1 : 0, kind);
+      assert.equal(svg.includes(`fill="url(#one-${kind})"`), isThere, kind);
+    }
+    assert.equal(waves.test(svg), terrain === 'ocean', terrain);
     sound(state);
   }
+});
+
+test('hills and mountains stand on any land, apart from each other, and clear the trees behind them', () => {
+  for (const kind of Object.keys(PEAKS)) for (const terrain of Object.keys(TERRAINS)) {
+    const state = blank(120, 80, terrain);
+    const isLand = terrain !== 'ocean';
+    const one = raise(state, kind, [50, 40]);
+    assert.deepEqual(one.peaks, isLand ? [{ kind, x: 50, y: 40.9 }] : [], terrain);
+    const range = scatterPeaks(state, spot(state, [50, 40]), kind);
+    assert.equal(range.peaks.length > 4, isLand, terrain);
+    assert.equal(scatterPeaks(range, spot(state, [50, 40]), kind), range);
+    const { across, down } = PEAKS[kind];
+    range.peaks.forEach((a, i) => range.peaks.slice(i + 1).forEach((b) => assert.ok(((a.x - b.x) / across) ** 2 + ((a.y - b.y) / down) ** 2 >= 1)));
+    sound(range);
+  }
+  const wood = scatterTrees(blank(120, 80, 'grass'), spot(blank(), [50, 40]));
+  const range = scatterPeaks(wood, spot(wood, [50, 40]), 'mountain');
+  assert.ok(range.trees.length < wood.trees.length);
+  assert.equal(scatterTrees(range, spot(range, [50, 40])).trees.every(([x, y]) => range.peaks.every((peak) => Math.abs(x - peak.x) >= 1.9 || y <= peak.y - 2.8 || y >= peak.y + 0.8)), true);
+  assert.equal(raise(paint(blank(), [[50, 40]], 'grass'), 'hill', [50.5, 40.5]).peaks.length, 1);
+});
+
+test('peaks can be changed and taken away, and make way for the sea, rivers, roads and markers', () => {
+  const state = raise(blank(120, 80, 'grass'), 'hill', [50, 40]);
+  const [hill] = state.peaks;
+  assert.equal(peakNear(state, [50.3, 39.5]), hill);
+  assert.equal(peakNear(state, [54, 40]), null);
+  assert.equal(changePeak(state, hill, 'mountain').peaks[0].kind, 'mountain');
+  assert.deepEqual(changePeak(state, hill, 'hill').peaks, []);
+  assert.deepEqual(erase(state, [50, 40], [50, 40], 1).peaks, []);
+  assert.deepEqual(paint(state, spot(state, [50, 40]), 'ocean').peaks, []);
+  assert.equal(paint(state, spot(state, [50, 40]), 'desert').peaks, state.peaks);
+  assert.deepEqual(addMarker(state, 'castle', [50, 40]).peaks, []);
+  for (const [kind, left] of [['river', 0], ['road', 0], ['dotted', 1]]) {
+    assert.equal(lay(state, kind, [[30, 40], [70, 40]]).peaks.length, left, kind);
+  }
+  const road = lay(blank(120, 80, 'grass'), 'road', [[30, 40], [70, 40]]);
+  assert.ok(scatterPeaks(road, spot(road, [50, 40]), 'mountain').peaks.every(({ y }) => Math.abs(y - 0.9 - 40) >= 1.7));
+});
+
+test('hills and mountains that were painted on an older map are scattered on the land round them', () => {
+  const { peaks: _peaks, ...old } = JSON.parse(writeWorld(blank()));
+  const row = `${'o'.repeat(20)}${'p'.repeat(10)}${'m'.repeat(20)}${'h'.repeat(20)}${'d'.repeat(10)}${'o'.repeat(40)}`;
+  old.terrain = old.terrain.map((sea, y) => (y >= 20 && y < 60 ? row : sea));
+  const { state } = readWorld(JSON.stringify(old));
+  assert.ok(state.terrain.every((letters) => /^[opd]+$/.test(letters)));
+  assert.deepEqual([terrainAt(state, [31, 40]), terrainAt(state, [68, 40]), terrainAt(state, [19, 40])], ['plains', 'desert', 'ocean']);
+  for (const [kind, from] of [['mountain', 30], ['hill', 50]]) {
+    const some = state.peaks.filter((peak) => peak.kind === kind);
+    assert.ok(some.length > 20 && some.every(({ x, y }) => x >= from && x <= from + 20 && y >= 20 && y <= 60), kind);
+  }
+  assert.deepEqual(readWorld(writeWorld(state)).state, state);
+  // With no other land, it is grass.
+  assert.equal(terrainAt(readWorld(JSON.stringify({ ...old, terrain: old.terrain.map((letters) => letters.replace(/[pd]/g, 'o')) })).state, [40, 40]), 'grass');
 });
 
 test('a map comes back from its file and its link just as it was', async () => {
@@ -151,9 +273,11 @@ test('damaged files are refused', () => {
   const good = JSON.parse(writeWorld(full()));
   const damage = [
     { version: 2 }, { version: 0 }, { width: 10 }, { width: 121 }, { height: 1e9 }, { grid: 1 }, { title: 5 }, { terrain: good.terrain.slice(1) }, { terrain: good.terrain.map((row) => row.replace('g', 'x')) },
+    { peaks: null }, { peaks: [null] }, { peaks: [{ kind: 'volcano', x: 26, y: 40 }] }, { peaks: [{ kind: 'constructor', x: 26, y: 40 }] }, { peaks: [{ kind: 'hill', x: 0, y: 0 }] }, { peaks: [{ kind: 'hill', x: '26', y: 40 }] },
     { terrain: null }, { trees: [[1]] }, { trees: [[1, '2']] }, { trees: [[500, 2]] }, { trees: [[0.5, 0.5]] }, { trees: 'no' }, { paths: [null] }, { paths: [{ kind: 'canal', points: [[1, 1], [2, 2]] }] },
     { paths: [{ kind: 'river', points: [[1, 1]] }] }, { markers: [{ kind: '"><script>', x: 1, y: 1 }] }, { markers: [{ kind: 'farm', x: -1, y: 1 }] },
     ...[{ kind: 'constructor' }, { text: '' }, { text: 5 }, { text: 'a'.repeat(41) }, { text: 'a\u0000b' }, { x: 999 }].map((change) => ({ labels: [{ kind: 'sea', text: 'Sea', x: 1, y: 1, ...change }] })), { labels: [null] },
+    { key: null }, { key: 'middle' }, { scale: null }, { scale: { miles: 0, corner: 'none' } }, { scale: { miles: '6', corner: 'none' } }, { scale: { miles: 6, corner: 'middle' } },
   ];
   for (const change of damage) assert.throws(() => readWorld(JSON.stringify({ ...good, ...change })), MapFileError, JSON.stringify(change).slice(0, 80));
   for (const text of ['', 'null', '[]', '{}', '{"format":"rapid-map"}']) assert.throws(() => readWorld(text), MapFileError);

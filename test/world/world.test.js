@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FILLS, toSvg } from '../../public/world/draw.js';
 import { MapFileError, readLink, readWorld, writeLink, writeWorld } from '../../public/world/world-file.js';
-import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, DIRECTIONS, erase, evenly, fill, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, roughened, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt, turnOf } from '../../public/world/world.js';
+import { addLabel, addMarker, barOf, blank, bridgeTurn, brushed, BRUSHES, changeGrid, changeLabel, changeMarker, changePath, changePeak, changeScale, CORNERS, DIRECTIONS, erase, evenly, fill, GRID, LABELS, lay, markerNear, MARKERS, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, resize, roughened, scatterPeaks, scatterTrees, SIZE, sizeFor, terrainAt, TERRAINS, terrainsOn, treeAt, turnOf } from '../../public/world/world.js';
 
 const INK = { fore: '#000', back: '#fff' };
 const spot = (state, place, size = 'large') => brushed(state, place, place, BRUSHES[size]);
@@ -257,19 +257,68 @@ test('the strokes of each terrain line up with the squares', () => {
   waves.forEach((wave, i) => assert.ok(wave.every((y) => y > i * 10 && y < i * 10 + 5), `wave ${i}`));
 });
 
-test('the grid is faint lines between the squares, with a gap wherever two cross', () => {
+test('the grid is lines round so many squares, with a gap wherever two cross until it is at full strength', () => {
+  const drawn = (state) => /stroke-opacity="([^"]+)" stroke-width="[^"]+"(?: stroke-dasharray="(\S+) (\S+)" stroke-dashoffset="(\S+)")? d="([^"]+)"/.exec(toSvg(state, INK));
   for (const [width, height] of [[120, 80], [41, 43], [240, 40]]) {
     const state = blank(width, height);
-    assert.doesNotMatch(toSvg(state, { ...INK, hasGrid: false }), /stroke-opacity/);
-    const [, dash, gap, offset, d] = /stroke-opacity="[^"]+" stroke-width="[^"]+" stroke-dasharray="(\S+) (\S+)" stroke-dashoffset="(\S+)" d="([^"]+)"/.exec(toSvg(state, { ...INK, hasGrid: true }));
-    assert.equal(Number(dash) + Number(gap), 5);
-    assert.equal(Number(offset), -gap / 2);
-    const [down, along] = [[...d.matchAll(/M0 (\d+)H(\d+)/g)], [...d.matchAll(/M(\d+) 0V(\d+)/g)]];
-    for (const [lines, size, length] of [[down, height, width], [along, width, height]]) {
-      assert.deepEqual(lines.map(([, at]) => Number(at)), Array.from({ length: size - 1 }, (_, i) => (i + 1) * 5));
-      assert.ok(lines.every(([, at, end]) => Number(at) < size * 5 && Number(end) === length * 5));
+    assert.equal(drawn(state), null);
+    for (let size = GRID.size.least; size <= GRID.size.most; size++) for (const opacity of [GRID.opacity.least, 35, 95, GRID.opacity.most]) {
+      const [, strength, dash, gap, offset, d] = drawn(changeGrid(state, { isShown: true, size, opacity }));
+      assert.equal(Number(strength), opacity / 100);
+      assert.equal(gap === undefined, opacity === 100, `${size} ${opacity}`);
+      if (gap) {
+        assert.ok(Number(dash) > 0 && Number(gap) > 0 && Math.abs(Number(dash) + Number(gap) - size * 5) < 0.001);
+        assert.equal(Number(offset), -gap / 2);
+      }
+      const [down, along] = [[...d.matchAll(/M0 (\d+)H(\d+)/g)], [...d.matchAll(/M(\d+) 0V(\d+)/g)]];
+      for (const [lines, side, length] of [[down, height, width], [along, width, height]]) {
+        assert.deepEqual(lines.map(([, at]) => Number(at)), Array.from({ length: Math.ceil(side / size) - 1 }, (_, n) => (n + 1) * size * 5));
+        assert.ok(lines.every(([, at, end]) => Number(at) < side * 5 && Number(end) === length * 5));
+      }
     }
   }
+  const state = blank();
+  assert.equal(changeGrid(state, { size: 1 }), state);
+  assert.deepEqual(changeGrid(state, { size: 99, opacity: -4 }).grid, { isShown: false, size: GRID.size.most, opacity: GRID.opacity.least });
+});
+
+test('a map can be made another size, and what is in the middle stays there', () => {
+  const state = full();
+  assert.equal(resize(state, 120, 80), state);
+  const bigger = resize(state, 141, 100);
+  sound(bigger);
+  assert.deepEqual([bigger.width, bigger.height, bigger.terrain.length], [141, 100, 100]);
+  assert.ok(bigger.terrain.every((row) => row.length === 141));
+  assert.equal(terrainAt(bigger, [2, 2]), 'ocean');
+  for (let x = 0; x < 120; x += 7) for (let y = 0; y < 80; y += 7) assert.equal(terrainAt(bigger, [x + 10, y + 10]), terrainAt(state, [x, y]));
+  assert.deepEqual(readWorld(writeWorld(bigger)).state, bigger);
+  // Nothing is lost by growing, so it can go back.
+  assert.deepEqual(resize(bigger, 120, 80), state);
+  // One at a time comes to the same as all at once.
+  let slowly = state;
+  for (let side = 121; side <= 141; side++) slowly = resize(slowly, side, 80);
+  assert.deepEqual(slowly, resize(state, 141, 80));
+  // Every size of map can still be opened, whatever was cut off.
+  for (const [width, height] of [[40, 40], [61, 80], [119, 79], [200, 41], [240, 240]]) {
+    const next = resize(state, width, height);
+    sound(next);
+    assert.deepEqual(readWorld(writeWorld(next)).state, next, `${width} by ${height}`);
+    for (const { points } of next.paths) for (const [x, y] of points) assert.ok(x >= 0 && y >= 0 && x <= width && y <= height);
+  }
+  assert.deepEqual([resize(state, 1, 9999).width, resize(state, 1, 9999).height], [SIZE.least, SIZE.most]);
+});
+
+test('a path is cut off exactly where the map now ends', () => {
+  const across = lay(blank(), 'road', [[5, 40], [115, 40]]);
+  const [road, ...rest] = resize(across, 60, 80).paths;
+  assert.deepEqual([rest.length, road.points[0], road.points.at(-1)], [0, [0, 40], [60, 40]]);
+  assert.deepEqual(resize(lay(blank(), 'road', [[5, 5], [115, 5]]), 120, 40).paths, []);
+  // One that leaves and comes back is two.
+  const bent = lay(blank(), 'river', [[20, 40], [20, 5], [100, 5], [100, 40]]);
+  const cut = resize(bent, 120, 60).paths;
+  assert.equal(cut.length, 2);
+  assert.ok(cut.every(({ kind }) => kind === 'river'));
+  assert.deepEqual([cut[0].points.at(-1), cut[1].points[0]].map(([, y]) => y), [0, 0]);
 });
 
 test('each terrain on a map is filled in its own way, and tundra is bare', () => {
@@ -347,15 +396,19 @@ test('hills and mountains that were painted on an older map are scattered on the
 test('a map comes back from its file and its link just as it was', async () => {
   const state = full();
   sound(state);
-  const text = writeWorld(state, { title: 'The Reach', hasGrid: false });
-  assert.deepEqual(readWorld(text), { state, title: 'The Reach', hasGrid: false });
+  const text = writeWorld(state, { title: 'The Reach' });
+  assert.deepEqual(readWorld(text), { state, title: 'The Reach' });
+  const lined = changeGrid(state, { isShown: true, size: 4, opacity: 80 });
+  assert.deepEqual(readWorld(writeWorld(lined)).state, lined);
+  // Older maps only had whether it is shown.
+  for (const grid of [true, false]) assert.deepEqual(readWorld(JSON.stringify({ ...JSON.parse(text), grid })).state.grid, { ...state.grid, isShown: grid });
   assert.equal(await readLink(await writeLink(text)), text);
 });
 
 test('damaged files are refused', () => {
   const good = JSON.parse(writeWorld(full()));
   const damage = [
-    { version: 2 }, { version: 0 }, { width: 10 }, { width: 121 }, { height: 1e9 }, { grid: 1 }, { title: 5 }, { terrain: good.terrain.slice(1) }, { terrain: good.terrain.map((row) => row.replace('g', 'x')) },
+    { version: 2 }, { version: 0 }, { width: 10 }, { width: 121 }, { height: 1e9 }, { grid: 1 }, { grid: null }, { grid: {} }, ...[{ isShown: 1 }, { size: 0 }, { size: 1.5 }, { size: '1' }, { opacity: 101 }, { opacity: '"><script>' }].map((change) => ({ grid: { ...good.grid, ...change } })), { title: 5 }, { terrain: good.terrain.slice(1) }, { terrain: good.terrain.map((row) => row.replace('g', 'x')) },
     { peaks: null }, { peaks: [null] }, { peaks: [{ kind: 'volcano', x: 26, y: 40 }] }, { peaks: [{ kind: 'constructor', x: 26, y: 40 }] }, { peaks: [{ kind: 'hill', x: 0, y: 0 }] }, { peaks: [{ kind: 'hill', x: '26', y: 40 }] },
     { terrain: null }, { trees: [[1]] }, { trees: [[1, '2']] }, { trees: [[500, 2]] }, { trees: [[0.5, 0.5]] }, { trees: 'no' }, { paths: [null] }, { paths: [{ kind: 'canal', points: [[1, 1], [2, 2]] }] },
     { paths: [{ kind: 'river', points: [[1, 1]] }] }, { markers: [{ kind: '"><script>', x: 1, y: 1 }] }, { markers: [{ kind: 'farm', x: -1, y: 1 }] },

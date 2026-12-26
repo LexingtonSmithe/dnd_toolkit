@@ -3,7 +3,7 @@ import { bracketButton, countSaved, el, recall, saveFile, say, setupMenu, setupS
 import { newSeed } from '../kit/random.js';
 import { asPng } from '../map/toolbox/paper.js';
 import { drawLabel, drawMarker, extent, LAYERS, MARGIN, S, toSvg } from './draw.js';
-import { addLabel, addMarker, blank, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, DIRECTIONS, erase, fell, fill, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, newMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, roughened, scatterPeaks, scatterTrees, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear, turnOf } from './world.js';
+import { addLabel, addMarker, blank, brushed, BRUSHES, changeGrid, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, DIRECTIONS, erase, fell, fill, GRID, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, newMarker, paint, pathNear, PATHS, peakNear, PEAKS, PLACES, plant, raise, resize, roughened, scatterPeaks, scatterTrees, SIZE, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear, turnOf } from './world.js';
 import { FILE_MOST, MapFileError, readLink, readWorld, TITLE_MOST, writeLink, writeWorld } from './world-file.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -18,14 +18,13 @@ const TOOLS = {
   marker: { name: 'Markers', hint: 'Click where the marker goes, which can be on top of anything. Drag one that is there to move it, or click it to take it away or change it to another type. Numbers count up as you add them. To turn an arrow, choose a direction and click it.', options: { marker: ['Marker', MARKERS], direction: ['Pointing', Object.keys(DIRECTIONS)] } },
   label: { name: 'Labels', hint: 'Type a name, then click where it goes. A town’s name goes under its point of interest if you click on that. Drag a label to move it, or click it to take it away or change it to the other type. The name goes back in the box, to put it somewhere else or correct it.', options: { label: ['Name of a', Object.keys(LABELS)] } },
   erase: { name: 'Erase', hint: 'Drag over scenery, paths, points of interest, markers and labels to rub them out. The terrain stays, so paint over that instead.', options: { eraseBrush: BRUSH } },
-  scale: { name: 'Scale and key', hint: 'Choose a corner for the scale bar and the key, or none, and say how many miles across each square is. A square is the size of the small brush, and Show grid draws them all. The key names each terrain, once there are two or more on the map.', options: { corner: ['Scale bar', CORNERS], key: ['Key', CORNERS] } },
+  settings: { name: 'Map settings', hint: 'These are kept with the map, and undo works on them too. A square is the size of the small brush. Changing the size of the map keeps the middle where it is. New squares are ocean, and anything past the new edges is cut off. The key names each terrain, once there are two or more on the map.', options: { corner: ['Scale bar', CORNERS], key: ['Key', CORNERS] } },
 };
 /** What is chosen for each tool, which it keeps while others are in use. */
 const chosen = { way: 'brush', rough: 0, corner: 'none', key: 'none', brush: 'large', terrain: 'grass', scenery: 'tree', sceneryWay: 'scatter', sceneryBrush: 'medium', path: 'river', place: 'village', marker: 'x', direction: 'north', label: 'town', eraseBrush: 'medium' };
 const holder = document.getElementById('map');
 const toolbox = document.getElementById('tools');
 let state;
-let hasGrid = false; // the fills are clearer without it
 let past = [];
 let future = []; // what has been undone, with the latest last
 let isVisiting = false; // whether this is a map from a link, with no changes made to it yet
@@ -49,15 +48,14 @@ let drawn = null; // the map as it is on the page
 
 /** Draws only the layers that have changed, as the terrain takes a while. */
 function draw(shown = state) {
-  const wanted = { ...shown, hasGrid };
-  if (drawn?.width !== shown.width || drawn.height !== shown.height) holder.replaceChildren(parse(toSvg(shown, { ...INK, hasGrid })));
+  if (drawn?.width !== shown.width || drawn.height !== shown.height) holder.replaceChildren(parse(toSvg(shown, INK)));
   else {
     for (const [name, { needs, draw: layer }] of Object.entries(LAYERS)) {
-      if (needs.some((key) => wanted[key] !== drawn[key])) holder.querySelector(`[data-layer="${name}"]`).replaceChildren(...parts(layer(wanted, { ...INK, name: 'world' })));
+      if (needs.some((key) => shown[key] !== drawn[key])) holder.querySelector(`[data-layer="${name}"]`).replaceChildren(...parts(layer(shown, { ...INK, name: 'world' })));
     }
   }
-  drawn = wanted;
-  showScale(shown);
+  drawn = shown;
+  showSettings(shown);
   aim();
   mark(shown);
 }
@@ -67,7 +65,7 @@ const across = () => BRUSHES[chosen[brushOf()]];
 const isSingle = () => tool === 'scenery' && chosen.sceneryWay === 'single';
 const isFilling = () => tool === 'terrain' && chosen.way === 'fill';
 /** Whether a drag moves the map about, as there is nothing for the tool to do on it. */
-const isIdle = () => !tool || tool === 'scale';
+const isIdle = () => !tool || tool === 'settings';
 
 const nameInput = el('input', { type: 'text', maxLength: LABEL_MOST, 'aria-label': 'Name for the label', placeholder: 'Name' });
 /** The space that each label takes up on the page, in squares. */
@@ -192,14 +190,13 @@ function keep(next, message) {
 }
 
 /** Puts another map in place of this one, which can be undone too. */
-function start(next, message, { title: name = '', id = null, grid = hasGrid, isShared = false } = {}) {
+function start(next, message, { title: name = '', id = null, isShared = false } = {}) {
   letGo();
   future = [];
-  if (state) past = [...past, { state, about: { title, savedAs, hasGrid } }].slice(-200);
+  if (state) past = [...past, { state, about: { title, savedAs } }].slice(-200);
   state = next;
   camera.zoom = 1;
   [title, savedAs] = [name, id];
-  setGrid(grid);
   draw();
   drawTitle();
   say(message);
@@ -210,13 +207,12 @@ function start(next, message, { title: name = '', id = null, grid = hasGrid, isS
 function step(from, to) {
   letGo();
   const last = from.pop();
-  to.push(last.about ? { state, about: { title, savedAs, hasGrid } } : { state });
+  to.push(last.about ? { state, about: { title, savedAs } } : { state });
   state = last.state;
   if (last.about) {
     camera.zoom = 1;
     ({ title, savedAs } = last.about);
     if (savedAs && !savedMaps.some(({ id }) => id === savedAs)) savedAs = null;
-    setGrid(last.about.hasGrid);
     drawTitle();
   }
   draw();
@@ -234,11 +230,6 @@ function redo() {
   say(step(future, past) ? 'Forward to the map after.' : 'Change redone.');
 }
 
-function setGrid(wanted) {
-  hasGrid = wanted;
-  document.getElementById('other-grid').textContent = wanted ? 'Hide' : 'Show';
-}
-
 // ---------- Keeping maps ----------
 
 const NOW_KEY = 'world-map'; // the map on the page, so that it is still there next time
@@ -252,7 +243,7 @@ let savedMaps = readSaved();
 let isWarned = false;
 
 const shownTitle = () => title || 'Untitled world';
-const asText = () => writeWorld(state, { title, hasGrid });
+const asText = () => writeWorld(state, { title });
 
 function remember() {
   if (isVisiting) {
@@ -292,7 +283,7 @@ function save() {
 function openText(text, id = null, isShared = false) {
   try {
     const file = readWorld(text);
-    start(file.state, `Opened ${file.title || 'the map'}.`, { title: file.title, grid: file.hasGrid, id, isShared });
+    start(file.state, `Opened ${file.title || 'the map'}.`, { title: file.title, id, isShared });
     return true;
   } catch (error) {
     if (!(error instanceof MapFileError)) throw error;
@@ -392,7 +383,7 @@ async function savePicture(size) {
   say('Making the picture.');
   const [width, height] = extent(state).map((side) => Math.round((side * size) / S));
   try {
-    const svg = toSvg(state, { ...PAPER, hasGrid }).replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${width}" height="${height}"`);
+    const svg = toSvg(state, PAPER).replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${width}" height="${height}"`);
     saveFile(await asPng(svg, width, height), 'image/png', shownTitle(), 'png');
   } catch {
     say('That picture is too big for this browser. Try a smaller size.');
@@ -403,7 +394,7 @@ const paper = document.getElementById('paper');
 window.addEventListener('beforeprint', () => {
   const [width, height] = extent(state);
   const isWide = width > height;
-  const page = parse(toSvg(state, { ...PAPER, hasGrid, name: 'page' }));
+  const page = parse(toSvg(state, { ...PAPER, name: 'page' }));
   // As big as it can be on A4, leaving space for the title
   page.setAttribute('width', isWide ? '270mm' : '184mm');
   page.setAttribute('height', isWide ? '168mm' : '255mm');
@@ -633,29 +624,80 @@ function choose(key, value) {
 
 /** One square is either painted or not, so only the larger brushes can be rough. */
 const canBeRough = () => chosen.way === 'brush' && chosen.brush !== 'small';
-const roughInput = el('input', { type: 'range', id: 'rough', min: 0, max: 100, step: 10, value: 0 });
-const roughShown = el('output', { textContent: '0%' });
-roughInput.addEventListener('input', () => {
-  chosen.rough = roughInput.value / 100;
-  roughShown.textContent = `${roughInput.value}%`;
+/** A slider with its name and what it is set to, which `text` puts into words. */
+function slider(id, name, { least, most, step, text }) {
+  const input = el('input', { type: 'range', id, min: least, max: most, step });
+  const output = el('output');
+  const show = (value) => {
+    input.value = value;
+    output.textContent = text(Number(value));
+    input.setAttribute('aria-valuetext', output.textContent);
+  };
+  return { input, show, node: el('div', { className: 'slider' }, el('label', { htmlFor: id }, `${name}: `, output), input) };
+}
+const percent = (n) => `${n}%`;
+const roughSlider = slider('rough', 'Roughness', { least: 0, most: 100, step: 10, text: percent });
+roughSlider.show(0);
+roughSlider.input.addEventListener('input', () => {
+  roughSlider.show(roughSlider.input.value);
+  chosen.rough = roughSlider.input.value / 100;
 });
-const roughChoice = el('div', { className: 'rough' }, el('label', { htmlFor: 'rough' }, 'Roughness: ', roughShown), roughInput);
+const roughChoice = roughSlider.node;
+
+// ---------- Settings ----------
+
+const gridButton = bracketButton('', () => {
+  const next = changeGrid(state, { isShown: !state.grid.isShown });
+  keep(next, next.grid.isShown ? `Grid shown. Its lines are ${milesText(next.scale.miles * next.grid.size)} apart.` : 'Grid hidden.');
+}, { id: 'grid', 'aria-keyshortcuts': 'g' });
+const gridSliders = {
+  size: slider('grid-size', 'Grid size', { ...GRID.size, step: 1, text: String }),
+  opacity: slider('grid-opacity', 'Grid opacity', { ...GRID.opacity, step: 5, text: percent }),
+};
+for (const [key, { input }] of Object.entries(gridSliders)) {
+  // Moving either shows the grid, or there would be nothing to see.
+  const next = () => changeGrid(state, { isShown: true, [key]: Number(input.value) });
+  input.addEventListener('input', () => draw(next()));
+  input.addEventListener('change', () => {
+    const { scale, grid } = next();
+    if (!keep(next(), key === 'size' ? `The lines of the grid are ${milesText(scale.miles * grid.size)} apart.` : `The grid is at ${grid.opacity}%.`)) draw();
+  });
+}
+
+const sideInput = () => el('input', { type: 'number', min: SIZE.least, max: SIZE.most, step: 1 });
+const sides = { width: sideInput(), height: sideInput() };
+for (const [side, input] of Object.entries(sides)) {
+  input.addEventListener('change', () => {
+    const typed = Number(input.value);
+    const next = typed > 0 ? resize(state, ...Object.keys(sides).map((other) => (other === side ? typed : state[other]))) : state;
+    const isLimited = typed < SIZE.least || typed > SIZE.most;
+    const limits = isLimited ? ` Each side can be from ${SIZE.least} to ${SIZE.most}.` : '';
+    camera.zoom = 1;
+    if (keep(next, `The map is now ${next.width} by ${next.height} squares.${limits || (next[side] < state[side] ? ' Undo brings back what was cut off.' : '')}`)) return;
+    draw();
+    if (limits) say(limits.trim());
+  });
+}
+const sizeChoice = el('div', { className: 'sides', role: 'group', 'aria-label': 'Map size' }, el('span', { textContent: 'Map size:' }), el('label', {}, 'Width', sides.width), el('label', {}, 'Height', sides.height));
 
 const milesInput = el('input', { type: 'number', min: MILES.least, max: MILES.most, step: 'any', 'aria-label': 'Miles across a square' });
 milesInput.addEventListener('change', () => {
   const miles = Number(milesInput.value);
-  if (!(miles > 0) || !keep(changeScale(state, { miles }), `Each square is ${milesText(changeScale(state, { miles }).scale.miles)} across.`)) showScale();
+  if (!(miles > 0) || !keep(changeScale(state, { miles }), `Each square is ${milesText(changeScale(state, { miles }).scale.miles)} across.`)) showSettings();
 });
-const milesText = (miles) => `${miles.toLocaleString('en-GB')} ${miles === 1 ? 'mile' : 'miles'}`;
+const milesText = (miles) => `${miles.toLocaleString('en-GB', { maximumFractionDigits: 1 })} ${miles === 1 ? 'mile' : 'miles'}`;
 const setCorner = (corner) => keep(changeScale(state, { corner }), corner === 'none' ? 'Scale bar hidden.' : `Scale bar at the ${corner}.`);
 const setKey = (corner) => keep(moveKey(state, corner), corner === 'none' ? 'Key hidden.' : `Key at the ${corner}.`);
 /** Choices that change the map, not what a tool does next. */
 const SETTERS = { corner: setCorner, key: setKey };
-/** Shows the scale and key of the map in the toolbox, as they belong to the map and can be undone. */
-function showScale({ scale, key } = state) {
+/** Shows the settings of the map in the toolbox, as they belong to the map and can be undone. */
+function showSettings({ width, height, scale, key, grid } = state) {
   if (chosen.corner !== scale.corner) choose('corner', scale.corner);
   if (chosen.key !== key) choose('key', key);
   milesInput.value = scale.miles;
+  [sides.width.value, sides.height.value] = [width, height];
+  gridButton.replaceChildren(grid.isShown ? 'Hide ' : 'Show ', el('u', { textContent: 'g' }), 'rid');
+  for (const [name, { show }] of Object.entries(gridSliders)) show(grid[name]);
 }
 
 /** One choice, as a name and a button for each thing it can be. */
@@ -677,7 +719,8 @@ toolbox.append(...Object.entries(TOOLS).map(([id, { name, options }]) => {
 }));
 groups.brush.after(roughChoice);
 toolbox.querySelector('[data-tool="label"]').lastChild.append(nameInput);
-toolbox.querySelector('[data-tool="scale"]').lastChild.append(el('label', {}, 'Miles across a square: ', milesInput));
+groups.corner.before(sizeChoice, el('div', {}, gridButton), gridSliders.size.node, gridSliders.opacity.node);
+groups.corner.after(el('label', {}, 'Miles across a square: ', milesInput));
 for (const key of Object.keys(groups)) choose(key, chosen[key]);
 
 document.addEventListener('keydown', (event) => {
@@ -692,10 +735,10 @@ document.addEventListener('keydown', (event) => {
 });
 
 const on = (id, action) => document.getElementById(id).addEventListener('click', action);
-/** An empty sea, in the shape of the window. */
+/** An empty sea, in the shape of the window. Its grid is the same as on the last map. */
 function newMap() {
   const { width, height } = sizeFor(holder.clientHeight ? holder.clientWidth / holder.clientHeight : 1.5);
-  return blank(width, height);
+  return state ? { ...blank(width, height), grid: state.grid } : blank(width, height);
 }
 on('blank', () => start(newMap(), 'Blank map. Paint some land to begin, or undo to go back.'));
 on('undo', undo);
@@ -703,12 +746,6 @@ on('redo', redo);
 on('save', save);
 on('copy', share);
 on('print', () => window.print());
-on('grid', () => {
-  setGrid(!hasGrid);
-  draw();
-  remember();
-  say(hasGrid ? `Grid shown. Each square is ${milesText(state.scale.miles)} across.` : 'Grid hidden.');
-});
 const picker = document.getElementById('file');
 on('open', () => (savedMaps.length ? savedBox.showModal() : picker.click()));
 on('choose-file', () => {

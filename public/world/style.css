@@ -2,6 +2,8 @@
 .aim, #map .aim :is(path, text) { pointer-events: none; }
 .aim { stroke-width: 1.2; }
 #map.over { cursor: move; }
-.rough input { width: 100%; }
+.slider input { width: 100%; }
+.sides label { flex: 1; min-width: 3rem; }
+#grid u { text-underline-offset: 0.15em; }
 /* Its Print is a button, not a menu. */
 #print::after { content: none; }

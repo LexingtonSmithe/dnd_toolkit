@@ -33,6 +33,9 @@ export const CORNERS = ['bottom left', 'bottom right', 'top left', 'top right', 
 /** How many miles across a square can be. A new map has the `usual`, which is a common size for a hex on a travel map. */
 export const MILES = { usual: 6, least: 0.1, most: 1000 };
 export const NO_SCALE = { miles: MILES.usual, corner: 'none' };
+/** How many squares there can be between the lines of the grid, and how strong they can be, as a percentage. A new map has the `usual`. */
+export const GRID = { size: { usual: 1, least: 1, most: 10 }, opacity: { usual: 35, least: 5, most: 100 } };
+export const NO_GRID = { isShown: false, size: GRID.size.usual, opacity: GRID.opacity.usual };
 
 const FINER = 4; // squares along each side of one on a battle map
 /** In squares. `least` and `most` are for either side. */
@@ -53,10 +56,11 @@ export function sizeFor(shape) {
  * `terrain` has a letter for each square, in rows. `trees` are [x, y], and which kind each is comes from the terrain under it.
  * `peaks` are { kind, x, y } from the middle of their foot. `paths` are { kind, points } and `markers` are { kind, x, y }, with the `turn` of an arrow and the
  * `number` of a number, and are places as well as symbols. `labels` are { kind, text, x, y } from their middle. `scale`
- * is how many `miles` across a square is, and the `corner` that the bar for it is in. `key` is the corner that the key is in. Places are in squares, from the top left corner of the map.
+ * is how many `miles` across a square is, and the `corner` that the bar for it is in. `key` is the corner that the key is in.
+ * `grid` is whether the grid `isShown`, the `size` of its squares, in squares of the map, and its `opacity`. Places are in squares, from the top left corner of the map.
  */
 export const blank = (width = SIZE.width, height = SIZE.height, terrain = 'ocean') => ({
-  width, height, terrain: Array(height).fill(TERRAINS[terrain].letter.repeat(width)), trees: [], peaks: [], paths: [], markers: [], labels: [], scale: { ...NO_SCALE, corner: 'bottom left' }, key: 'bottom right',
+  width, height, terrain: Array(height).fill(TERRAINS[terrain].letter.repeat(width)), trees: [], peaks: [], paths: [], markers: [], labels: [], scale: { ...NO_SCALE, corner: 'bottom left' }, key: 'bottom right', grid: NO_GRID,
 });
 
 const tidy = (n) => Math.round(n * 10) / 10;
@@ -404,7 +408,7 @@ export const changeLabel = (state, label, kind) => ({
 /** How far a label goes to each side of its middle, in squares. It is only about right, as that depends on the font. */
 const halfOf = ({ kind, text }) => ([...text].length * LABELS[kind].size * LABELS[kind].wide) / 2;
 
-// ---------- Scale ----------
+// ---------- Settings ----------
 
 /** Changes how many miles across a square is, or where the bar for it goes. */
 export function changeScale(state, change) {
@@ -415,6 +419,54 @@ export function changeScale(state, change) {
 
 /** Changes where the key goes. */
 export const moveKey = (state, key) => (key === state.key ? state : { ...state, key });
+
+/** Shows or hides the grid, or changes the size of its squares or how strong it is. */
+export function changeGrid(state, change) {
+  const next = { ...state.grid, ...change };
+  for (const [key, { least, most }] of Object.entries(GRID)) next[key] = Math.max(least, Math.min(most, Math.round(next[key])));
+  return Object.keys(next).every((key) => next[key] === state.grid[key]) ? state : { ...state, grid: next };
+}
+
+/** The parts of a line that are on a map of some size, cut off exactly at its edges. */
+function clipped(points, size) {
+  const parts = [[]];
+  for (const [a, b] of pieces({ points })) {
+    let [from, to] = [0, 1]; // how far along the piece the map starts and ends
+    for (const n of [0, 1]) {
+      const far = b[n] - a[n];
+      if (!far && (a[n] < 0 || a[n] > size[n])) to = -1;
+      if (!far) continue;
+      const [enter, leave] = [-a[n] / far, (size[n] - a[n]) / far].sort((one, other) => one - other);
+      [from, to] = [Math.max(from, enter), Math.min(to, leave)];
+    }
+    const at = (along) => [0, 1].map((n) => Math.max(0, Math.min(size[n], tidy(a[n] + (b[n] - a[n]) * along))));
+    if (from >= to || (from > 0 && parts.at(-1).length)) parts.push([]);
+    if (from >= to) continue;
+    if (!parts.at(-1).length) parts.at(-1).push(at(from));
+    parts.at(-1).push(at(to));
+    if (to < 1) parts.push([]);
+  }
+  return parts.filter((part) => part.length > 1);
+}
+
+/** Makes the map another size, with what was in the middle still there. New squares are ocean, and what no longer fits is cut off. */
+export function resize(state, width, height) {
+  const size = [width, height].map((side) => Math.max(SIZE.least, Math.min(SIZE.most, Math.round(side))));
+  if (size[0] === state.width && size[1] === state.height) return state;
+  // Halves are rounded in the same way every time, so that going up one at a time is the same as all at once.
+  const [right, down] = [state.width, state.height].map((was, n) => Math.floor(size[n] / 2) - Math.floor(was / 2));
+  const next = {
+    ...state, width: size[0], height: size[1],
+    terrain: Array.from({ length: size[1] }, (_, y) => Array.from({ length: size[0] }, (_, x) => state.terrain[y - down]?.[x - right] ?? TERRAINS.ocean.letter).join('')),
+  };
+  const move = ([x, y]) => [tidy(x + right), tidy(y + down)];
+  const moved = (things) => things.map((thing) => { const [x, y] = move([thing.x, thing.y]); return { ...thing, x, y }; }).filter(({ x, y }) => isOn(next, [x, y]));
+  return {
+    ...next, peaks: moved(state.peaks), markers: moved(state.markers), labels: moved(state.labels),
+    trees: state.trees.map(move).filter((tree) => isOn(next, tree)),
+    paths: state.paths.flatMap(({ kind, points }) => clipped(points.map(move), size).map((part) => ({ kind, points: part }))),
+  };
+}
 
 /** The terrains that are on a map, in the order they are listed. The key names these. */
 export const terrainsOn = ({ terrain }) => Object.keys(TERRAINS).filter((name) => terrain.some((row) => row.includes(TERRAINS[name].letter)));

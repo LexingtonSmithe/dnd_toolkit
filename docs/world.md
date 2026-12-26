@@ -29,8 +29,11 @@ Draws lands and seas on a grid of small squares, a quarter of the size of those 
 - **Markers** are an arrow, skull, X, fire, mushroom, dragon, anchor, flag or number, and go on top of anything. They move and change in the same way. An arrow points in the direction that is chosen, and a click with another direction turns it. A new number is the lowest that isn't on the map.
 - **Labels** name towns, seas and regions, each with its own lettering. Type a name, then click where it goes. On a point of interest, a town’s name goes underneath. Drag a label to move it. A click takes it away, and puts the name back in the box to correct or use again, or changes it to the type that is chosen.
 - **Erase** rubs out scenery, paths, points of interest, markers and labels. It cuts a path where it is rubbed, and leaves the terrain.
-- **Scale and key** sets how many miles across a square is, and which corner the scale bar is in, if any. A new map has 6 miles to a square. Maps from before there was a scale have no bar until you choose a corner. The key names each terrain that is on the map, once there are two or more, in a corner of its own or next to the scale bar. Maps from before there was a key have none until you choose a corner.
-- **Show grid** draws faint lines between the squares. The terrain's strokes are spaced to sit inside them.
+- **Map settings** are kept with the map, and undo works on them:
+  - **Map size** is 40 to 240 squares each way. Changing it keeps the middle where it is, so space is added or cut off on both sides. New squares are ocean.
+  - **Grid** can be shown or hidden. Its size is how many squares of the map are between the lines (1 to 10), and its opacity goes from 5% to 100%. The lines have gaps where they would cross, which get smaller as it gets stronger, and there are none at 100%. The terrain's strokes are spaced to sit inside the squares.
+  - **Scale** is how many miles across a square is, and which corner the scale bar is in, if any. A new map has 6 miles to a square. Maps from before there was a scale have no bar until you choose a corner.
+  - **Key** names each terrain that is on the map, once there are two or more, in a corner of its own or next to the scale bar. Maps from before there was a key have none until you choose a corner.
 - Zoom, undo, **Save**, **Open**, **Copy link**, **Download**, **Print** and the title work as in [the map maker](map.md). Pictures have squares of 16 or 32 pixels.
 - Shortcuts: `B` blank map, `S` save, `O` open, `C` copy link, `D` download, `P` print, `G` show or hide the grid, `M` dark or light mode.
 
@@ -40,6 +43,6 @@ To add a terrain, point of interest (`PLACES`), marker or kind of label, put it 
 
 ## Map files
 
-JSON, with `format` (`rapid-world`), `version` (1), an optional `title`, `width`, `height`, whether the `grid` is shown, and `terrain` as rows with a letter for each square. `trees` are `[x, y]`, `peaks` have a `kind`, `x` and `y`, `paths` have a `kind` and `points`, `markers` a `kind`, `x` and `y` (they are the points of interest as well as the markers, and an arrow also has its `turn` in degrees and a number its `number`), `labels` the same with their `text`, and `scale` has the `miles` across a square and the `corner` of its bar, and `key` is the corner of the key, all in squares from the top left corner. `readWorld` checks all of it, as a file or link could come from anywhere.
+JSON, with `format` (`rapid-world`), `version` (1), an optional `title`, `width`, `height`, the `grid` (whether it `isShown`, its `size` and its `opacity`, though it was only true or false in older maps), and `terrain` as rows with a letter for each square. `trees` are `[x, y]`, `peaks` have a `kind`, `x` and `y`, `paths` have a `kind` and `points`, `markers` a `kind`, `x` and `y` (they are the points of interest as well as the markers, and an arrow also has its `turn` in degrees and a number its `number`), `labels` the same with their `text`, and `scale` has the `miles` across a square and the `corner` of its bar, and `key` is the corner of the key, all in squares from the top left corner. `readWorld` checks all of it, as a file or link could come from anywhere.
 
 Hills and mountains were once terrain, with the letters `h` and `m`. `readWorld` turns them into peaks on the land round them.

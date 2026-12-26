@@ -48,13 +48,14 @@ function smoothLoop(loop) {
   return `M${middle(points.at(-1), points[0])}${points.map(([x, y], i) => `Q${round(x * S)} ${round(y * S)} ${middle([x, y], points[(i + 1) % points.length])}`).join('')}z`;
 }
 
-/** Faint lines between the squares, with gaps where they would cross, which keeps them light. */
-function drawGrid({ width, height, hasGrid }, { fore }) {
-  if (!hasGrid) return '';
-  const gap = 1; // on each side of a crossing
-  const lines = (size) => Array.from({ length: size - 1 }, (_, i) => (i + 1) * S);
+/** Lines between the squares, or round so many of them. The fainter they are, the bigger the gaps where they would cross, and at full strength there are none. */
+function drawGrid({ width, height, grid: { isShown, size, opacity } }, { fore }) {
+  if (!isShown) return '';
+  const gap = round(1.5 * (1 - opacity / 100) * Math.sqrt(size)); // on each side of a crossing
+  const lines = (side) => Array.from({ length: Math.ceil(side / size) - 1 }, (_, i) => (i + 1) * size * S);
   const d = lines(height).map((y) => `M0 ${y}H${width * S}`).join('') + lines(width).map((x) => `M${x} 0V${height * S}`).join('');
-  return `<path fill="none" stroke="${fore}" stroke-opacity="0.35" stroke-width="0.4" stroke-dasharray="${S - 2 * gap} ${2 * gap}" stroke-dashoffset="${-gap}" d="${d}"/>`;
+  const dashes = gap ? ` stroke-dasharray="${round(size * S - 2 * gap)} ${2 * gap}" stroke-dashoffset="${-gap}"` : '';
+  return `<path fill="none" stroke="${fore}" stroke-opacity="${opacity / 100}" stroke-width="${round(0.3 + 0.1 * Math.min(4, size))}"${dashes} d="${d}"/>`;
 }
 
 /** The terrain, with the rivers, which run under the sea and so end at the coast. */
@@ -78,7 +79,7 @@ function drawTerrain(state, { fore, back, name }) {
   const water = sea && `<clipPath id="${name}-sea"><path clip-rule="evenodd" d="${sea}"/></clipPath><path fill="${back}" fill-rule="evenodd" d="${sea}"/>`
     + `<g clip-path="url(#${name}-sea)">${line(wavesOver(width * S, height * S), 0.5)}<path fill="none" stroke="${back}" stroke-width="6" d="${sea}"/></g>${line(sea, 1.8)}`;
   return tiles + land.map(([kind, d]) => filled(kind, d)).join('') + land.map(([, d]) => line(d, 0.8)).join('') + drawPaths(state, { fore, back }, ['river'])
-    + water + drawGrid(state, { fore });
+    + water;
 }
 
 // ---------- Trees ----------
@@ -251,7 +252,8 @@ function drawKey(state, { fore, back, name }) {
 
 /** What a map is made of, from the bottom up, and the parts of it that each depends on, so that a page only draws what has changed. */
 export const LAYERS = {
-  terrain: { needs: ['terrain', 'paths', 'hasGrid'], draw: drawTerrain },
+  terrain: { needs: ['terrain', 'paths'], draw: drawTerrain },
+  grid: { needs: ['grid'], draw: drawGrid },
   paths: { needs: ['paths'], draw: (state, ink) => drawPaths(state, ink, ['road', 'dotted']) },
   standing: { needs: ['trees', 'peaks', 'terrain'], draw: drawStanding },
   markers: { needs: ['markers', 'paths', 'terrain'], draw: drawMarkers },
@@ -264,10 +266,10 @@ export const LAYERS = {
 export const extent = ({ width, height }) => [width * S + 2 * MARGIN, height * S + 2 * MARGIN];
 
 /** The map as SVG text. `name` keeps its ids apart from those of other maps on the same page. */
-export function toSvg(state, { fore, back, name = 'world', hasGrid = true }) {
+export function toSvg(state, { fore, back, name = 'world' }) {
   const [across, down] = extent(state);
   const [w, h] = [state.width * S, state.height * S];
-  const layers = Object.entries(LAYERS).map(([layer, { draw }]) => `<g data-layer="${layer}">${draw({ ...state, hasGrid }, { fore, back, name })}</g>`).join('');
+  const layers = Object.entries(LAYERS).map(([layer, { draw }]) => `<g data-layer="${layer}">${draw(state, { fore, back, name })}</g>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-MARGIN} ${-MARGIN} ${across} ${down}" width="${across}" height="${down}">`
     + `<rect x="${-MARGIN}" y="${-MARGIN}" width="${across}" height="${down}" fill="${back}"/>`
     + `<clipPath id="${name}-edge"><path d="M0 0H${w}V${h}H0z"/></clipPath><g clip-path="url(#${name}-edge)">${layers}</g>`

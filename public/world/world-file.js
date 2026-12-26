@@ -1,17 +1,17 @@
 // A world map as a file, which is also how maps are kept in the browser and in links.
 import { FILE_MOST, MapFileError, readLink, TITLE_MOST, writeLink } from '../map/toolbox/map-file.js';
-import { cleanName, CORNERS, DIRECTIONS, isOn, LABEL_MOST, LABELS, LETTERS, levelled, MARKERS, MILES, NO_SCALE, OLD_PEAKS, PATHS, PEAKS, PLACES, scatterPeaks, SIZE, terrainAt, treeAt } from './world.js';
+import { cleanName, CORNERS, DIRECTIONS, GRID, isOn, LABEL_MOST, LABELS, LETTERS, levelled, MARKERS, MILES, NO_GRID, NO_SCALE, OLD_PEAKS, PATHS, PEAKS, PLACES, scatterPeaks, SIZE, terrainAt, treeAt } from './world.js';
 
 export { FILE_MOST, MapFileError, readLink, TITLE_MOST, writeLink };
 const FORMAT = 'rapid-world';
 const VERSION = 1;
 
-/** The text of a file. `hasGrid` is whether its squares are shown. */
-export function writeWorld({ width, height, terrain, trees, peaks, paths, markers, labels, scale, key }, { title = '', hasGrid = true } = {}) {
-  return JSON.stringify({ format: FORMAT, version: VERSION, ...(title && { title }), width, height, grid: hasGrid, terrain, trees, peaks, paths, markers, labels, scale, key });
+/** The text of a file. */
+export function writeWorld({ width, height, terrain, trees, peaks, paths, markers, labels, scale, key, grid }, { title = '' } = {}) {
+  return JSON.stringify({ format: FORMAT, version: VERSION, ...(title && { title }), width, height, grid, terrain, trees, peaks, paths, markers, labels, scale, key });
 }
 
-/** Checks the text of a file, which could have come from anywhere. Returns { state, title, hasGrid }, or throws a MapFileError. */
+/** Checks the text of a file, which could have come from anywhere. Returns { state, title }, or throws a MapFileError. */
 export function readWorld(text) {
   let file;
   try {
@@ -31,7 +31,9 @@ export function readWorld(text) {
   const isList = (list, most = width * height) => Array.isArray(list) && list.length <= most;
   check(typeof title === 'string' && title.length <= TITLE_MOST, 'title');
   check([width, height].every((size) => Number.isInteger(size) && size >= SIZE.least && size <= SIZE.most), 'size');
-  check(typeof grid === 'boolean', 'grid');
+  // It was only whether the grid is shown, at first.
+  const lines = typeof grid === 'boolean' ? { ...NO_GRID, isShown: grid } : grid;
+  check(typeof lines?.isShown === 'boolean' && Object.entries(GRID).every(([name, { least, most }]) => Number.isInteger(lines[name]) && lines[name] >= least && lines[name] <= most), 'grid');
   check(isList(terrain) && terrain.length === height && terrain.every((row) => typeof row === 'string' && row.length === width && [...row].every((letter) => Object.hasOwn(LETTERS, letter) || Object.hasOwn(OLD_PEAKS, letter))), 'terrain');
   const state = { width, height, terrain: levelled(terrain) };
   check(isList(trees) && trees.every((tree) => isPlace(tree) && isOn(state, tree) && treeAt(state, tree)), 'trees');
@@ -46,6 +48,7 @@ export function readWorld(text) {
   check(CORNERS.includes(key), 'key');
   Object.assign(state, {
     key,
+    grid: { isShown: lines.isShown, size: lines.size, opacity: lines.opacity },
     scale: { miles: scale.miles, corner: scale.corner },
     trees: trees.map(([x, y]) => [x, y]),
     peaks: peaks.map(({ kind, x, y }) => ({ kind, x, y })),
@@ -56,5 +59,5 @@ export function readWorld(text) {
   // Hills and mountains that were painted are now scattered where they were.
   const painted = (letter) => terrain.flatMap((row, y) => [...row].flatMap((one, x) => (one === letter ? [[x, y]] : [])));
   const now = Object.entries(OLD_PEAKS).reduce((map, [letter, kind]) => scatterPeaks(map, painted(letter), kind), state);
-  return { state: now, title: title.replace(/\s+/g, ' ').trim(), hasGrid: grid };
+  return { state: now, title: title.replace(/\s+/g, ' ').trim() };
 }

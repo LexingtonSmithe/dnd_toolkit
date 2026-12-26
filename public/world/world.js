@@ -1,0 +1,281 @@
+// The rules of a world map: its terrain, and what each tool does to it. Nothing here draws anything or needs a page.
+// Every change gives a new map, and gives the same one back if there was nothing to change.
+import { scatter } from '../map/maps/map-lines.js';
+
+/** Each terrain, with its letter in a file and the tree that grows on it, if any does. */
+export const TERRAINS = {
+  grass: { letter: 'g', tree: 'oak' },
+  plains: { letter: 'p', tree: 'acacia' },
+  swamp: { letter: 's', tree: 'dead' },
+  hills: { letter: 'h' },
+  mountains: { letter: 'm' },
+  desert: { letter: 'd', tree: 'cactus' },
+  ocean: { letter: 'o' },
+  tundra: { letter: 't', tree: 'pine' },
+};
+export const LETTERS = Object.fromEntries(Object.entries(TERRAINS).map(([name, { letter }]) => [letter, name]));
+/** How many squares across each brush is. */
+export const BRUSHES = { small: 1, medium: 5, large: 11 };
+export const PATHS = ['river', 'road', 'dotted'];
+export const MARKERS = ['farm', 'church', 'village', 'city', 'castle', 'tower', 'dock', 'bridge'];
+/** What a label can name, with the size of its letters, in squares, and about how wide each one is as a part of that. */
+export const LABELS = { town: { size: 2.2, wide: 0.55 }, sea: { size: 2.8, wide: 0.7 }, region: { size: 3, wide: 0.95 } };
+export const LABEL_MOST = 40; // characters
+
+const FINER = 4; // squares along each side of one on a battle map
+/** In squares. `least` and `most` are for either side. */
+export const SIZE = { width: 30 * FINER, height: 20 * FINER, least: 10 * FINER, most: 60 * FINER };
+const APART = 2.2; // squares between scattered trees
+const STEP = 1.5; // squares between the points of a path
+const CLEAR = 1.4; // squares a river or road keeps clear of trees on each side
+
+/** The size for a map that fills a space so many times wider than it is tall, with about as many squares as the usual size. */
+export function sizeFor(shape) {
+  const within = (n) => Math.max(SIZE.least, Math.min(SIZE.most, Math.round(n)));
+  const height = within(Math.sqrt((SIZE.width * SIZE.height) / shape));
+  return { width: within(height * shape), height };
+}
+
+/**
+ * `terrain` has a letter for each square, in rows. `trees` are [x, y], and which kind each is comes from the terrain under it.
+ * `paths` are { kind, points } and `markers` are { kind, x, y }, and `labels` are { kind, text, x, y } from their middle. Places are in squares, from the top left corner of the map.
+ */
+export const blank = (width = SIZE.width, height = SIZE.height, terrain = 'ocean') => ({
+  width, height, terrain: Array(height).fill(TERRAINS[terrain].letter.repeat(width)), trees: [], paths: [], markers: [], labels: [],
+});
+
+const tidy = (n) => Math.round(n * 10) / 10;
+export const isOn = ({ width, height }, [x, y]) => x >= 0 && y >= 0 && x < width && y < height;
+export const terrainAt = (state, [x, y]) => LETTERS[state.terrain[Math.floor(y)]?.[Math.floor(x)]] ?? null;
+/** The kind of tree that grows at a place, or null if none does. */
+export const treeAt = (state, place) => TERRAINS[terrainAt(state, place)]?.tree ?? null;
+
+// ---------- Brushes ----------
+
+/** The middle of the square a brush is centred on, which is the one it is over. */
+const middleOf = ([x, y]) => [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
+
+/** Every square on the map that a brush so many squares across covers on its way from one place to another. */
+export function brushed({ width, height }, from, to, across) {
+  const [[ax, ay], [bx, by]] = [middleOf(from), middleOf(to)];
+  const reach = across / 2;
+  const squares = [];
+  for (let y = Math.max(0, Math.floor(Math.min(ay, by) - reach)); y < Math.min(height, Math.max(ay, by) + reach); y++) {
+    for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - reach)); x < Math.min(width, Math.max(ax, bx) + reach); x++) {
+      if (awayFrom([x + 0.5, y + 0.5], [ax, ay], [bx, by]) <= Math.max(reach, 0.71)) squares.push([x, y]);
+    }
+  }
+  // The smallest brush would leave gaps at the corners of a slanting line if it only had the squares it is exactly over,
+  // but a click with it is still one square.
+  return across === 1 && ax === bx && ay === by ? squares.filter(([x, y]) => x + 0.5 === ax && y + 0.5 === ay) : squares;
+}
+
+/** How far a place is from the nearest part of a straight line. */
+export function awayFrom([px, py], [ax, ay], [bx, by]) {
+  const [dx, dy] = [bx - ax, by - ay];
+  const along = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(px - ax - dx * along, py - ay - dy * along);
+}
+
+const pieces = ({ points }) => points.slice(1).map((point, i) => [points[i], point]);
+const offPath = (place, path) => Math.min(...pieces(path).map(([a, b]) => awayFrom(place, a, b)));
+
+/** Paints squares. Trees go from wherever they can't grow any more, and the rest become the kind for their new terrain. */
+export function paint(state, squares, terrain) {
+  const { letter, tree } = TERRAINS[terrain];
+  const rows = new Map();
+  for (const [x, y] of squares) {
+    if (state.terrain[y][x] === letter) continue;
+    if (!rows.has(y)) rows.set(y, [...state.terrain[y]]);
+    rows.get(y)[x] = letter;
+  }
+  if (!rows.size) return state;
+  const next = { ...state, terrain: state.terrain.map((row, y) => rows.get(y)?.join('') ?? row) };
+  if (!tree) next.trees = without(state.trees, (place) => !treeAt(next, place));
+  return next;
+}
+
+/** A list without some of it. It is the same list if none of it goes, so that it isn't drawn again. */
+function without(list, goes) {
+  const rest = list.filter((one) => !goes(one));
+  return rest.length === list.length ? list : rest;
+}
+
+// ---------- Trees ----------
+
+const isNear = (trees, [x, y], apart) => trees.some(([a, b]) => Math.hypot(a - x, b - y) < apart);
+
+/** Plants one tree, wherever one can grow. */
+export function plant(state, [x, y]) {
+  if (!isOn(state, [x, y]) || !treeAt(state, [x, y])) return state;
+  return { ...state, trees: [...state.trees, [tidy(x), tidy(y)].map((n, i) => Math.min(n, [state.width, state.height][i] - 0.1))] };
+}
+
+export const treeNear = (state, [x, y]) => state.trees.findLast(([a, b]) => Math.hypot(a - x, b - y) < 0.9) ?? null;
+export const fell = (state, tree) => ({ ...state, trees: state.trees.filter((other) => other !== tree) });
+
+/**
+ * Scatters trees over squares, with a space between them. Going over the same squares again adds no more.
+ * They stay off rivers, roads and markers.
+ */
+export function scatterTrees(state, squares) {
+  const added = [];
+  const open = squares.filter((square) => treeAt(state, square));
+  const paths = state.paths.filter(({ kind }) => kind !== 'dotted');
+  for (const [x, y] of open.sort((a, b) => scatter(...a, 1) - scatter(...b, 1))) {
+    const place = [tidy(x + 0.1 + scatter(x, y, 2) * 0.8), tidy(y + 0.1 + scatter(x, y, 3) * 0.8)];
+    if (isNear(state.trees, place, APART) || isNear(added, place, APART)) continue;
+    if (state.markers.some((marker) => Math.hypot(marker.x - place[0], marker.y - place[1]) < 3)) continue;
+    if (paths.some((path) => offPath(place, path) < CLEAR)) continue;
+    added.push(place);
+  }
+  return added.length ? { ...state, trees: [...state.trees, ...added] } : state;
+}
+
+// ---------- Paths ----------
+
+/** A line as points that are evenly apart, which takes the shake out of it. */
+export function evenly(line) {
+  const points = [line[0]];
+  let left = STEP;
+  for (let i = 1; i < line.length; i++) {
+    let from = line[i - 1];
+    for (let far = Math.hypot(line[i][0] - from[0], line[i][1] - from[1]); far >= left; far = Math.hypot(line[i][0] - from[0], line[i][1] - from[1])) {
+      from = [0, 1].map((n) => from[n] + ((line[i][n] - from[n]) * left) / far);
+      points.push(from);
+      left = STEP;
+    }
+    left -= Math.hypot(line[i][0] - from[0], line[i][1] - from[1]);
+  }
+  // The end is always where it was left, in place of a point that is nearly there.
+  const end = line.at(-1);
+  if (points.length > 1 && Math.hypot(points.at(-1)[0] - end[0], points.at(-1)[1] - end[1]) < STEP / 2) points.pop();
+  return [...points, end].map((point) => point.map(tidy));
+}
+
+/** The nearest place on a path to join, if one is close, or else the place itself. */
+function joining(state, place) {
+  let best = { off: 1.5, at: place };
+  for (const path of state.paths) {
+    for (const [a, b] of pieces(path)) {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const along = dx || dy ? Math.max(0, Math.min(1, ((place[0] - a[0]) * dx + (place[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0;
+      const at = [a[0] + dx * along, a[1] + dy * along];
+      const off = Math.hypot(at[0] - place[0], at[1] - place[1]);
+      if (off < best.off) best = { off, at };
+    }
+  }
+  return best.at;
+}
+
+/** Lays a path along a line that was drawn. Its ends join any path they are close to, and trees make way for a river or road. */
+export function lay(state, kind, line) {
+  const inside = line.map(([x, y]) => [Math.max(0, Math.min(state.width, x)), Math.max(0, Math.min(state.height, y))]);
+  const points = evenly([joining(state, inside[0]), ...inside.slice(1, -1), joining(state, inside.at(-1))]);
+  const path = { kind, points };
+  if (pieces(path).reduce((sum, [a, b]) => sum + Math.hypot(a[0] - b[0], a[1] - b[1]), 0) < 1) return state;
+  return { ...state, paths: [...state.paths, path], trees: kind === 'dotted' ? state.trees : without(state.trees, (tree) => offPath(tree, path) < CLEAR) };
+}
+
+export const pathNear = (state, place) => state.paths.findLast((path) => offPath(place, path) < 1) ?? null;
+
+/** Takes a path away, or makes it another kind. */
+export const changePath = (state, path, kind) => ({
+  ...state, paths: path.kind === kind ? state.paths.filter((other) => other !== path) : state.paths.map((other) => (other === path ? { ...path, kind } : other)),
+});
+
+// ---------- Markers ----------
+
+/** Markers go in the middle of a square. */
+export const spotFor = ({ width, height }, [x, y]) => [Math.max(0, Math.min(width - 1, Math.floor(x))) + 0.5, Math.max(0, Math.min(height - 1, Math.floor(y))) + 0.5];
+export const markerNear = (state, [x, y]) => state.markers.findLast((marker) => Math.max(Math.abs(marker.x - x), Math.abs(marker.y - y)) < 2) ?? null;
+
+export function addMarker(state, kind, place) {
+  const [x, y] = spotFor(state, place);
+  // Any trees there make way for it.
+  return { ...state, markers: [...state.markers, { kind, x, y }], trees: without(state.trees, (tree) => Math.hypot(tree[0] - x, tree[1] - y) < 2.5) };
+}
+
+export function moveMarker(state, marker, place) {
+  const [x, y] = spotFor(state, place);
+  return x === marker.x && y === marker.y ? state : { ...state, markers: state.markers.map((other) => (other === marker ? { ...marker, x, y } : other)) };
+}
+
+/** Takes a marker away, or makes it another kind. */
+export const changeMarker = (state, marker, kind) => ({
+  ...state, markers: marker.kind === kind ? state.markers.filter((other) => other !== marker) : state.markers.map((other) => (other === marker ? { ...marker, kind } : other)),
+});
+
+// ---------- Labels ----------
+
+/** What can't be in a label, as it would stop the whole map from being drawn. */
+export const UNDRAWABLE = /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu;
+/** A name as it was typed, without anything that can't be drawn. */
+export const cleanName = (text) => text.replace(/\s+/g, ' ').replace(UNDRAWABLE, '').trim().slice(0, LABEL_MOST).trim();
+
+/** Where a label goes. The name of a town goes under its marker, if it is put on one. */
+export function labelSpot(state, kind, [x, y]) {
+  const marker = kind === 'town' ? markerNear(state, [x, y]) : null;
+  const [a, b] = marker ? [marker.x, marker.y + 3.2] : [x, y];
+  return [tidy(Math.max(0, Math.min(state.width, a))), tidy(Math.max(0, Math.min(state.height, b)))];
+}
+
+/** Adds a label, if there is anything in it. */
+export function addLabel(state, kind, text, place) {
+  const name = cleanName(text);
+  const [x, y] = labelSpot(state, kind, place);
+  return name ? { ...state, labels: [...state.labels, { kind, text: name, x, y }] } : state;
+}
+
+export function moveLabel(state, label, place) {
+  const [x, y] = labelSpot(state, label.kind, place);
+  return x === label.x && y === label.y ? state : { ...state, labels: state.labels.map((other) => (other === label ? { ...label, x, y } : other)) };
+}
+
+/** Takes a label away, or makes it another kind. */
+export const changeLabel = (state, label, kind) => ({
+  ...state, labels: label.kind === kind ? state.labels.filter((other) => other !== label) : state.labels.map((other) => (other === label ? { ...label, kind } : other)),
+});
+
+/** How far a label goes to each side of its middle, in squares. It is only about right, as that depends on the font. */
+const halfOf = ({ kind, text }) => ([...text].length * LABELS[kind].size * LABELS[kind].wide) / 2;
+
+// ---------- Bridges ----------
+
+/** How far a bridge is turned, in degrees. It goes along the road under it, or else across the river. */
+export function bridgeTurn(state, { x, y }) {
+  const under = (isRiver) => state.paths.filter(({ kind }) => (kind === 'river') === isRiver).flatMap(pieces)
+    .map((piece) => ({ piece, off: awayFrom([x, y], ...piece) })).filter(({ off }) => off < 2).sort((a, b) => a.off - b.off)[0]?.piece;
+  const slope = ([[ax, ay], [bx, by]]) => (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+  const [road, river] = [under(false), under(true)];
+  return Math.round(road ? slope(road) : river ? slope(river) + 90 : 0) % 180;
+}
+
+// ---------- Erasing ----------
+
+/** Rubs out whatever stands on the terrain, on the way from one place to another. A path is only lost where it is rubbed. */
+export function erase(state, from, to, across) {
+  const [a, b] = [middleOf(from), middleOf(to)];
+  const reach = Math.max(1, across / 2);
+  const isRubbed = (place, more = 0) => awayFrom(place, a, b) < reach + more;
+  const paths = state.paths.flatMap((path) => {
+    const kept = [[]];
+    pieces(path).forEach(([start, end]) => {
+      const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+      if ([start, middle, end].some((place) => isRubbed(place))) kept.push([]);
+      else if (kept.at(-1).length) kept.at(-1).push(end);
+      else kept.at(-1).push(start, end);
+    });
+    const parts = kept.filter((points) => points.length);
+    return parts.length === 1 && parts[0].length === path.points.length ? [path] : parts.map((points) => ({ kind: path.kind, points }));
+  });
+  const trees = without(state.trees, (tree) => isRubbed(tree));
+  const markers = without(state.markers, ({ x, y }) => isRubbed([x, y], 1));
+  const labels = without(state.labels, (label) => {
+    const half = halfOf(label);
+    const steps = Math.ceil(half);
+    return Array.from({ length: 2 * steps + 1 }, (_, i) => label.x + ((i - steps) * half) / steps).some((x) => isRubbed([x, label.y], 0.5));
+  });
+  const isSame = labels === state.labels && trees === state.trees && markers === state.markers && paths.length === state.paths.length && paths.every((path, i) => path === state.paths[i]);
+  return isSame ? state : { ...state, trees, markers, paths, labels };
+}

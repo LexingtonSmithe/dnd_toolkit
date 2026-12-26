@@ -225,7 +225,7 @@ function defaults() {
     };
     const pagesOf = (parts) => parts.filter((part) => ids.includes(part.item.id));
     const starts = pagesOf(arrange([...items, ...at(page)])).filter(({ part }) => part === 0);
-    items = [...items, ...at(Math.max(page, ...starts.map((part) => part.page)))];
+    items = [...items, ...at(Math.max(page + (y && ids.some((id) => boxes.get(id).size.apart) ? 1 : 0), ...starts.map((part) => part.page)))];
     page = Math.max(page, ...pagesOf(arrange(items)).map((part) => part.page));
   });
   level();
@@ -679,6 +679,7 @@ async function ready() {
 /**
  * `boxes` are `{ id, group, title, node, size: { w, min, h }, short, flow, whole, credit }`. Widths are in columns, of which there are 24: `w` is where
  * a box starts out and `min` is as narrow as its contents go. `h` gives a box for writing in some room.
+ * With `apart` in its size, a box starts on a new page.
  * `short` is a shorter title for the list, where the group is already named.
  * `flow` is the element in `node` whose children can be split between pages, if there is one.
  * With `whole` it is only split if it is longer than a page.

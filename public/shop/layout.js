@@ -23,7 +23,7 @@ function plain(original) {
 
 /** The rules for each magic item, which can go on for pages. */
 function rulesBox(sheet, credit) {
-  const texts = [...sheet.querySelectorAll('#magic .sold')].map((item) => {
+  const texts = [...sheet.querySelectorAll('#magic .sold')].filter((row) => row.querySelector('.item')).map((item) => {
     const about = item.nextElementSibling.querySelector('.about').cloneNode(true);
     for (const dice of about.querySelectorAll('.dice')) dice.replaceWith(dice.textContent);
     return el('div', { className: 'rules' }, el('b', { textContent: item.querySelector('.item').textContent }), about);

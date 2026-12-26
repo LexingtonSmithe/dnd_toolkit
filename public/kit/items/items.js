@@ -54,6 +54,15 @@ export function coins(gold) {
   return parts.filter(([count]) => count).map(([count, coin]) => `${count.toLocaleString('en-GB')} ${coin}`).join(' ') || '0 gp';
 }
 
+const COPPER = { cp: 1, sp: 10, gp: 100, pp: 1000 };
+/** The other way: "12 gp 5 sp" is 12.5. A number by itself is gold. Null if it isn't a price, or is over ten million. */
+export function gold(text) {
+  const typed = text.trim().toLowerCase().replace(/,(?=\d{3})/g, '');
+  if (!/^(?:\d{1,9}(?:\.\d+)?|(?:\d{1,9}(?:\.\d+)? ?(?:cp|sp|gp|pp) ?)+)$/.test(typed)) return null;
+  const copper = [...typed.matchAll(/(\d+(?:\.\d+)?) ?([csgp]p)?/g)].reduce((sum, [, count, coin = 'gp']) => sum + Number(count) * COPPER[coin], 0);
+  return copper <= 1e9 ? Math.round(copper) / 100 : null;
+}
+
 /** A short name for a link: "Weapon, +1" is "weapon-1". */
 export const idOf = (name) => plain(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const ids = new Map([...mundane, ...magic, ...trade].map((item) => [idOf(item.name), item]));

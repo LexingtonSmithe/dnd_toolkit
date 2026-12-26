@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { armours, kits, SHIELD_BONUS, weapons } from '../../public/character/generator/library/equipment.js';
 import beyond from '../../public/kit/items/beyond.js';
 import hoard from '../../public/kit/items/magic.js';
-import { byId, coins, find, fullPrice, idOf, magic, mundane, priceRange, trade } from '../../public/kit/items/items.js';
+import { byId, coins, find, fullPrice, gold, idOf, magic, mundane, priceRange, trade } from '../../public/kit/items/items.js';
 import { LISTS, prices, unpriced } from '../../public/kit/items/prices.js';
 
 test('every item has a name of its own, a kind and what it does or is', () => {
@@ -89,4 +89,11 @@ test('the text is in British spelling', () => {
 
 test('every row of a table in the rules is whole', () => {
   for (const { name, text } of magic) for (const row of (text ?? '').split('\n').filter((line) => line.startsWith('|'))) assert.match(row, /^\|.*\|$/, name);
+});
+
+test('a typed price is read, and anything else is refused', () => {
+  const prices = { '5': 5, '2.5': 2.5, '1,500 gp': 1500, '12 GP 5 sp': 12.5, '3sp': 0.3, '1gp2sp': 1.2, '2 pp': 20, '7 cp': 0.07, '0': 0, '1.25 gp': 1.25 };
+  for (const [text, price] of Object.entries(prices)) assert.equal(gold(text), price, text);
+  for (const text of ['', 'free', '-5', '5 gold', 'gp', '5 6', '1e5', '99999999999', '20000000', '5 gp each']) assert.equal(gold(text), null, text);
+  for (const price of [0, 0.01, 1.25, 1000.2, 12345.67]) assert.equal(gold(coins(price)), price);
 });

@@ -36,8 +36,15 @@
 .goods .about :is(th, td):nth-child(n), .about :is(th, td) { padding: 0 1rem 0 0; text-align: left; white-space: normal; vertical-align: top; overflow-wrap: break-word; }
 .dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
 .together { white-space: nowrap; }
-.add { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.7rem; }
-.add input { flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; }
+.add { margin-top: 0.7rem; }
+.search { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.search input { flex: 1 1 12rem; }
+.write { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.write > :is(p, .tools, label:last-of-type) { grid-column: 1 / -1; }
+.write .tools { margin: 0; }
+.write label { display: grid; }
+.write :is(input, select) { width: 100%; }
+.add input { min-width: 0; height: 2.25rem; padding: 0 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; }
 .add input::placeholder, textarea::placeholder { color: inherit; opacity: 0.6; }
 :is(.add input, textarea):focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
@@ -54,3 +61,7 @@ textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; borde
 .called, .called .item { font-weight: 700; letter-spacing: 0.05em; }
 .board .bracketed { margin: 0; }
 .board .lock { width: auto; min-height: 0; padding: 0 0.25rem; }
+
+/* Prices, counts and whatever the DM wrote can be typed over. */
+:is(.sold, .dish) > td + td .name { display: inline-block; min-width: 1rem; }
+.describe:empty::before { content: "Add a description"; opacity: 0.6; }

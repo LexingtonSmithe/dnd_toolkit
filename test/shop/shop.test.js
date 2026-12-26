@@ -6,7 +6,7 @@ import { parseNpc } from '../../public/npc/npcs/params.js';
 import { toMarkdown } from '../../public/shop/markdown.js';
 import { effectsOf, factsOf, keeperLines } from '../../public/shop/sheet.js';
 import { CHOICES, ParamError, parseShop } from '../../public/shop/shops/params.js';
-import { details, generateShop, menu, readToken, REROLLABLE, rollShop, TEXTS, tokenFor, types } from '../../public/shop/shops/shop.js';
+import { details, generateShop, menu, readToken, REROLLABLE, rollShop, TEXTS, tokenFor, tokenOf, types } from '../../public/shop/shops/shop.js';
 
 const refused = (query) => {
   try {
@@ -199,4 +199,65 @@ test('the Markdown has the menu, and what it does apart from it', () => {
   const [before, after] = toMarkdown(shop, ['Credit.'], '').split('## What the menu does');
   for (const { lines } of shop.menu) for (const { name, text } of lines) assert.ok(before.includes(`**${name}**`) && before.includes(text), name);
   for (const { effect } of effectsOf(shop)) assert.ok(after.includes(effect) && !before.includes(effect));
+});
+
+test('a typed price or count stays with the item, whatever the shop charges', () => {
+  const line = (options, key) => all(generateShop({ seed: 'e', type: 'weapons', ...options })).find((one) => one.key === key);
+  for (const prices of ['bargain', 'robbery']) {
+    const { price, usual, count } = line({ prices, keep: ['longsword.0@1250'] }, 'longsword');
+    assert.deepEqual([price, usual, count], [12.5, 15, 0]);
+  }
+  assert.equal(line({ keep: ['longsword.3@0'] }, 'longsword').price, 0);
+  // Without a count, it is the one that was rolled.
+  assert.equal(line({ keep: ['longsword@5'] }, 'longsword').count, line({ keep: ['longsword'] }, 'longsword').count);
+  assert.ok(factsOf(line({ keep: ['longsword.3@100'] }, 'longsword')).includes('Usually 15 gp.'));
+  for (const token of ['longsword', 'longsword.3', 'longsword@5', 'weapon-1~dagger.1@123456']) assert.equal(tokenOf(readToken(token)), token);
+  // The rest of the shop stays as it was.
+  const [before, after] = [[], ['longsword.3@100']].map((keep) => all(generateShop({ seed: 'e', type: 'weapons', keep })).filter(({ key }) => key !== 'longsword'));
+  assert.deepEqual(after, before);
+});
+
+test('something without a usual price can be sold once it is given one', () => {
+  assert.equal(readToken('luck-blade'), null);
+  assert.equal(tokenFor('Luck Blade', 's', 30000), 'luck-blade.1@3000000');
+  const shop = generateShop({ seed: 's', type: 'smith', keep: ['luck-blade.1@3000000', 'censer.1@500'] });
+  const [blade] = shop.treasure.filter(({ item }) => item === 'Luck Blade');
+  assert.deepEqual([blade.price, blade.usual], [30000, null]);
+  assert.ok(factsOf(blade).includes('No usual price.'));
+  assert.ok(shop.stock.some(({ item, price }) => item === 'Censer' && price === 5));
+});
+
+const own = [
+  { name: 'Grandfather’s axe', price: 7.5, count: 1, text: 'New head | new handle.', part: 'stock' },
+  { name: 'Rat on a stick', price: 0.02, per: 'stick', text: 'Fresh.', part: 'food' },
+  { name: 'The Eye of Nobody', price: 900, part: 'treasure' },
+];
+
+test('things of the DM’s own go where they belong, and stay when the rest changes', () => {
+  const parsed = parseShop({ own: JSON.stringify(own) }).own;
+  assert.deepEqual(parsed, own);
+  const names = (lines) => lines.filter((line) => line.own !== undefined).map(({ name }) => name);
+  for (const seed of ['a', 'b']) {
+    const inn = tavern({ seed, own: parsed, magic: 'none' });
+    assert.deepEqual([names(inn.stock), names(inn.menu.find(({ id }) => id === 'food').lines), names(inn.treasure)], own.map(({ name }) => [name]));
+    // A smith has no menu, so the food goes with the stock.
+    const smith = generateShop({ seed, type: 'smith', own: parsed });
+    assert.deepEqual(names(smith.stock), ['Rat on a stick', 'Grandfather’s axe']);
+    assert.deepEqual(smith.stock.filter((line) => line.own === undefined), generateShop({ seed, type: 'smith' }).stock);
+  }
+  const text = toMarkdown(tavern({ own: parsed }), ['Credit.'], '');
+  for (const part of ['| Grandfather’s axe: New head \\| new handle. | 1 | 7 gp 5 sp |', '- **Rat on a stick**, 2 cp per stick. Fresh.', '| The Eye of Nobody | – | 900 gp |']) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /undefined/);
+});
+
+test('things of the DM’s own are checked', () => {
+  const item = { name: 'x', price: 1 };
+  const bad = [
+    '{', '{}', 'null', '[null]', '[[]]', '[1]', ...[
+      [{ name: 'x' }], [{ price: 1 }], [{ ...item, name: ' ' }], [{ ...item, name: 'x'.repeat(81) }], [{ ...item, name: 5 }], [{ ...item, price: -1 }], [{ ...item, price: '1' }], [{ ...item, price: 1e8 }],
+      [{ ...item, count: 1.5 }], [{ ...item, count: 1000 }], [{ ...item, text: 'x'.repeat(301) }], [{ ...item, per: 'x'.repeat(21) }], [{ ...item, part: 'cellar' }], [{ ...item, html: 'x' }], Array(31).fill(item),
+    ].map((list) => JSON.stringify(list)),
+  ];
+  for (const text of bad) assert.deepEqual(refused({ own: text }), ['own'], text.slice(0, 80));
+  assert.deepEqual(refused({ own: JSON.stringify(Array(30).fill(item)), keep: 'luck-blade.1@5' }), []);
 });

@@ -3,15 +3,15 @@ import {
   bracketButton, copyLink, createSaved, el, lockRow, recall, saveFile, savePicture, say, section, setupMenu, setupShortcuts, store, titleField,
 } from '../kit/kit.js';
 import { rich } from '../kit/dice.js';
-import { magic, mundane, trade } from '../kit/items/items.js';
+import { coins, gold, magic, mundane, trade } from '../kit/items/items.js';
 import { SOURCE } from '../kit/items/prices.js';
 import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { ATTRIBUTION } from '../npc/statblocks.js';
 import { printBoxes, rowsFor } from './layout.js';
 import { toMarkdown } from './markdown.js';
-import { factsOf, keeperLines, priceOf, summary, textOf, TEXTS, WINDOWS } from './sheet.js';
-import { CHOICES, ParamError, parseShop, SCHEMA } from './shops/params.js';
-import { menu, readToken, rollShop, tokenFor } from './shops/shop.js';
+import { factsOf, keeperLines, summary, textOf, TEXTS, WINDOWS } from './sheet.js';
+import { CHOICES, OWN, ParamError, parseShop, SCHEMA } from './shops/params.js';
+import { menu, readToken, rollShop, tokenFor, tokenOf } from './shops/shop.js';
 
 const NOTES_KEY = 'shop-notes';
 const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
@@ -25,6 +25,7 @@ let shop; // what is on screen
 let raw; // its text before {{they}} and {{last}} are filled in, so that what is locked still follows the shopkeeper
 let kept = {}; // what is locked or typed in: the id of a choice, or text
 let keep = []; // the stock that is locked
+let own = []; // what the DM made up
 let out = []; // the stock that was swapped for something else
 let rerolls = {}; // how many times each part has been rolled again
 
@@ -32,20 +33,28 @@ let rerolls = {}; // how many times each part has been rolled again
 
 function readKept(seed) {
   const pairs = Object.entries(rerolls).map((pair) => pair.join(':')).join(',');
-  return Object.fromEntries(Object.entries({ seed, ...kept, keep: keep.join(','), out: out.join(','), rerolls: pairs }).filter(([, value]) => value));
+  return Object.fromEntries(Object.entries({ seed, ...kept, keep: keep.join(','), out: out.join(','), own: own.length ? JSON.stringify(own) : '', rerolls: pairs }).filter(([, value]) => value));
 }
 
-function setKept({ seed: _seed, rerolls: again = '', keep: locked = '', out: swapped = '', ...rest }) {
+function setKept({ seed: _seed, rerolls: again = '', keep: locked = '', out: swapped = '', own: written = '', ...rest }) {
   const list = (text) => text.split(',').filter(Boolean);
   kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value && value !== 'random'));
   keep = list(locked);
   out = list(swapped);
+  own = readOwn(written);
   rerolls = Object.fromEntries(list(again).map((part) => part.split(':')).map(([part, count]) => [part, Number(count)]));
 }
 
 // ---------- Showing a shop ----------
 
 const make = (query) => rollShop(parseShop(query));
+function readOwn(text) {
+  try {
+    return parseShop({ own: text }).own ?? [];
+  } catch {
+    return []; // the shop isn't shown either
+  }
+}
 function draw(result) {
   ({ shop, raw } = result);
   render();
@@ -140,10 +149,11 @@ function choiceRow(key) {
 
 /** Only there when something is locked. A name isn't, as Generate always gives a new one. */
 function unlockAll() {
-  if (!keep.length && !Object.keys(kept).some((key) => key !== 'name')) return null;
+  if (!keep.length && !own.length && !Object.keys(kept).some((key) => key !== 'name')) return null;
   return bracketButton('Unlock all', () => {
     kept = kept.name ? { name: kept.name } : {};
     keep = [];
+    own = [];
     update('Everything is unlocked.', '#new-name');
   });
 }
@@ -235,7 +245,64 @@ function rules(text) {
 /** Everything there is to buy, in the order it is on the page. */
 const forSale = () => [...(shop.menu ?? []).flatMap(({ lines }) => lines), ...shop.stock, ...shop.treasure];
 
+/** A price or a count to type over. `read` turns what was typed into a value, or undefined if it makes no sense. */
+function cellField(name, item, value, read, onChange) {
+  const field = titleField({
+    value, label: `${name} of ${item.name}`, max: 40,
+    onChange: (typed) => {
+      const next = read(typed);
+      if (next === undefined || !onChange(next)) field.textContent = value;
+    },
+  });
+  field.title = `Type a ${name.toLowerCase()}`;
+  return field;
+}
+const wrong = (text) => { say(text); };
+const readPrice = (typed) => (typed ? gold(typed) ?? wrong('That isn’t a price. Try 5 gp, 12 sp or 1 gp 5 sp.') : null);
+const readCount = (typed) => (/^\d{0,3}$/.test(typed) ? (typed ? Number(typed) : null) : wrong('Type a number, up to 999.'));
+
+/** Changes something on sale. For the library's items null is back to the usual, and they are locked so that the change stays. */
+function change(item, changes, message) {
+  if (item.own !== undefined) {
+    own = own.map((other, i) => (i === item.own ? Object.fromEntries(Object.entries({ ...other, ...changes }).filter(([, value]) => value !== null && value !== '')) : other));
+  } else {
+    const token = tokenOf({ ...readToken(item.token), ...changes });
+    const others = keep.filter((other) => readToken(other).key !== item.key);
+    if (!readToken(token)) return wrong('That has no usual price to go back to.');
+    if (others.length >= 60) return wrong('That is as much as one shop can keep.');
+    keep = [...others, token];
+  }
+  update(message);
+  return true;
+}
+
+const priceCell = (item) => el('td', {}, cellField('Price', item, coins(item.price), readPrice, (price) => (
+  price === null && item.own !== undefined ? wrong('Your own items need a price. Try 0 gp.') : change(item, { price }, price === null ? `${item.name} is back to its usual price.` : `${item.name} now costs ${coins(price)}.`)
+)), item.per ? ` per ${item.per}` : null);
+const countCell = (item) => el('td', { className: item.count === null ? 'uncounted' : '' }, cellField('Number', item, String(item.count ?? '–'), readCount, (count) => (
+  change(item, { count }, count === null ? `${item.name}: back to what was rolled.` : `${item.name}: ${count} in stock.`))));
+
+/** The name and description of something of the DM's own, both to type over. */
+function ownName(item) {
+  const field = (key, label, value) => titleField({
+    value, label: `${label} of ${item.name}`, max: OWN[key],
+    onChange: (typed) => {
+      if (key === 'name' && !typed) update('It needs a name.');
+      else change(item, { [key]: typed }, `${label} changed.`);
+    },
+  });
+  const text = field('text', 'Description', item.text ?? '');
+  text.classList.add('describe');
+  return [el('div', { className: 'called' }, field('name', 'Name', item.name)), text];
+}
+
 function itemButtons(item) {
+  if (item.own !== undefined) {
+    return [bracketButton('Remove', () => {
+      own = own.filter((_, i) => i !== item.own);
+      update(`Removed ${item.name}.`, '#add');
+    }, { 'aria-label': `Remove ${item.name}` })];
+  }
   const locked = keep.some((token) => readToken(token).key === item.key);
   const without = (list) => list.filter((token) => readToken(token).key !== item.key);
   const rowOf = (key) => `[data-item="${key}"]`;
@@ -265,14 +332,16 @@ function opener(item, span, ...text) {
 }
 
 function itemRow(item) {
+  if (item.own !== undefined) return [el('tr', { className: 'sold' }, el('td', {}, ...ownName(item)), countCell(item), priceCell(item), el('td', {}, ...itemButtons(item)))];
   const [name, about] = opener(item, 4, el('p', {}, rich(factsOf(item).join(' '))), ...rules(textOf(item)));
-  return [el('tr', { className: 'sold' }, el('td', {}, name), el('td', { textContent: item.count ?? '' }), el('td', { textContent: priceOf(item) }), el('td', {}, ...itemButtons(item))), about];
+  return [el('tr', { className: 'sold' }, el('td', {}, name), countCell(item), priceCell(item), el('td', {}, ...itemButtons(item))), about];
 }
 
 /** Something on the menu. What it does is for the DM, so it opens with a click. */
 function dishRow(item) {
+  if (item.own !== undefined) return [el('tr', { className: 'dish' }, el('td', {}, ...ownName(item)), priceCell(item), el('td', {}, ...itemButtons(item)))];
   const [name, about] = item.effect ? opener(item, 3, el('p', {}, rich(item.effect))) : [el('span', { textContent: item.name }), null];
-  return [el('tr', { className: 'dish' }, el('td', {}, el('div', { className: 'called' }, name), el('div', { textContent: item.text })), el('td', { textContent: priceOf(item) }), el('td', {}, ...itemButtons(item))), about].filter(Boolean);
+  return [el('tr', { className: 'dish' }, el('td', {}, el('div', { className: 'called' }, name), el('div', { textContent: item.text })), priceCell(item), el('td', {}, ...itemButtons(item))), about].filter(Boolean);
 }
 
 const menuBox = () => box('menu', 'Menu', el('table', { className: 'board' }, el('tbody', {}, ...shop.menu.flatMap(({ id, name, lines }) => [
@@ -293,26 +362,76 @@ function newPart(part, label) {
 }
 const newStock = (...of) => el('div', { className: 'tools' }, newPart(...of));
 
-function addBox() {
-  const field = el('input', { type: 'text', id: 'add', maxLength: 80, autocomplete: 'off', 'aria-label': 'Add an item', placeholder: 'Add any item, such as Rapier' });
-  field.setAttribute('list', 'items');
+const input = (max, more = {}) => el('input', { type: 'text', maxLength: max, autocomplete: 'off', ...more });
+const onEnter = (fields, run) => { for (const field of fields) field.addEventListener('keydown', (event) => { if (event.key === 'Enter' && field.tagName !== 'SELECT') run(); }); };
+
+/** Puts one of the library's items on the shelf. */
+function stockUp(token) {
+  const { key, item } = readToken(token);
+  if (item.section && !shop.menu) return say('Only a tavern has that on its menu.');
+  if (forSale().some((other) => other.key === key)) return say('That is already in stock.');
+  if (keep.length >= 60) return say('That is as much as one shop can keep.');
+  keep.push(token);
+  out = out.filter((other) => other !== key);
+  return update(() => `Added ${forSale().find((other) => other.key === key).name}. It is locked, so Generate keeps it.`, '#add');
+}
+
+/** For what isn't in the library, or has no price there: `known` is its name in that case, and only the price is asked for. */
+function writeForm(name, known, close) {
+  const price = input(40, { placeholder: '5 gp, or 2 cp per bowl' });
+  const title = input(OWN.name, { value: name });
+  const count = input(3, { inputMode: 'numeric', placeholder: 'Optional' });
+  const text = input(OWN.text, { placeholder: 'Optional' });
+  const parts = [...(shop.menu ?? []).map(({ id, name: called }) => [id, called]), ['stock', shop.menu ? 'Also for sale' : 'Stock'], ['treasure', 'Magic items']];
+  const part = el('select', {}, ...parts.map(([value, called]) => el('option', { value, textContent: called, selected: value === (shop.menu ? 'food' : 'stock') })));
   const add = () => {
-    if (!field.value.trim()) return;
-    const token = tokenFor(field.value, shop.seed);
-    const key = token && readToken(token).key;
-    if (token && readToken(token).item.section && !shop.menu) say('Only a tavern has that on its menu.');
-    else if (token === undefined) say('There is nothing in the library with that name.');
-    else if (token === null) say('That has no price, so it can’t be for sale.');
-    else if (forSale().some((item) => item.key === key)) say('That is already in stock.');
-    else if (keep.length >= 60) say('That is as much as one shop can keep.');
-    else {
-      keep.push(token);
-      out = out.filter((other) => other !== key);
-      update(() => `Added ${forSale().find((item) => item.key === key).name}. It is locked, so Generate keeps it.`, '#add');
-    }
+    const [, cost, per] = /^(.*?)(?:\s+per\s+(.+))?$/i.exec(price.value.trim());
+    const worth = cost ? readPrice(cost) : wrong('It needs a price, such as 5 gp.');
+    if (worth === undefined) return price.focus();
+    if (known) return per ? say('Type only the price, such as 5 gp.') : stockUp(tokenFor(known, shop.seed, worth));
+    const called = title.value.replace(/\s+/g, ' ').trim();
+    const many = readCount(count.value.trim());
+    if (!called) return say('It needs a name.');
+    if (many === undefined) return count.focus();
+    if (per?.length > OWN.per) return say(`Keep what comes after “per” to ${OWN.per} letters.`);
+    if (own.length >= OWN.most) return say(`A shop can have up to ${OWN.most} things of your own.`);
+    own = [...own, { name: called, price: worth, ...(per && { per }), ...(many !== null && { count: many }), ...(text.value.trim() && { text: text.value.trim() }), part: part.value }];
+    return update(`Added ${called}. Generate keeps it.`, '#add');
   };
-  field.addEventListener('keydown', (event) => { if (event.key === 'Enter') add(); });
-  return el('div', { className: 'add' }, field, bracketButton('Add', add));
+  const fields = known ? [price] : [title, price, count, part, text];
+  const labels = new Map([[title, 'Name'], [price, 'Price'], [count, 'How many'], [part, 'Goes in'], [text, 'Description']]);
+  onEnter(fields, add);
+  return { first: known || name ? price : title, form: el('div', { className: 'write' }, known ? el('p', { textContent: `${known} has no usual price. What does it cost here?` }) : null, ...fields.map((field) => el('label', {}, labels.get(field), field)), el('div', { className: 'tools' }, bracketButton('Add', add), bracketButton('Cancel', close))) };
+}
+
+function addBox() {
+  const holder = el('div', { className: 'add' });
+  const field = input(OWN.name, { id: 'add', 'aria-label': 'Add an item', placeholder: 'Add an item, such as Rapier' });
+  field.setAttribute('list', 'items');
+  const row = el('div', { className: 'search' }, field, bracketButton('Add', () => add()), bracketButton('Write your own', () => write(field.value.trim())));
+  const search = () => {
+    holder.replaceChildren(row);
+    field.focus();
+  };
+  const write = (name, known) => {
+    const { form, first } = writeForm(name, known, search);
+    holder.replaceChildren(form);
+    first.focus();
+  };
+  function add() {
+    const name = field.value.trim();
+    if (!name) return;
+    const token = tokenFor(name, shop.seed);
+    if (token) stockUp(token);
+    else if (token === null) write('', name);
+    else {
+      write(name);
+      say('That isn’t in the library, so give it a price to add it as your own.');
+    }
+  }
+  onEnter([field], add);
+  holder.append(row);
+  return holder;
 }
 
 // ---------- Notes ----------

@@ -10,7 +10,7 @@
   .goods .sold { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
   .goods thead:not(.about thead) { display: none; }
   .goods .sold td:nth-child(4) { grid-column: 1 / -1; width: auto; text-align: right; }
-  .goods .sold td:nth-child(2):not(:empty)::before { content: "× "; }
+  .goods .sold td:nth-child(2):not(.uncounted)::before { content: "× "; }
   .goods .more:not([hidden]) { display: grid; }
   .board, .board > tbody { display: block; }
   .board .part { display: flex; justify-content: space-between; align-items: baseline; }

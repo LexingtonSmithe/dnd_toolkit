@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid Shop Maker</title>
+  <meta name="description" content="Generate a shop for D&amp;D, with a shopkeeper, stock and prices.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/shop/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/kit/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="/kit/sheet.css" data-view="sheet">
+  <link rel="stylesheet" href="/shop/style.css">
+  <link rel="stylesheet" href="/shop/sheet.css" data-view="sheet">
+  <link rel="stylesheet" href="/kit/print.css" data-view="print" media="not all">
+  <link rel="stylesheet" href="/shop/print.css" data-view="print" media="not all">
+  <script src="/kit/theme.js"></script>
+  <script type="module" blocking="render" src="/shop/app.js"></script>
+  <link rel="stylesheet" href="/toolkit/rail.css">
+  <script type="module" blocking="render" src="/toolkit/rail.js"></script>
+  <link rel="modulepreload" href="/kit/kit.js">
+  <link rel="modulepreload" href="/kit/dice.js">
+  <link rel="modulepreload" href="/kit/items/items.js">
+  <link rel="modulepreload" href="/kit/items/prices.js">
+  <link rel="modulepreload" href="/kit/print.js">
+  <link rel="modulepreload" href="/npc/statblocks.js">
+  <link rel="modulepreload" href="/shop/layout.js">
+  <link rel="modulepreload" href="/shop/markdown.js">
+  <link rel="modulepreload" href="/shop/sheet.js">
+  <link rel="modulepreload" href="/shop/shops/params.js">
+  <link rel="modulepreload" href="/shop/shops/shop.js">
+  <link rel="modulepreload" href="/kit/keep.js">
+  <link rel="modulepreload" href="/kit/items/beyond.js">
+  <link rel="modulepreload" href="/kit/items/magic.js">
+  <link rel="modulepreload" href="/kit/items/mundane.js">
+  <link rel="modulepreload" href="/kit/items/trade.js">
+  <link rel="modulepreload" href="/kit/picture.js">
+  <link rel="modulepreload" href="/kit/random.js">
+  <link rel="modulepreload" href="/npc/npcs/npc.js">
+  <link rel="modulepreload" href="/shop/shops/library/details.js">
+  <link rel="modulepreload" href="/shop/shops/library/types.js">
+  <link rel="modulepreload" href="/npc/npcs/library/people.js">
+  <link rel="modulepreload" href="/npc/npcs/library/trades.js">
+  <link rel="modulepreload" href="/npc/npcs/library/drives.js">
+  <link rel="modulepreload" href="/npc/npcs/library/details.js">
+  <link rel="modulepreload" href="/npc/npcs/library/looks.js">
+  <link rel="modulepreload" href="/npc/npcs/library/gear.js">
+  <link rel="modulepreload" href="/npc/npcs/library/names.js">
+  <link rel="modulepreload" href="/toolkit/backups.js">
+  <link rel="modulepreload" href="/toolkit/backup.js">
+  <link rel="modulepreload" href="/toolkit/tools.js">
+</head>
+<body>
+  <nav class="rail" aria-label="Toolkit">
+    <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>DnD Toolkit</span></a>
+    <button type="button" id="tools-button" aria-expanded="false" aria-controls="tools-menu"><span class="visually-hidden">Tools, now on </span>Shop</button>
+    <div id="tools-menu">
+      <p class="rail-kind" aria-hidden="true">Adventure</p>
+      <ul aria-label="Adventure"><li><a href="/one-shot/"><img src="/one-shot/favicon.svg" alt="">One-Shot</a></li><li><a href="/encounter/"><img src="/encounter/favicon.svg" alt="">Encounter</a></li><li><a class="planned" href="/soon/?for=campaign"><img src="/soon/icons/campaign.svg" alt="">Campaign <i>Soon</i></a></li></ul>
+      <p class="rail-kind" aria-hidden="true">People</p>
+      <ul aria-label="People"><li><a href="/npc/"><img src="/npc/favicon.svg" alt="">NPC</a></li><li><a href="/character/"><img src="/character/favicon.svg" alt="">Character</a></li><li><a class="planned" href="/soon/?for=villain"><img src="/soon/icons/villain.svg" alt="">Villain <i>Soon</i></a></li></ul>
+      <p class="rail-kind" aria-hidden="true">Places</p>
+      <ul aria-label="Places"><li><a href="/map/"><img src="/map/favicon.svg" alt="">Map</a></li><li><a href="/shop/" aria-current="page"><img src="/shop/favicon.svg" alt="">Shop</a></li><li><a class="planned" href="/soon/?for=location"><img src="/soon/icons/location.svg" alt="">Location <i>Soon</i></a></li><li><a class="planned" href="/soon/?for=world"><img src="/soon/icons/world.svg" alt="">World Map <i>Soon</i></a></li></ul>
+      <button type="button" id="mode" aria-keyshortcuts="m"><span><span id="other-mode">Dark</span> <u>m</u>ode</span></button>
+    </div>
+    <button type="button" id="saved-button" aria-expanded="false" aria-controls="saved"><span>Saved <span id="saved-count">0</span></span></button>
+    <section id="saved" aria-labelledby="saved-title">
+      <h2 id="saved-title">Saved Shops</h2>
+      <ul id="saved-list"></ul>
+      <a class="rail-all" href="/#saved">Everything you’ve saved</a>
+    </section>
+  </nav>
+  <header class="menu">
+    <div class="commands" id="sheet-commands">
+      <button type="button" id="generate" aria-keyshortcuts="g"><u>G</u>enerate</button>
+      <button type="button" id="save" aria-keyshortcuts="s"><u>S</u>ave</button>
+      <div class="others">
+        <button type="button" id="more" aria-expanded="false" aria-controls="extra">More</button>
+        <div id="extra">
+          <button type="button" id="copy" aria-keyshortcuts="c"><u>C</u>opy link</button>
+          <div class="dropdown">
+            <button type="button" id="download" aria-keyshortcuts="d" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu"><u>D</u>ownload</button>
+            <div id="download-menu" role="menu" aria-labelledby="download" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-format="json"><u>J</u>SON</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="pdf"><u>P</u>DF</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="png"><u>I</u>mage (PNG)</button>
+              <button type="button" role="menuitem" tabindex="-1" data-format="markdown"><u>M</u>arkdown</button>
+            </div>
+          </div>
+          <button type="button" id="print" aria-keyshortcuts="p"><u>P</u>rint</button>
+        </div>
+      </div>
+    </div>
+    <div class="commands" id="print-commands" hidden>
+      <button type="button" id="print-back" aria-keyshortcuts="b"><u>B</u>ack to sheet</button>
+      <button type="button" id="print-reset" aria-keyshortcuts="r"><u>R</u>eset layout</button>
+      <button type="button" id="print-now" aria-keyshortcuts="p"><u>P</u>rint<span class="longer"> or save as PDF</span></button>
+    </div>
+    <p class="prompt">&gt; <span id="status" role="status"></span><span class="cursor" aria-hidden="true"></span></p>
+  </header>
+  <div class="layout">
+    <main>
+      <article id="sheet"></article>
+      <datalist id="items"></datalist>
+      <noscript>This page needs JavaScript to generate shops.</noscript>
+    </main>
+    <footer>
+      <div class="keep">
+        <p><b>What you save stays in this browser.</b> Back it up to keep it safe, or to move it to another one.</p>
+        <p><button type="button" id="backup" class="bracketed">Back up</button><button type="button" id="restore" class="bracketed">Restore</button></p>
+        <input type="file" id="backup-file" accept=".json,application/json" aria-label="Backup file" hidden>
+      </div>
+      <div class="credits">
+        <div id="credits"></div>
+        <p>Everything but the rules text and the prices is original to this site.</p>
+      </div>
+    </footer>
+  </div>
+
+  <main id="print-view" hidden>
+    <div id="print-list" class="window">
+      <h2>Print</h2>
+      <p>Tick what to print. Drag a box to move it, or its bottom right corner to resize it.</p>
+      <label>Borders
+        <select id="print-borders">
+          <option value="double">Double</option>
+          <option value="single">Single</option>
+          <option value="dashed">Dashes</option>
+          <option value="dotted">Dots</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <div id="print-groups"></div>
+      <p>With the keyboard, arrow keys move the box in focus, Shift and an arrow resizes it, and Delete removes it.</p>
+    </div>
+    <div id="print-pages"></div>
+  </main>
+</body>
+</html>

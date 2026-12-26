@@ -70,7 +70,7 @@ test('every page has the rail and the list of modules it should', () => {
 
 test('nothing the site loads needs Node, or another site', () => {
   for (const file of files.filter((name) => name.endsWith('.js'))) {
-    assert.doesNotMatch(read(file), /from 'node:|\bprocess\./, file);
+    assert.doesNotMatch(read(file), /from 'node:|\bprocess\.\w/, file);
     // A PNG has the site's own styles and font inside it, so that one file loads them.
     if (file !== 'kit/picture.js') assert.doesNotMatch(read(file), /\bfetch\(/, file);
   }

@@ -58,6 +58,15 @@ export const TOOLS = [
     ],
     keeps: [{ key: 'opened-maps', kind: 'files' }, { key: 'toolbox-map', kind: 'open', into: 'toolbox-saved' }],
   },
+  {
+    id: 'shop',
+    name: 'Shop',
+    plural: 'Shops',
+    kind: 'Places',
+    summary: 'A shopkeeper, their stock and their prices.',
+    saved: [{ key: 'saved-shops' }],
+    keeps: [{ key: 'shop-notes', kind: 'notes' }],
+  },
 ];
 
 // Tools that aren't made yet, from TODO.md. The front page and the rail list them after the tools of the same kind, and
@@ -66,6 +75,5 @@ export const PLANNED = [
   { id: 'campaign', name: 'Campaign', kind: 'Adventure', summary: 'Keep a whole story, and everything in it, in one place.' },
   { id: 'villain', name: 'Villain', kind: 'People', summary: 'Their motives, plans, organisation and minions.' },
   { id: 'location', name: 'Location', kind: 'Places', summary: 'Somewhere rich enough to spend a session in.' },
-  { id: 'shop', name: 'Shop', kind: 'Places', summary: 'A shopkeeper, their stock and their prices.' },
   { id: 'world', name: 'World Map', kind: 'Places', summary: 'Like the battle map maker, but for lands and seas.' },
 ];

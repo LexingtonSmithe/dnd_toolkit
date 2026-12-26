@@ -19,7 +19,7 @@ Links store a seed and your changes, so changing the library can change who an o
 
 ## Use the generator elsewhere
 
-`public/npc/npcs/` is the whole generator. It needs only `public/kit/random.js` from outside the folder, and runs in a browser or in Node. The one-shot maker uses this same code, so a change here can change what an old one-shot link makes.
+`public/npc/npcs/` is the whole generator. It needs only `public/kit/random.js` from outside the folder, and runs in a browser or in Node. The one-shot maker and the shop maker use this same code, so a change here can change what their old links make.
 
 ```js
 import { generateNpc } from './npcs/npc.js';

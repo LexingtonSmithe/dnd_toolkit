@@ -1,0 +1,42 @@
+# The shop maker
+
+Generates shops for D&D: what is for sale, what it costs, who is behind the counter and what is going on there. The items and their prices are from [the item library](items.md), and the shopkeeper is from [the NPC maker](npc.md).
+
+## The site
+
+- **Generate** makes a new shop. Anything locked is kept. **Unlock all** lets everything go.
+- **Sells, Where, Prices and Magic** are chosen from lists. A bigger place has more on the shelves, dearer magic and more money to buy things from the party.
+- **Stock**: click a name for its numbers and rules. **New** swaps one thing for another, **Lock** keeps it for the next shop, and **New stock** changes all of it.
+- **Add** puts any item in the library on the shelf, locked. For a magic weapon, say which: "Weapon, +1 (Dagger)". Leave that out and one is chosen. Some things have no price, so they can't be added.
+- **Shopkeeper**: **New** finds somebody else, and **Lock** gives them the next shop too. **Open in the NPC maker** shows the same person with everything else about them.
+- **Every other line** has **New** and **Lock**. Click the text to write your own, which locks it. Clear it to go back to what was rolled.
+- **Notes** are kept in this browser for each shop.
+- **Print** and **Download** work as they do for an NPC. The rules for each magic item are a box of their own, which can be left out.
+- Shortcuts: `G` generate, `S` save, `C` copy link, `D` download (then `J`, `P`, `I` or `M`), `P` lay out a print, `M` dark or light mode. On the print page, `P` prints, `R` resets the layout and `B` goes back.
+
+Links store a seed and your changes, so changing the library, the items or the NPC maker can change what an old link shows. Saved shops are also kept as they were, until you change something about them. Rules are looked up by name when a shop is shown.
+
+## What is on the shelves
+
+- Each kind of shop always has a few things, and the rest is chosen from its list.
+- Fair prices are the usual ones. The others are rounded, and the item says what it usually costs.
+- How many there are depends on the price. Food, rooms and services aren't counted.
+- Magic items are never legendary, never without a price, and never on the "gamechanging" list unless they are armour. A village stops at uncommon and 600 gp, a town at rare and 6,000 gp, and a city at very rare and 40,000 gp. Those limits are this site's own, not from the rules. Anything with a price can still be added by hand.
+
+## What can be in a link
+
+| Option | What it is |
+| --- | --- |
+| `type`, `size`, `prices`, `magic` | Chosen from a list |
+| `name`, `front`, `inside`, `buys`, `purse`, `haggle`, `rule`, `guard`, `customer`, `special`, `trouble`, `talk` | Your own text, up to 300 characters (64 for a name) |
+| `keeper` | The shopkeeper's own seed |
+| `keep`, `out` | Up to 60 items that are locked, or were swapped: `torch.12,weapon-1~dagger.1` is 12 torches and one +1 dagger |
+| `seed` | The same seed and options always give the same shop |
+| `rerolls` | `name:1,stock:2` rolls those parts again. `treasure` is the magic items |
+
+## Changing the content
+
+Everything is in `public/shop/shops/library/`. Add an entry and reload.
+
+- `types.js`: the kinds of shop. The top of the file says what each part is for. The names of items have to match the library, which the tests check.
+- `details.js`: how big a place is, how dear its prices are, and the lines that suit any shop. Write `{{they}}`, `{{their}}` and so on for the shopkeeper, and `{{last}}` for their last name.

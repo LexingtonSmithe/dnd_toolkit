@@ -1,0 +1,43 @@
+/* Only what is particular to shops. The shared look is in kit/kit.css. */
+.locks { align-content: center; }
+#sheet header { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.locks > :first-child { grid-column: auto; }
+.naming .bracketed { margin: 0 0 0 1rem; }
+.title { margin-bottom: 0.5rem; }
+
+.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.column { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
+.stack { display: grid; gap: 0.7rem; align-content: start; }
+.tools { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: 0.7rem; }
+.tools a { color: inherit; padding: 0 0.25rem; }
+.tools .lock { width: auto; min-height: 0; padding: 0 0.25rem; }
+
+/* One line about it: its name, then the text, then its buttons */
+.line { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0 0.75rem; align-items: baseline; }
+.line dt { line-height: 1.2; }
+.line dd:nth-child(3) { display: flex; gap: 0.25rem; }
+.line .lock, .goods .lock { width: auto; min-height: 0; padding: 0 0.25rem; }
+.line .name { overflow-wrap: anywhere; }
+.line .bracketed, .goods .bracketed { margin: 0; }
+
+/* What is for sale. Click a name for what it does. */
+.goods { width: 100%; border-collapse: collapse; }
+.goods th { text-align: left; font-weight: 700; letter-spacing: 0.05em; }
+.goods :is(th, .sold td) { padding: 0.1rem 0.75rem 0.1rem 0; vertical-align: baseline; }
+.goods :is(th, .sold td):is(:nth-child(2), :nth-child(3)) { text-align: right; white-space: nowrap; }
+.goods .sold td:nth-child(4) { width: 0; padding-right: 0; white-space: nowrap; }
+.sold { border-top: 2px dotted var(--fore); }
+.item { min-height: 0; padding: 0; text-align: left; }
+.item::before { content: "+ "; }
+.item[aria-expanded="true"]::before { content: "- "; }
+.more td { padding: 0; }
+.about { display: grid; gap: 0.5rem; padding: 0.3rem 0 0.7rem 1rem; overflow-wrap: anywhere; }
+.about table { border-collapse: collapse; justify-self: start; }
+.goods .about :is(th, td):nth-child(n), .about :is(th, td) { padding: 0 1rem 0 0; text-align: left; white-space: normal; vertical-align: top; overflow-wrap: break-word; }
+.dice { min-height: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.together { white-space: nowrap; }
+.add { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.7rem; }
+.add input { flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; }
+.add input::placeholder, textarea::placeholder { color: inherit; opacity: 0.6; }
+:is(.add input, textarea):focus { outline: 2px solid var(--fore); outline-offset: 2px; }
+textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }

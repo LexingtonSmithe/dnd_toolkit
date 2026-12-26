@@ -39,7 +39,7 @@ const between = ([low, high], roll) => Math.round(low + ((high - low) * roll) / 
 const tallness = (roll) => (roll < 1 ? 'very short' : roll < 4 ? 'short' : roll < 7 ? 'about average' : roll < 10 ? 'tall' : 'very tall');
 
 /** Fills in {{they}}, {{their}} and the rest, with a capital at the start of a sentence. Anything else in brackets is left as it is. */
-function render(text, words) {
+export function render(text, words) {
   return text.replace(/([.?!] )?\{\{(\w+)\}\}/g, (found, stop = '', key) => (Object.hasOwn(words, key) ? stop + (stop ? capital(words[key]) : words[key]) : found));
 }
 

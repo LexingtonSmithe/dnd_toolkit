@@ -4,7 +4,6 @@
 
 - **Villain maker.** Their motivations, reasons, plans, strategies, organisation, hierarchy and minions.
 - **Location maker.** A rich location, like the location guides in the `book-rag` project (`data_guides/reference/locations/`, such as `stara.md`).
-- **World map maker.** The same as the battle map maker, with different symbols.
 
 ## Later
 

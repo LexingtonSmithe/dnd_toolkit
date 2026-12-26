@@ -1,6 +1,6 @@
 // Draws a world map as SVG text, in two colours. Nothing here depends on a stylesheet, so pictures look the same as the page.
 import { outlines, scatter } from '../map/maps/map-lines.js';
-import { awayFrom, bridgeTurn, LABELS, TERRAINS, treeAt } from './world.js';
+import { barOf, bridgeTurn, LABELS, TERRAINS, terrainsOn, treeAt } from './world.js';
 
 export const S = 5; // units to a square, a quarter of one on a battle map
 export const MARGIN = 8; // units round the map
@@ -9,66 +9,28 @@ const round = (n) => Math.round(n * 10) / 10;
 // ---------- Terrain ----------
 
 /**
- * The marks that fill each terrain. `across` and `down` are how far apart they are, in squares, and `width` is how thick
- * their lines are. `mark` gives the path data for one, with its foot at 0,0, from a function for chances from 0 to 1.
- * Those that are `solid` hide what is behind them, and `shade` is more to draw on top in a finer line.
+ * What fills each terrain: a tile of simple strokes that repeats, and how thick they are. They differ in tone as well as
+ * in direction, so that they can be told apart when they are too small to make out. Tundra is bare, and the ocean has waves.
  */
-const MARKS = {
-  grass: { across: 3.4, down: 2.6, width: 0.6, mark: () => 'm-1.6 -2l1 2m.6 0v-2.6m.6 2.6l1 -2' },
-  plains: { across: 5, down: 3, width: 0.6, mark: (chance) => `m${-2 - chance(1) * 2} 0h${round(4 + chance(1) * 4)}m-3 -1.6h1.6` },
-  swamp: { across: 4.6, down: 2.8, width: 0.7, mark: () => 'm-4 0h8m-6 -.9l-.8 -2m2.8 2v-3m2 3l.8 -2m-4 4.6h4' },
-  hills: { across: 4.6, down: 2.8, width: 1, isSolid: true, mark: (chance) => { const [w, h] = [6 + chance(1) * 2.5, 9 + chance(2) * 4]; return `m${round(-w)} 0q${round(w)} ${round(-h * 1.5)} ${round(w * 2)} 0`; }, shade: () => 'm2.4 -4.2q2 1.4 2.8 3.4' },
-  mountains: {
-    across: 4.4, down: 2.9, width: 1.2, isSolid: true,
-    mark: (chance) => { const [w, h, lean] = sizeOfPeak(chance); return `m${-w} 0l${round(w * 0.55 + lean)} ${round(-h * 0.62)}l${round(w * 0.45 - lean)} ${round(-h * 0.38)}l${round(w * 0.35)} ${round(h * 0.3)}l${round(w * 0.65)} ${round(h * 0.7)}`; },
-    // The side away from the light
-    shade: (chance) => { const [w, h] = sizeOfPeak(chance); return `m0 ${-h}l${round(-w * 0.12)} ${round(h * 0.35)}l${round(w * 0.22)} ${round(h * 0.25)}l${round(-w * 0.1)} ${round(h * 0.25)}m${round(w * 0.42)} ${round(-h * 0.45)}l${round(-w * 0.12)} ${round(h * 0.42)}m${round(w * 0.36)} ${round(-h * 0.22)}l${round(-w * 0.1)} ${round(h * 0.22)}`; },
-  },
-  desert: { across: 1.7, down: 1.4, width: 0.9, mark: () => 'h0' },
-  ocean: { across: 7.5, down: 4, width: 0.6, mark: () => 'm-4 0q2 -2.4 4 0q2 2.4 4 0' },
-  tundra: { across: 4, down: 3, width: 0.6, mark: (chance) => (chance(1) < 0.55 ? 'm0 -1.8v3.6m-1.6 -2.7l3.2 1.8m0 -1.8l-3.2 1.8' : 'h0m2 1.6h0') },
+export const FILLS = {
+  grass: { tile: [9, 10], width: 0.6, d: 'M2.25 1.2v2.6M6.75 6.2v2.6' },
+  plains: { tile: [18, 10], width: 0.6, d: 'M2 3.4L7 1.6M11 8.4L16 6.6' },
+  swamp: { tile: [22, 14], width: 0.7, d: 'M2.5 3.5q1.5-2 3 0t3 0M13.5 10.5q1.5-2 3 0t3 0' },
+  desert: { tile: [5.6, 5.6], width: 0.9, d: 'M1.4 1.4h0M4.2 4.2h0' },
 };
-function sizeOfPeak(chance) {
-  return [round(6 + chance(1) * 3), round(12 + chance(2) * 7), (chance(3) - 0.5) * 1.6];
-}
 
-// Every square in an order that looks random but is always the same, for the last size of map
-let shuffled = { size: '', squares: [] };
-function squaresOf(width, height) {
-  const size = `${width},${height}`;
-  if (shuffled.size !== size) {
-    const squares = Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]);
-    shuffled = { size, squares: squares.map((square) => [scatter(...square, 20), square]).sort((a, b) => a[0] - b[0]).map(([, square]) => square) };
+const WAVES = 9; // units between one wave and the next
+/** Waves right across the map, like the water on a battle map but further apart. Whoever draws them trims them to the coast. */
+let waves = { size: '', d: '' };
+function wavesOver(wide, high) {
+  const size = `${wide},${high}`;
+  if (waves.size === size) return waves.d;
+  let d = '';
+  for (let y = -WAVES; y < high + WAVES; y += WAVES) {
+    for (let x = 0; x <= wide; x += 2.5) d += `${x ? 'L' : 'M'}${round(x)} ${round(y + 1.5 * Math.sin(x / 5 + y / 9) + 2.6 * Math.sin(x / 27 - y / 21))}`;
   }
-  return shuffled.squares;
-}
-
-/**
- * Where the marks go, as { name: [[x, y]] }. A square has one unless there is another too close, so even a single
- * square of mountain has a peak, and painting in one place leaves the marks everywhere else alone.
- */
-export function marksOn({ width, height, terrain }) {
-  const places = Object.fromEntries(Object.keys(MARKS).map((name) => [name, []]));
-  const names = Object.fromEntries(Object.entries(TERRAINS).map(([name, { letter }]) => [letter, name]));
-  const isUsed = new Uint8Array(width * height);
-  for (const [x, y] of squaresOf(width, height)) {
-    const letter = terrain[y][x];
-    const { across, down } = MARKS[names[letter]];
-    const [far, high] = [Math.floor(across), Math.floor(down)];
-    let isFree = true;
-    for (let b = Math.max(0, y - high); isFree && b <= Math.min(height - 1, y + high); b++) {
-      for (let a = Math.max(0, x - far); a <= Math.min(width - 1, x + far); a++) {
-        if (isUsed[b * width + a] && terrain[b][a] === letter && ((a - x) / across) ** 2 + ((b - y) / down) ** 2 < 1) {
-          isFree = false;
-          break;
-        }
-      }
-    }
-    if (!isFree) continue;
-    isUsed[y * width + x] = 1;
-    places[names[letter]].push([x, y]);
-  }
-  return places;
+  waves = { size, d };
+  return d;
 }
 
 /** A loop of corners as path data, with the steps in it smoothed out. */
@@ -91,39 +53,28 @@ function drawGrid({ width, height, hasGrid }, { fore }) {
   return `<path fill="none" stroke="${fore}" stroke-width="0.5" stroke-linecap="round" stroke-dasharray="0 ${S}" d="${d}"/>`;
 }
 
-/** The terrain, with the rivers, which run under the sea and so end at the coast. Hills and mountains make way for rivers and roads. */
+/** The terrain, with the rivers, which run under the sea and so end at the coast. */
 function drawTerrain(state, { fore, back, name }) {
-  const { width, height, terrain, paths } = state;
+  const { width, height, terrain } = state;
   const within = (n, most) => Math.max(0, Math.min(most - 1, n));
   // The terrain goes on past the edges, so that there is no coast along them.
   const past = 3;
   const region = (letter) => outlines(width + 2 * past, height + 2 * past, (x, y) => x >= 0 && y >= 0 && x < width + 2 * past && y < height + 2 * past
     && terrain[within(y - past, height)][within(x - past, width)] === letter)
     .map((loop) => smoothLoop(loop.map(([x, y]) => [x - past, y - past]))).join('');
-  const line = (d, size) => (d ? `<path fill="none" stroke="${fore}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>` : '');
-  const places = marksOn(state);
-  const ways = paths.filter(({ kind }) => kind !== 'dotted').flatMap(({ points }) => points.slice(1).map((point, i) => [points[i], point]));
-  const flat = {};
-  const solid = [];
-  for (const [kind, { width: size, isSolid, mark, shade }] of Object.entries(MARKS)) {
-    let d = '';
-    for (const [x, y] of places[kind]) {
-      if (isSolid && ways.some((way) => awayFrom([x + 0.5, y], ...way) < 1.7)) continue;
-      const chance = (salt) => scatter(x, y, 30 + salt);
-      const at = `M${round((x + 0.2 + chance(8) * 0.6) * S)} ${round((y + (isSolid ? 0.9 : 0.2 + chance(9) * 0.6)) * S)}`;
-      if (isSolid) solid.push([y, `<path fill="${back}" stroke="${fore}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round" d="${at}${mark(chance)}"/>${line(at + shade(chance), 0.6)}`]);
-      else d += at + mark(chance);
-    }
-    flat[kind] = line(d, size);
-  }
+  const line = (d, size) => `<path fill="none" stroke="${fore}" stroke-width="${size}" stroke-linejoin="round" d="${d}"/>`;
+  const land = Object.keys(TERRAINS).filter((kind) => kind !== 'ocean').map((kind) => [kind, region(TERRAINS[kind].letter)]).filter(([, d]) => d);
+  const tiles = land.filter(([kind]) => FILLS[kind]).map(([kind]) => {
+    const { tile: [w, h], width: size, d } = FILLS[kind];
+    return `<pattern id="${name}-${kind}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><path fill="none" stroke="${fore}" stroke-width="${size}" stroke-linecap="round" d="${d}"/></pattern>`;
+  }).join('');
+  const filled = (kind, d) => (FILLS[kind] ? `<path fill="url(#${name}-${kind})" fill-rule="evenodd" d="${d}"/>` : '');
   const sea = region(TERRAINS.ocean.letter);
-  // Two ripples follow the coast, only on the side with the sea.
-  const ripple = (far, size) => `<path fill="none" stroke="${fore}" stroke-width="${far + size}" d="${sea}"/><path fill="none" stroke="${back}" stroke-width="${far - size}" d="${sea}"/>`;
-  const coast = sea && `<clipPath id="${name}-sea"><path clip-rule="evenodd" d="${sea}"/></clipPath><g clip-path="url(#${name}-sea)">${ripple(11, 0.5)}${ripple(5.5, 0.7)}</g>${line(sea, 1.6)}`;
-  // From the back to the front, so that nearer peaks stand in front of the ones behind
-  const { ocean, ...land } = flat;
-  return Object.values(land).join('') + drawPaths(state, { fore, back }, ['river']) + (sea && `<path fill="${back}" fill-rule="evenodd" d="${sea}"/>`)
-    + drawGrid(state, { fore }) + ocean + coast + solid.sort((a, b) => a[0] - b[0]).map(([, svg]) => svg).join('');
+  // The waves stop just short of the coast, which keeps it clear.
+  const water = sea && `<clipPath id="${name}-sea"><path clip-rule="evenodd" d="${sea}"/></clipPath><path fill="${back}" fill-rule="evenodd" d="${sea}"/>`
+    + `<g clip-path="url(#${name}-sea)">${line(wavesOver(width * S, height * S), 0.5)}<path fill="none" stroke="${back}" stroke-width="6" d="${sea}"/></g>${line(sea, 1.8)}`;
+  return tiles + land.map(([kind, d]) => filled(kind, d)).join('') + land.map(([, d]) => line(d, 0.8)).join('') + drawPaths(state, { fore, back }, ['river'])
+    + water + drawGrid(state, { fore });
 }
 
 // ---------- Trees ----------
@@ -140,9 +91,38 @@ const TREES = {
 const drawTree = (kind, x, y, { fore, back }) => {
   const [solid, lines] = TREES[kind];
   const at = `transform="translate(${round(x * S)} ${round(y * S)})" stroke="${fore}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"`;
-  return `${lines && `<path ${at} fill="none" d="${lines}"/>`}${solid && `<path ${at} fill="${back}" d="${solid}"/>`}`;
+  const clear = `<path ${at.replace(fore, back).replace('".9"', '"3.4"')} fill="none" d="${solid}${lines}"/>`; // an edge that keeps it apart from the terrain
+  return `${clear}${lines && `<path ${at} fill="none" d="${lines}"/>`}${solid && `<path ${at} fill="${back}" d="${solid}"/>`}`;
 };
-const drawTrees = (state, ink) => [...state.trees].sort((a, b) => a[1] - b[1]).map(([x, y]) => drawTree(treeAt(state, [x, y]), x, y, ink)).join('');
+
+// ---------- Hills and mountains ----------
+
+const sizeOfPeak = (chance) => [round(6 + chance(1) * 3), round(12 + chance(2) * 7), (chance(3) - 0.5) * 1.6];
+/** Each as path data from the middle of its foot, from a function for chances from 0 to 1, so that no two are the same. `shade` is drawn on top in a finer line. */
+const SHAPES = {
+  hill: { width: 1.4, mark: (chance) => { const [w, h] = [6 + chance(1) * 2.5, 9 + chance(2) * 4]; return `m${round(-w)} 0q${round(w)} ${round(-h * 1.5)} ${round(w * 2)} 0`; }, shade: () => 'm2.4 -4.2q2 1.4 2.8 3.4' },
+  mountain: {
+    width: 1.3,
+    mark: (chance) => { const [w, h, lean] = sizeOfPeak(chance); return `m${-w} 0l${round(w * 0.55 + lean)} ${round(-h * 0.62)}l${round(w * 0.45 - lean)} ${round(-h * 0.38)}l${round(w * 0.35)} ${round(h * 0.3)}l${round(w * 0.65)} ${round(h * 0.7)}`; },
+    // The side away from the light
+    shade: (chance) => { const [w, h] = sizeOfPeak(chance); return `m0 ${-h}l${round(-w * 0.12)} ${round(h * 0.35)}l${round(w * 0.22)} ${round(h * 0.25)}l${round(-w * 0.1)} ${round(h * 0.25)}m${round(w * 0.42)} ${round(-h * 0.45)}l${round(-w * 0.12)} ${round(h * 0.42)}m${round(w * 0.36)} ${round(-h * 0.22)}l${round(-w * 0.1)} ${round(h * 0.22)}`; },
+  },
+};
+
+function drawPeak({ kind, x, y }, { fore, back }) {
+  const { width, mark, shade } = SHAPES[kind];
+  const chance = (salt) => scatter(Math.round(x * 10), Math.round(y * 10), 30 + salt);
+  const at = `M${round(x * S)} ${round(y * S)}`;
+  const pen = (inside, colour, size, d) => `<path fill="${inside}" stroke="${colour}" stroke-width="${size}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+  const outline = at + mark(chance);
+  return pen(back, back, width + 2, outline) + pen(back, fore, width, outline) + pen('none', fore, 0.6, at + shade(chance));
+}
+
+/** Everything that stands on the land, from the back to the front, so that what is nearer is in front. */
+const drawStanding = (state, ink) => [
+  ...state.trees.map(([x, y]) => [y + 1, () => drawTree(treeAt(state, [x, y]), x, y, ink)]), // from its foot
+  ...state.peaks.map((peak) => [peak.y, () => drawPeak(peak, ink)]),
+].sort((a, b) => a[0] - b[0]).map(([, draw]) => draw()).join('');
 
 // ---------- Paths ----------
 
@@ -201,7 +181,46 @@ export function drawLabel({ kind, text, x, y }, { fore, back }) {
   const { weight, space, more = '', isCapitals } = LETTERING[kind];
   const size = LABELS[kind].size * S;
   // The space after the last letter counts as part of the line, so it is moved over by half of one.
-  return `<text x="${round(x * S + space / 2)}" y="${round(y * S + size * 0.33)}" fill="${fore}" stroke="${back}" stroke-width="3" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${size}" font-weight="${weight}" letter-spacing="${space}" ${more}>${escape(isCapitals ? text.toUpperCase() : text)}</text>`;
+  return `<text x="${round(x * S + space / 2)}" y="${round(y * S + size * 0.33)}" fill="${fore}" stroke="${back}" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${size}" font-weight="${weight}" letter-spacing="${space}" ${more}>${escape(isCapitals ? text.toUpperCase() : text)}</text>`;
+}
+
+// ---------- Scale and key ----------
+
+const GAP = 7; // from a box to the edge of the map, and to another box
+const SCALE_HIGH = 22;
+/** Where a box goes in a corner, as its top left. `past` is how far it is from its usual place, to clear another. */
+const cornerAt = ({ width, height }, corner, wide, high, past = 0) => [
+  corner.endsWith('left') ? GAP : width * S - GAP - wide,
+  corner.startsWith('top') ? GAP + past : height * S - GAP - high - past,
+];
+
+/** The scale bar, in a box of its own in one corner. */
+function drawScale(state, { fore, back }) {
+  const { scale: { corner } } = state;
+  if (corner === 'none') return '';
+  const { miles, squares } = barOf(state);
+  const text = `${miles.toLocaleString('en-GB')} ${miles === 1 ? 'mile' : 'miles'}`;
+  const bar = squares * S;
+  const [wide, high] = [Math.max(bar, text.length * 5) + 12, SCALE_HIGH];
+  const [x, y] = cornerAt(state, corner, wide, high);
+  const from = x + (wide - bar) / 2;
+  const box = (a, b, w, h, inside, line) => `<rect x="${round(a)}" y="${round(b)}" width="${round(w)}" height="${round(h)}" fill="${inside}" stroke="${fore}" stroke-width="${line}"/>`;
+  return box(x, y, wide, high, back, 1) + [0, 1, 2, 3].map((i) => box(from + (bar * i) / 4, y + 5, bar / 4, 3, i % 2 ? back : fore, 0.8)).join('')
+    + `<text x="${round(x + wide / 2)}" y="${round(y + 17.5)}" fill="${fore}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="9">${text}</text>`;
+}
+
+/** The key: a patch of each terrain on the map, and its name. A map that is all one terrain needs none. */
+function drawKey(state, { fore, back, name }) {
+  const kinds = terrainsOn(state);
+  if (state.key === 'none' || kinds.length < 2) return '';
+  const [row, across, down] = [13, 20, 9];
+  const [wide, high] = [across + 70, kinds.length * row + 5];
+  const [x, y] = cornerAt(state, state.key, wide, high, state.key === state.scale.corner ? SCALE_HIGH + GAP : 0);
+  // Each patch starts where its tile does, so that it always shows the same part of it.
+  const patch = (kind, i) => `<g transform="translate(6 ${i * row + 4.5})"><path fill="${FILLS[kind] ? `url(#${name}-${kind})` : 'none'}" stroke="${fore}" stroke-width="0.8" d="M0 0H${across}V${down}H0z"/>`
+    + (kind === 'ocean' ? `<path fill="none" stroke="${fore}" stroke-width="0.6" d="M0 3.2q2.5-2 5 0t5 0t5 0t5 0M0 7q2.5-2 5 0t5 0t5 0t5 0"/>` : '')
+    + `<text x="${across + 6}" y="7.4" fill="${fore}" font-family="Georgia, 'Times New Roman', serif" font-size="9">${kind[0].toUpperCase()}${kind.slice(1)}</text></g>`;
+  return `<g transform="translate(${round(x)} ${round(y)})"><path fill="${back}" stroke="${fore}" d="M0 0H${wide}V${high}H0z"/>${kinds.map(patch).join('')}</g>`;
 }
 
 // ---------- All of it ----------
@@ -210,9 +229,11 @@ export function drawLabel({ kind, text, x, y }, { fore, back }) {
 export const LAYERS = {
   terrain: { needs: ['terrain', 'paths', 'hasGrid'], draw: drawTerrain },
   paths: { needs: ['paths'], draw: (state, ink) => drawPaths(state, ink, ['road', 'dotted']) },
-  trees: { needs: ['trees', 'terrain'], draw: drawTrees },
+  standing: { needs: ['trees', 'peaks', 'terrain'], draw: drawStanding },
   markers: { needs: ['markers', 'paths'], draw: drawMarkers },
   labels: { needs: ['labels'], draw: (state, ink) => state.labels.map((label) => drawLabel(label, ink)).join('') },
+  scale: { needs: ['scale'], draw: drawScale },
+  key: { needs: ['key', 'terrain', 'scale'], draw: drawKey },
 };
 
 /** The size of the drawing in units, margin and all. */

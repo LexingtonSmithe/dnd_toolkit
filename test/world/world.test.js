@@ -15,8 +15,8 @@ function full() {
   state = scatterTrees(state, brushed(state, [5, 60], [115, 60], 11));
   Object.keys(PEAKS).forEach((kind, i) => { state = scatterPeaks(state, brushed(state, [10 + i * 20, 32], [25 + i * 20, 32], 5), kind); });
   PATHS.forEach((kind, i) => { state = lay(state, kind, [[5, 15 + i * 8], [60, 20 + i * 8], [110, 15 + i * 8]]); });
-  PLACES.forEach((kind, i) => { state = addMarker(state, kind, [5 + i * 10, 45]); });
-  MARKERS.forEach((kind, i) => { state = addMarker(state, kind, [10 + i * 12, 55], 90); });
+  PLACES.forEach((kind, i) => { state = addMarker(state, kind, [5 + i * 7, 45]); });
+  MARKERS.forEach((kind, i) => { state = addMarker(state, kind, [5 + i * 10, 55], 90); });
   Object.keys(LABELS).forEach((kind, i) => { state = addLabel(state, kind, `<Tom & "Jo"> ${kind}`, [30 + i * 30, 30]); });
   return state;
 }
@@ -409,7 +409,7 @@ test('damaged files are refused', () => {
   const good = JSON.parse(writeWorld(full()));
   const damage = [
     { version: 2 }, { version: 0 }, { width: 10 }, { width: 121 }, { height: 1e9 }, { grid: 1 }, { grid: null }, { grid: {} }, ...[{ isShown: 1 }, { size: 0 }, { size: 1.5 }, { size: '1' }, { opacity: 101 }, { opacity: '"><script>' }].map((change) => ({ grid: { ...good.grid, ...change } })), { title: 5 }, { terrain: good.terrain.slice(1) }, { terrain: good.terrain.map((row) => row.replace('g', 'x')) },
-    { peaks: null }, { peaks: [null] }, { peaks: [{ kind: 'volcano', x: 26, y: 40 }] }, { peaks: [{ kind: 'constructor', x: 26, y: 40 }] }, { peaks: [{ kind: 'hill', x: 0, y: 0 }] }, { peaks: [{ kind: 'hill', x: '26', y: 40 }] },
+    { peaks: null }, { peaks: [null] }, { peaks: [{ kind: 'crater', x: 26, y: 40 }] }, { peaks: [{ kind: 'constructor', x: 26, y: 40 }] }, { peaks: [{ kind: 'hill', x: 0, y: 0 }] }, { peaks: [{ kind: 'hill', x: '26', y: 40 }] },
     { terrain: null }, { trees: [[1]] }, { trees: [[1, '2']] }, { trees: [[500, 2]] }, { trees: [[0.5, 0.5]] }, { trees: 'no' }, { paths: [null] }, { paths: [{ kind: 'canal', points: [[1, 1], [2, 2]] }] },
     { paths: [{ kind: 'river', points: [[1, 1]] }] }, { markers: [{ kind: '"><script>', x: 1, y: 1 }] }, { markers: [{ kind: 'farm', x: -1, y: 1 }] },
     { markers: [{ kind: 'arrow', x: 1, y: 1 }] }, { markers: [{ kind: 'arrow', x: 1, y: 1, turn: '0)"><script>' }] }, { markers: [{ kind: 'number', x: 1, y: 1 }] }, { markers: [{ kind: 'number', x: 1, y: 1, number: '<script>' }] }, { markers: [{ kind: 'number', x: 1, y: 1, number: 1.5 }] },

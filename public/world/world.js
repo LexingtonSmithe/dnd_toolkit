@@ -12,17 +12,17 @@ export const TERRAINS = {
   tundra: { letter: 't', tree: 'pine' },
 };
 export const LETTERS = Object.fromEntries(Object.entries(TERRAINS).map(([name, { letter }]) => [letter, name]));
-/** Hills and mountains stand on any land, and `across` and `down` are how far apart they are when scattered, in squares. */
-export const PEAKS = { hill: { across: 4.6, down: 2.8 }, mountain: { across: 4.4, down: 2.9 } };
+/** Hills, mountains and volcanoes stand on any land, and `across` and `down` are how far apart they are when scattered, in squares. */
+export const PEAKS = { hill: { across: 4.6, down: 2.8 }, mountain: { across: 4.4, down: 2.9 }, volcano: { across: 5, down: 4.2 } };
 /** Letters that were terrain in older files, when hills and mountains were painted. */
 export const OLD_PEAKS = { h: 'hill', m: 'mountain' };
 /** How many squares across each brush is. */
 export const BRUSHES = { small: 1, medium: 5, large: 11 };
 export const PATHS = ['river', 'road', 'dotted'];
 /** Points of interest, which are part of the land and have it cleared for them. */
-export const PLACES = ['farm', 'church', 'village', 'city', 'castle', 'tower', 'dock', 'bridge', 'ruins', 'cave', 'stones'];
+export const PLACES = ['farm', 'church', 'village', 'city', 'castle', 'tower', 'dock', 'bridge', 'ruins', 'cave', 'stones', 'camp', 'temple', 'lighthouse'];
 /** Symbols to mark a map with, which go on top of whatever is there. */
-export const MARKERS = ['arrow', 'skull', 'x', 'fire', 'mushroom', 'dragon', 'anchor', 'flag', 'number'];
+export const MARKERS = ['arrow', 'skull', 'x', 'fire', 'mushroom', 'dragon', 'anchor', 'flag', 'swords', 'pickaxes', 'question mark', 'number'];
 /** The ways an arrow can point, and how far each is turned from north, in degrees. */
 export const DIRECTIONS = Object.fromEntries(['north', 'north east', 'east', 'south east', 'south', 'south west', 'west', 'north west'].map((name, i) => [name, i * 45]));
 /** What a label can name, with the size of its letters, in squares, and about how wide each one is as a part of that. */
@@ -212,7 +212,7 @@ function withPeaks(state, added) {
   return { ...state, peaks: [...state.peaks, ...added], trees: without(state.trees, (tree) => added.some((peak) => isHidden(peak, tree))) };
 }
 
-/** Puts one hill or mountain round a place on land. Any trees there make way for it. */
+/** Puts one peak round a place on land. Any trees there make way for it. */
 export function raise(state, kind, [x, y]) {
   // Its middle goes where it was put, unless that would leave its foot in the sea.
   const foot = [y + 0.9, y].map((low) => [tidy(x), tidy(low)]).find((place) => isLand(state, place));
@@ -222,12 +222,12 @@ export function raise(state, kind, [x, y]) {
 /** The peak at a place. The one in front counts if there are several. */
 export const peakNear = (state, [x, y]) => state.peaks.filter((peak) => Math.abs(peak.x - x) < 1.5 && y > peak.y - 2.6 && y < peak.y + 0.3).sort((a, b) => b.y - a.y)[0] ?? null;
 
-/** Takes a peak away, or makes it the other kind. */
+/** Takes a peak away, or makes it another kind. */
 export const changePeak = (state, peak, kind) => ({
   ...state, peaks: peak.kind === kind ? state.peaks.filter((other) => other !== peak) : state.peaks.map((other) => (other === peak ? { ...peak, kind } : other)),
 });
 
-/** Scatters hills or mountains over squares, close enough to make a range. Going over the same squares again adds no more. */
+/** Scatters peaks of one kind over squares, close enough to make a range. Going over the same squares again adds no more. */
 export function scatterPeaks(state, squares, kind) {
   const { across, down } = PEAKS[kind];
   const added = [];

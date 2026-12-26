@@ -100,9 +100,10 @@ function drawTree(kind, x, y, { fore, back }) {
   return `<g transform="translate(${round(x * S)} ${round(y * S)})" stroke-linecap="round" stroke-linejoin="round">${pen('none', back, 3.4, [...solid, lines, dark].join(''))}${pen('none', fore, 0.9, lines)}${solid.map((d) => pen(back, fore, 0.9, d)).join('')}${pen(fore, fore, 0.3, dark)}</g>`;
 }
 
-// ---------- Hills and mountains ----------
+// ---------- Hills, mountains and volcanoes ----------
 
 const sizeOfPeak = (chance) => [round(6 + chance(1) * 3), round(12 + chance(2) * 7), (chance(3) - 0.5) * 1.6];
+const sizeOfVolcano = (chance) => [round(8 + chance(1) * 2), round(10 + chance(2) * 2)];
 /** Each as path data from the middle of its foot, from a function for chances from 0 to 1, so that no two are the same. `shade` is drawn on top in a finer line. */
 const SHAPES = {
   hill: { width: 1.4, mark: (chance) => { const [w, h] = [6 + chance(1) * 2.5, 9 + chance(2) * 4]; return `m${round(-w)} 0q${round(w)} ${round(-h * 1.5)} ${round(w * 2)} 0`; }, shade: () => 'm2.4 -4.2q2 1.4 2.8 3.4' },
@@ -111,6 +112,13 @@ const SHAPES = {
     mark: (chance) => { const [w, h, lean] = sizeOfPeak(chance); return `m${-w} 0l${round(w * 0.55 + lean)} ${round(-h * 0.62)}l${round(w * 0.45 - lean)} ${round(-h * 0.38)}l${round(w * 0.35)} ${round(h * 0.3)}l${round(w * 0.65)} ${round(h * 0.7)}`; },
     // The side away from the light
     shade: (chance) => { const [w, h] = sizeOfPeak(chance); return `m0 ${-h}l${round(-w * 0.12)} ${round(h * 0.35)}l${round(w * 0.22)} ${round(h * 0.25)}l${round(-w * 0.1)} ${round(h * 0.25)}m${round(w * 0.42)} ${round(-h * 0.45)}l${round(-w * 0.12)} ${round(h * 0.42)}m${round(w * 0.36)} ${round(-h * 0.22)}l${round(-w * 0.1)} ${round(h * 0.22)}`; },
+  },
+  volcano: {
+    width: 1.3,
+    // A cone with a dip at the top, and a puff of smoke over it
+    mark: (chance) => { const [w, h] = sizeOfVolcano(chance); return `m${-w} 0q${round(w * 0.55)} ${round(-h * 0.25)} ${round(w * 0.66)} ${-h}q${round(w * 0.34)} ${round(h * 0.18)} ${round(w * 0.68)} 0q${round(w * 0.11)} ${round(h * 0.75)} ${round(w * 0.66)} ${h}m${round(-w - 1.6)} ${round(-h - 1.8)}a1.7 1.7 0 0 1 .2-3.3a2.4 2.4 0 0 1 4.4-1a2.1 2.1 0 0 1 1 4.1q-2.8 .8-5.6 .2z`; },
+    // Lava down the side
+    shade: (chance) => { const [w, h] = sizeOfVolcano(chance); return `m${round(-w * 0.1)} ${round(-h * 0.88)}l${round(-w * 0.08)} ${round(h * 0.3)}l${round(w * 0.12)} ${round(h * 0.2)}m${round(w * 0.12)} ${round(-h * 0.5)}l${round(w * 0.04)} ${round(h * 0.42)}l${round(w * 0.1)} ${round(h * 0.2)}m${round(w * 0.08)} ${round(-h * 0.5)}l${round(w * 0.08)} ${round(h * 0.28)}`; },
   },
 };
 
@@ -167,6 +175,9 @@ const LOOKS = {
   ruins: [['M-9.4 7V-4.6L-8-6.4L-6.8-4.4L-5.4-7V7z', 'M-2 7V.4L-.6 2L.6-1L2 .8V7z', 'M5.4 7V-7H9.4V7z', 'M3-7V-9.8H8L9-8.4L10.8-9.8V-7z', 'M-11.4 9.4V7H11.4V9.4z'], 'M-7.4-2.4V5M7.4-5V5', ''],
   cave: [['M-11.4 8L-9.4 1.4L-5.8-1.6L-3.4-7L2-8.6L6-4.8L8.8-1L11.4 8z'], 'M-7.6 4.4L-6.2 1.6M6.4-1.6L7.8 1.8', 'M-4.6 8V3.4Q-4.4-2.2 0-2.6T4.8 3.4V8z'],
   stones: [['M-4.6 4V-6H-1.6V4z', 'M1.6 4V-6H4.6V4z', 'M-6-6V-9.2H6V-6z', 'M-11.6 7L-11-3.4L-8.4-4L-7.8 7z', 'M7.8 7L8.2-1.6L10.8-2.6L11.8 7z', 'M-3.4 8.6L-2.8 6.4H2.4L3.4 8.6z'], '', ''],
+  camp: [['M0 4.4Q-6.6 4.4-6.6-.8Q-6.6-3.4-5-5.8Q-4.6-3.8-3.2-3.4Q-3.4-7.6 .6-11Q.6-7.4 3-4.6Q4.4-5.4 4.4-7.2Q6.8-4 6.6-.8Q6.4 4.4 0 4.4z', 'M-10 8.1L9.1 2.2L10 5.1L-9.1 11z', 'M-9.1 2.2L10 8.1L9.1 11L-10 5.1z'], '', 'M0 3Q-2.8 3-2.8 .6Q-2.6-1.8 .2-4.4Q3-1.6 2.8 .6Q2.6 3 0 3z'],
+  temple: [['M-9 5.4V-3H9V5.4z', 'M-10.8-3L0-9.8L10.8-3z', 'M-11.2 8V5.4H11.2V8z'], '', 'M-6.2-3H-4V5.4H-6.2zM-1.1-3H1.1V5.4H-1.1zM4-3H6.2V5.4H4z'],
+  lighthouse: [['M-3.6 9L-2.4-3.4H2.4L3.6 9z', 'M-1.9-5V-8.2H1.9V-5z', 'M-3.8-3.4V-5H3.8V-3.4z'], '', 'M-2.8-8.2L0-11.2L2.8-8.2zM-2.6-1H2.6L2.9 2H-2.9zM-3.2 5H3.2L3.6 9H-3.6z'],
   arrow: [[], '', 'M0-10L6.4-2.4H2.4V9H-2.4V-2.4H-6.4z'],
   skull: [['M-7.4-2A7.4 7 0 0 1 7.4-2Q7.4 2.4 4.2 3.6V7.8H-4.2V3.6Q-7.4 2.4-7.4-2z'], 'M-1.4 5.4V7.8M1.4 5.4V7.8', 'M-3.2 -3a2 2 0 1 0 .01 0zM3.2 -3a2 2 0 1 0 .01 0zM0 1.4L1.3 3.6H-1.3z'],
   x: [[], '', 'M-7.4-5L-5-7.4L0-2.4L5-7.4L7.4-5L2.4 0L7.4 5L5 7.4L0 2.4L-5 7.4L-7.4 5L-2.4 0z'],
@@ -176,6 +187,9 @@ const LOOKS = {
   dragon: [[], '', 'M-12.6-6.2L-9.6-8.6L-9.8-11L-7.4-8.8Q-5-8.4-4.4-5.6L-3.2-4.4L-1.4-13Q.6-9.6 4.6-11.6Q4.2-8.4 8.4-8Q5.6-6.2 5-3.4L7-3Q9.6-2.4 9.8 .2Q12.4 .2 12-3Q11.8-5 11-6.2L9.2-6L11-10L13.8-6.8L12.4-6.6Q14.8-1.4 12.4 1.4Q11.2 2.6 9.4 2.4L8.6 4.4L9.6 6L8.6 8.6H4.8L5.8 7.2H6.8L6.2 5L4.6 2.8L3.6 4.6L4 6.6L3.2 8.6H-.4L.6 7.2H1.6L1 4.4L1.6 2.4L-2.4 1.8L-2.8 4.4L-2 6.8L-2.8 8.6H-6.4L-5.4 7.2H-4.4L-5 4L-5.2 1L-8 .8L-9.4 2.4L-11.8 2.4L-10.8 1.2L-12.4 0L-10.2-.4L-8.6-1.6L-6-1.8L-7-3Q-7.2-4.8-8.4-5L-10-4L-11.8-3.6L-10.6-5.2z'],
   anchor: [['M0-9a2 2 0 1 0 .01 0z'], '', 'M-.9-5.2H.9V-3.4H4.4V-1.8H.9V5.6Q4.6 5 5.6 1.8L4 2.4L7-1.6L8.6 3L7.4 2.4Q5.6 7.6 0 8.6Q-5.6 7.6-7.4 2.4L-8.6 3L-7-1.6L-4 2.4L-5.6 1.8Q-4.6 5-.9 5.6V-1.8H-4.4V-3.4H-.9z'],
   flag: [[], 'M-5 9V-10', 'M-5-10L8-6L-5-2z'],
+  swords: [[], '', 'M-3.4 2L5.4 -6.8L8.1 -8.1L6.8 -5.4L-2 3.4L-.7 4.7L-1.8 5.8L-3.3 4.4L-6.2 7.4L-7.4 6.2L-4.4 3.3L-5.8 1.8L-4.7 0.7zM2 3.4L-6.8 -5.4L-8.1 -8.1L-5.4 -6.8L3.4 2L4.7 0.7L5.8 1.8L4.4 3.3L7.4 6.2L6.2 7.4L3.3 4.4L1.8 5.8L0.7 4.7z'],
+  pickaxes: [[], '', 'M6.7 -8L8 -6.7L-7.1 8.4L-8.4 7.1zM0.4 -6.4Q8.2 -8.2 6.4 -.4Q5.4 -5.4 0.4 -6.4zM-8 -6.7L-6.7 -8L8.4 7.1L7.1 8.4zM-6.4 -.4Q-8.2 -8.2 -.4 -6.4Q-5.4 -5.4 -6.4 -.4z'],
+  'question mark': [[], '', 'M-5-4.4Q-5-9.8 0-9.8T5-5Q5-2.4 2.8-.9Q1.5 0 1.5 1.4V2.4H-1.5V1Q-1.5-1.4 .6-2.9Q1.9-3.8 1.9-5Q1.9-7 0-7T-2-4.4zM0 4.1a1.9 1.9 0 1 0 .01 0z'],
   number: [['M0 -6.8a6.8 6.8 0 1 0 .01 0z'], '', ''],
 };
 

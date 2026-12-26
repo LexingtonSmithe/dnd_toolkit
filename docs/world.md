@@ -13,7 +13,7 @@ Draws lands and seas on a grid of small squares, a quarter of the size of those 
   | Ocean | Continuous waves, further apart than on a battle map |
   | Tundra | Bare |
 
-- **Scenery** is trees, hills and mountains, scattered with a brush or placed one at a time. When placing one at a time, a click on one of the same type takes it away, and a click on a hill or mountain can change it to the other. Hills and mountains stand on any land, and trees make way for them. The terrain decides the kind of tree, and painting something else under one changes it, or removes it if nothing grows there:
+- **Scenery** is trees, hills, mountains and volcanoes, scattered with a brush or placed one at a time. When placing one at a time, a click on one of the same type takes it away, and a click on a hill, mountain or volcano can change it to another. They stand on any land, and trees make way for them. The terrain decides the kind of tree, and painting something else under one changes it, or removes it if nothing grows there:
 
   | Terrain | Tree |
   | --- | --- |
@@ -25,8 +25,8 @@ Draws lands and seas on a grid of small squares, a quarter of the size of those 
   | Ocean | None |
 
 - **Paths** are rivers, roads or dotted lines. An end that is close to another path joins it, rivers stop at the coast, and trees and peaks make way for rivers and roads. Click a path to take it away, or to change it to the type that is chosen.
-- **Points of interest** are a farm, church, village, city, castle, tower, dock, bridge, ruins, cave or standing stones. Trees, hills and mountains make way for them. Drag one to move it, and the name of the town with it. A click takes it away, or changes it to the type that is chosen. A bridge turns to go along the road under it, or across the river, and a dock turns to go out from the shore.
-- **Markers** are an arrow, skull, X, fire, mushroom, dragon, anchor, flag or number, and go on top of anything. They move and change in the same way. An arrow points in the direction that is chosen, and a click with another direction turns it. A new number is the lowest that isn't on the map.
+- **Points of interest** are a farm, church, village, city, castle, tower, dock, bridge, ruins, cave, standing stones, camp, temple or lighthouse. Trees and peaks make way for them. Drag one to move it, and the name of the town with it. A click takes it away, or changes it to the type that is chosen. A bridge turns to go along the road under it, or across the river, and a dock turns to go out from the shore.
+- **Markers** are an arrow, skull, X, fire, mushroom, dragon, anchor, flag, crossed swords, crossed pickaxes, question mark or number, and go on top of anything. They move and change in the same way. An arrow points in the direction that is chosen, and a click with another direction turns it. A new number is the lowest that isn't on the map.
 - **Labels** name towns, seas and regions, each with its own lettering. Type a name, then click where it goes. On a point of interest, a town’s name goes underneath. Drag a label to move it. A click takes it away, and puts the name back in the box to correct or use again, or changes it to the type that is chosen.
 - **Erase** rubs out scenery, paths, points of interest, markers and labels. It cuts a path where it is rubbed, and leaves the terrain.
 - **Map settings** are kept with the map, and undo works on them:

@@ -12,7 +12,7 @@ const PAPER = { fore: '#000', back: '#fff' };
 const BRUSH = ['Brush size', Object.keys(BRUSHES)];
 const TOOLS = {
   terrain: { name: 'Terrain', hint: 'Drag to paint. A rough brush leaves gaps, and going over them fills more in. Or choose Fill and click to paint everything of one terrain that is joined together. Trees become the kind that grows on the new terrain, or go if none does.', options: { way: ['Paint with', ['brush', 'fill']], brush: BRUSH, terrain: ['Terrain', Object.keys(TERRAINS)] } },
-  scenery: { name: 'Scenery', hint: 'Scatter adds trees, hills or mountains wherever you drag. Single adds one with a click, or takes away the one you click. The terrain decides the kind of tree.', options: { scenery: ['Type', ['tree', ...Object.keys(PEAKS)]], sceneryWay: ['Place', ['scatter', 'single']], sceneryBrush: BRUSH } },
+  scenery: { name: 'Scenery', hint: 'Scatter adds trees, hills, mountains or volcanoes wherever you drag. Single adds one with a click, or takes away the one you click. The terrain decides the kind of tree.', options: { scenery: ['Type', ['tree', ...Object.keys(PEAKS)]], sceneryWay: ['Place', ['scatter', 'single']], sceneryBrush: BRUSH } },
   path: { name: 'Paths', hint: 'Drag to draw. An end that is close to another path joins it. Click a path to take it away, or to change it to the other type.', options: { path: ['Path', PATHS] } },
   place: { name: 'Points of interest', hint: 'Click where it goes. Drag one that is there to move it, and its name, or click it to take it away or change it to another type. A bridge turns to go along a road, or across a river, and a dock to go out from the shore.', options: { place: ['Type', PLACES] } },
   marker: { name: 'Markers', hint: 'Click where the marker goes, which can be on top of anything. Drag one that is there to move it, or click it to take it away or change it to another type. Numbers count up as you add them. To turn an arrow, choose a direction and click it.', options: { marker: ['Marker', MARKERS], direction: ['Pointing', Object.keys(DIRECTIONS)] } },
@@ -478,7 +478,7 @@ function follow(point) {
 }
 
 /** What to call the kinds that aren't just "a" something. */
-const CALLED = { arrow: 'an arrow', anchor: 'an anchor', x: 'an X', ruins: 'ruins', stones: 'standing stones' };
+const CALLED = { arrow: 'an arrow', anchor: 'an anchor', x: 'an X', ruins: 'ruins', stones: 'standing stones', swords: 'crossed swords', pickaxes: 'crossed pickaxes' };
 
 /** What a click does, for the tools that aren't only dragged. */
 function click(point, there) {
@@ -514,7 +514,7 @@ function click(point, there) {
   } else if (chosen.scenery !== 'tree') {
     const there = peakNear(state, point);
     if (there) return keep(changePeak(state, there, chosen.scenery), there.kind === chosen.scenery ? `${capital(there.kind)} removed.` : `Changed to a ${chosen.scenery}.`);
-    if (!keep(raise(state, chosen.scenery, point), `${capital(chosen.scenery)} added.`)) say('Hills and mountains need land to stand on.');
+    if (!keep(raise(state, chosen.scenery, point), `${capital(chosen.scenery)} added.`)) say('Hills, mountains and volcanoes need land to stand on.');
   } else {
     const tree = treeNear(state, point);
     if (tree) return keep(fell(state, tree), 'Tree removed.');
@@ -558,7 +558,7 @@ function lift(event) {
 }
 
 const DONE = {
-  terrain: () => `Painted as ${chosen.terrain}.`, scenery: () => `${capital(chosen.scenery)}s added.`, erase: () => 'Erased.', place: () => 'Moved.', marker: () => 'Moved.', label: () => 'Moved.',
+  terrain: () => `Painted as ${chosen.terrain}.`, scenery: () => `${chosen.scenery === 'volcano' ? 'Volcanoes' : `${capital(chosen.scenery)}s`} added.`, erase: () => 'Erased.', place: () => 'Moved.', marker: () => 'Moved.', label: () => 'Moved.',
   path: () => `${chosen.path === 'dotted' ? 'Dotted line' : capital(chosen.path)} added.`,
 };
 const NOTHING = {

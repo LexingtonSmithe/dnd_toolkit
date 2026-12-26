@@ -8,7 +8,7 @@ Seven tools for D&D under one roof, with a rail down the side to move between th
 | [Encounter](docs/encounter.md) | `/encounter/` | A balanced fight for any party, with stat blocks |
 | [NPC](docs/npc.md) | `/npc/` | Somebody to meet: how to play them, what they want and what they hide |
 | [Map](docs/map.md) | `/map/` | Battle maps to draw, generate, print and show on a screen |
-| [Shop](docs/shop.md) | `/shop/` | Somewhere to spend gold: its stock, its prices and who is behind the counter |
+| [Shop](docs/shop.md) | `/shop/` | Shops and taverns: their stock or menu, their prices and who is behind the counter |
 | [World Map](docs/world.md) | `/world/` | Lands and seas to paint, with forests, rivers, roads and towns |
 | [Character](docs/character.md) | `/character/` | Characters to roll, change and level up |
 

@@ -63,7 +63,7 @@ export const TOOLS = [
     name: 'Shop',
     plural: 'Shops',
     kind: 'Places',
-    summary: 'A shopkeeper, their stock and their prices.',
+    summary: 'A shop or a tavern: who runs it, what it sells and for how much.',
     saved: [{ key: 'saved-shops' }],
     keeps: [{ key: 'shop-notes', kind: 'notes' }],
   },

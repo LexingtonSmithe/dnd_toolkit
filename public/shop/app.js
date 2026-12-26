@@ -7,11 +7,11 @@ import { magic, mundane, trade } from '../kit/items/items.js';
 import { SOURCE } from '../kit/items/prices.js';
 import { closePrint, isPrinting, openPrint, printPicture } from '../kit/print.js';
 import { ATTRIBUTION } from '../npc/statblocks.js';
-import { printBoxes, ROWS as PRINT_ROWS } from './layout.js';
+import { printBoxes, rowsFor } from './layout.js';
 import { toMarkdown } from './markdown.js';
 import { factsOf, keeperLines, priceOf, summary, textOf, TEXTS, WINDOWS } from './sheet.js';
 import { CHOICES, ParamError, parseShop, SCHEMA } from './shops/params.js';
-import { readToken, rollShop, tokenFor } from './shops/shop.js';
+import { menu, readToken, rollShop, tokenFor } from './shops/shop.js';
 
 const NOTES_KEY = 'shop-notes';
 const SHORTCUTS = { g: 'generate', s: 'save', c: 'copy', d: 'download', p: 'print', m: 'mode' };
@@ -127,7 +127,7 @@ function choiceRow(key) {
   select.dataset.choice = key;
   select.addEventListener('change', () => {
     kept[key] = select.value;
-    if (key === 'type' || key === 'size') out = [];
+    if (key !== 'prices' && key !== 'magic') out = [];
     update(() => `${label}: ${shop[key].name}.`, `[data-choice="${key}"]`);
   });
   row.querySelector('.on-line').replaceWith(select);
@@ -163,7 +163,7 @@ function header() {
         update(() => `Now called ${shop.name}.`);
       },
     })), newName, unlockAll())),
-    el('dl', { className: 'locks' }, ...Object.keys(CHOICES).map(choiceRow))));
+    el('dl', { className: 'locks' }, ...Object.keys(CHOICES).filter((key) => shop[key]).map(choiceRow))));
 }
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -232,43 +232,66 @@ function rules(text) {
   return parts;
 }
 
-function itemRow(item) {
+/** Everything there is to buy, in the order it is on the page. */
+const forSale = () => [...(shop.menu ?? []).flatMap(({ lines }) => lines), ...shop.stock, ...shop.treasure];
+
+function itemButtons(item) {
   const locked = keep.some((token) => readToken(token).key === item.key);
   const without = (list) => list.filter((token) => readToken(token).key !== item.key);
   const rowOf = (key) => `[data-item="${key}"]`;
   const swap = newButton(item.name, `item:${item.key}`, () => {
-    const before = new Set([...shop.stock, ...shop.treasure].map(({ key }) => key));
+    const before = new Set(forSale().map(({ key }) => key));
     keep = without(keep);
     out = [...without(out), item.key].slice(-60);
-    const fresh = () => [...shop.stock, ...shop.treasure].find(({ key }) => !before.has(key));
+    const fresh = () => forSale().find(({ key }) => !before.has(key));
     update(() => (fresh() ? `${fresh().name} instead of ${item.name}.` : `${item.name} is gone.`), () => (fresh() ? `[data-new="item:${fresh().key}"]` : '#add'));
   });
   const pin = lockButton(item.name, locked, () => {
     keep = locked ? without(keep) : [...keep, item.token].slice(-60);
     update(`${locked ? 'Unlocked' : 'Locked'} ${item.name}.`, rowOf(item.key));
   }, { item: item.key });
-  // The rules get the whole width, so they are in a row of their own.
-  const about = el('tr', { className: 'more', hidden: true }, el('td', { colSpan: 4 }, el('div', { className: 'about' }, el('p', {}, rich(factsOf(item).join(' '))), ...rules(textOf(item)))));
+  return [swap, pin];
+}
+
+/** A name to click, and the row it opens. The rules get the whole width, so they are in a row of their own. */
+function opener(item, span, ...text) {
+  const about = el('tr', { className: 'more', hidden: true }, el('td', { colSpan: span }, el('div', { className: 'about' }, ...text)));
   const name = el('button', { type: 'button', className: 'item', textContent: item.name, 'aria-expanded': false });
   name.addEventListener('click', () => {
     about.hidden = !about.hidden;
     name.setAttribute('aria-expanded', !about.hidden);
   });
-  return [el('tr', { className: 'sold' }, el('td', {}, name), el('td', { textContent: item.count ?? '' }), el('td', { textContent: priceOf(item) }), el('td', {}, swap, pin)), about];
+  return [name, about];
 }
+
+function itemRow(item) {
+  const [name, about] = opener(item, 4, el('p', {}, rich(factsOf(item).join(' '))), ...rules(textOf(item)));
+  return [el('tr', { className: 'sold' }, el('td', {}, name), el('td', { textContent: item.count ?? '' }), el('td', { textContent: priceOf(item) }), el('td', {}, ...itemButtons(item))), about];
+}
+
+/** Something on the menu. What it does is for the DM, so it opens with a click. */
+function dishRow(item) {
+  const [name, about] = item.effect ? opener(item, 3, el('p', {}, rich(item.effect))) : [el('span', { textContent: item.name }), null];
+  return [el('tr', { className: 'dish' }, el('td', {}, el('div', { className: 'called' }, name), el('div', { textContent: item.text })), el('td', { textContent: priceOf(item) }), el('td', {}, ...itemButtons(item))), about].filter(Boolean);
+}
+
+const menuBox = () => box('menu', 'Menu', el('table', { className: 'board' }, el('tbody', {}, ...shop.menu.flatMap(({ id, name, lines }) => [
+  el('tr', { className: 'part' }, el('th', { colSpan: 2, textContent: name }), el('td', {}, newPart(id, name.toLowerCase()))), ...lines.flatMap(dishRow),
+]))));
 
 const goods = (lines) => el('table', { className: 'goods' },
   el('thead', {}, el('tr', {}, ...['Item', 'In stock', 'Price', ''].map((text) => el('th', { textContent: text })))), el('tbody', {}, ...lines.flatMap(itemRow)));
 
-function newStock(part, label) {
+function newPart(part, label) {
   const button = newButton(label, part, () => {
     rerolls[part] = ((rerolls[part] ?? 0) + 1) % 1000;
     out = [];
     update(`New ${label}.`, `[data-new="${part}"]`);
   });
   button.textContent = `New ${label}`;
-  return el('div', { className: 'tools' }, button);
+  return button;
 }
+const newStock = (...of) => el('div', { className: 'tools' }, newPart(...of));
 
 function addBox() {
   const field = el('input', { type: 'text', id: 'add', maxLength: 80, autocomplete: 'off', 'aria-label': 'Add an item', placeholder: 'Add any item, such as Rapier' });
@@ -277,14 +300,15 @@ function addBox() {
     if (!field.value.trim()) return;
     const token = tokenFor(field.value, shop.seed);
     const key = token && readToken(token).key;
-    if (token === undefined) say('There is nothing in the library with that name.');
+    if (token && readToken(token).item.section && !shop.menu) say('Only a tavern has that on its menu.');
+    else if (token === undefined) say('There is nothing in the library with that name.');
     else if (token === null) say('That has no price, so it can’t be for sale.');
-    else if ([...shop.stock, ...shop.treasure].some((item) => item.key === key)) say('That is already in stock.');
+    else if (forSale().some((item) => item.key === key)) say('That is already in stock.');
     else if (keep.length >= 60) say('That is as much as one shop can keep.');
     else {
       keep.push(token);
       out = out.filter((other) => other !== key);
-      update(() => `Added ${[...shop.stock, ...shop.treasure].find((item) => item.key === key).name}. It is locked, so Generate keeps it.`, '#add');
+      update(() => `Added ${forSale().find((item) => item.key === key).name}. It is locked, so Generate keeps it.`, '#add');
     }
   };
   field.addEventListener('keydown', (event) => { if (event.key === 'Enter') add(); });
@@ -318,16 +342,16 @@ function render() {
       button.textContent = `New ${TEXTS[key].toLowerCase()}`;
       return button;
     })));
-  const stock = box('stock', 'Stock', goods(shop.stock), newStock('stock', 'stock'), addBox());
+  const stock = box('stock', shop.menu ? 'Also for sale' : 'Stock', goods(shop.stock), newStock('stock', 'stock'), addBox());
   const treasure = box('magic', 'Magic items', shop.treasure.length ? goods(shop.treasure) : el('p', { className: 'nothing', textContent: 'None for sale.' }), shop.treasure.length ? newStock('treasure', 'magic items') : null);
   sheet.replaceChildren(header(), el('div', { className: 'boxes' },
-    el('div', { className: 'column' }, impression, stock, treasure), el('div', { className: 'column' }, keeperBox(), windows.business, windows['going-on'], notesBox())));
+    el('div', { className: 'column' }, impression, shop.menu ? menuBox() : null, stock, treasure), el('div', { className: 'column' }, keeperBox(), windows.business, windows['going-on'], notesBox())));
 }
 
 // ---------- Printing ----------
 // The layout has an address of its own, so the browser's Back button returns to the sheet.
 
-const toPrint = () => ({ boxes: printBoxes(sheet, notes(), CREDITS.join(' ')), rows: PRINT_ROWS, key: 'shop-print-layout' });
+const toPrint = () => ({ boxes: printBoxes(shop, sheet, notes(), CREDITS.join(' ')), rows: rowsFor(shop), key: shop.menu ? 'tavern-print-layout' : 'shop-print-layout' });
 const showPrint = () => openPrint(toPrint());
 
 function startPrint() {
@@ -352,7 +376,7 @@ document.getElementById('generate').addEventListener('click', () => {
 });
 
 document.getElementById('credits').replaceChildren(...CREDITS.map((text) => el('p', { textContent: text })));
-document.getElementById('items').replaceChildren(...[...mundane, ...magic, ...trade].filter(({ price, prices }) => prices || price !== null).map(({ name }) => el('option', { value: name })));
+document.getElementById('items').replaceChildren(...[...mundane, ...magic, ...trade, ...menu.flatMap(({ items }) => items)].filter(({ price, prices }) => prices || price !== null).map(({ name }) => el('option', { value: name })));
 document.getElementById('copy').addEventListener('click', copyLink);
 document.getElementById('print').addEventListener('click', startPrint);
 setupMenu(document.getElementById('download'), document.getElementById('download-menu'), {

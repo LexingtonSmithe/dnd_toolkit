@@ -41,3 +41,16 @@
 .add input::placeholder, textarea::placeholder { color: inherit; opacity: 0.6; }
 :is(.add input, textarea):focus { outline: 2px solid var(--fore); outline-offset: 2px; }
 textarea { display: block; width: 100%; min-height: 8rem; padding: 0.5rem; border: 2px solid var(--fore); background: var(--back); color: var(--fore); font: inherit; resize: vertical; }
+
+/* A tavern's menu: what it is, then what it says about it. */
+.board { width: 100%; border-collapse: collapse; }
+.board > tbody > tr > :is(th, td) { padding: 0.15rem 0.75rem 0.15rem 0; text-align: left; vertical-align: baseline; }
+.board > tbody > tr > :last-child { padding-right: 0; }
+.board > tbody > tr:is(.dish, .part) > :last-child { width: 0; text-align: right; white-space: nowrap; }
+.board .part th { font-size: 1.3em; }
+.board .part:not(:first-child) > * { padding-top: 0.8rem; }
+.board .dish > td:nth-child(2) { text-align: right; white-space: nowrap; }
+.dish { border-top: 2px dotted var(--fore); }
+.called, .called .item { font-weight: 700; letter-spacing: 0.05em; }
+.board .bracketed { margin: 0; }
+.board .lock { width: auto; min-height: 0; padding: 0 0.25rem; }

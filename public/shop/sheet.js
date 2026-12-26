@@ -7,7 +7,7 @@ export const WINDOWS = [['How it does business', ['buys', 'purse', 'haggle', 'ru
 export { TEXTS };
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-export const summary = ({ type, size, keeper }) => `${type.name} in a ${size.name.toLowerCase()}, run by ${keeper.name}`;
+export const summary = ({ type, size, standing, keeper }) => `${standing ? `${standing.name} ${type.name.toLowerCase()}` : type.name} in a ${size.name.toLowerCase()}, run by ${keeper.name}`;
 
 export function keeperLines({ keeper }) {
   return [
@@ -17,6 +17,9 @@ export function keeperLines({ keeper }) {
 }
 
 export const priceOf = ({ price, per }) => `${coins(price)}${per ? ` per ${per}` : ''}`;
+
+/** What is on a tavern's menu that does something, for the DM. */
+export const effectsOf = ({ menu = [] }) => menu.flatMap(({ lines }) => lines.filter(({ effect }) => effect));
 
 const feet = (range) => `${range} ft.`;
 /** The numbers for something in stock, each as one short sentence. */

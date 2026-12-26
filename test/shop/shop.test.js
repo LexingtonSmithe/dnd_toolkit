@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byId, find } from '../../public/kit/items/items.js';
+import { byId, find, idOf } from '../../public/kit/items/items.js';
 import { generateNpc } from '../../public/npc/npcs/npc.js';
 import { parseNpc } from '../../public/npc/npcs/params.js';
 import { toMarkdown } from '../../public/shop/markdown.js';
-import { factsOf, keeperLines } from '../../public/shop/sheet.js';
+import { effectsOf, factsOf, keeperLines } from '../../public/shop/sheet.js';
 import { CHOICES, ParamError, parseShop } from '../../public/shop/shops/params.js';
-import { details, generateShop, readToken, REROLLABLE, rollShop, TEXTS, tokenFor, types } from '../../public/shop/shops/shop.js';
+import { details, generateShop, menu, readToken, REROLLABLE, rollShop, TEXTS, tokenFor, types } from '../../public/shop/shops/shop.js';
 
 const refused = (query) => {
   try {
@@ -17,7 +17,7 @@ const refused = (query) => {
   }
   return [];
 };
-const all = (shop) => [...shop.stock, ...shop.treasure];
+const all = (shop) => [...(shop.menu ?? []).flatMap(({ lines }) => lines), ...shop.stock, ...shop.treasure];
 const every = types.flatMap(({ id: type }) => details.sizes.flatMap(({ id: size }) => details.magic.map(({ id: magic }) => ({ type, size, magic }))));
 
 test('the library is consistent, and everything a shop sells is a real item', () => {
@@ -26,7 +26,8 @@ test('the library is consistent, and everything a shop sells is a real item', ()
     const stock = [...type.always, ...type.stock];
     assert.equal(new Set(stock).size, stock.length, type.id);
     for (const name of stock) assert.equal(find(name)?.name, name, `${type.id}: ${name}`);
-    assert.ok(type.inside.length >= 3 && type.signs.length && type.nouns.length && type.jobs.length, type.id);
+    const insides = type.menu ? details.standings.map(({ id }) => type.inside[id]) : [type.inside];
+    assert.ok(insides.every((list) => list.length >= 3) && type.signs.length && type.nouns.length && type.jobs.length, type.id);
     assert.ok(stock.length > details.sizes[0].shelves, type.id);
   }
   for (const key of ['front', 'haggle', 'rule', 'guard', 'customer', 'special', 'trouble', 'talk']) assert.equal(new Set(details[key]).size, details[key].length, key);
@@ -38,7 +39,7 @@ test('every kind of shop, in every place, is complete', () => {
     const about = JSON.stringify([options, shop.name]);
     assert.doesNotMatch(JSON.stringify(shop), /\{\{|undefined|NaN/, about);
     for (const key of Object.keys(TEXTS)) assert.ok(shop[key], `${about}: ${key}`);
-    assert.ok(shop.stock.length >= 6, about);
+    assert.ok(shop.stock.length >= 4, about);
     assert.equal(new Set(all(shop).map(({ key }) => key)).size, all(shop).length, about);
     const { rarities } = details.sizes.find(({ id }) => id === options.size);
     for (const line of all(shop)) {
@@ -63,7 +64,7 @@ test('the same seed is always the same shop, and rolling one part leaves the res
   const options = { seed: 'same', type: 'general', size: 'town' };
   assert.deepEqual(rollShop(options), rollShop(options));
   const before = generateShop(options);
-  for (const part of REROLLABLE.filter((key) => key !== 'type' && key !== 'size')) {
+  for (const part of REROLLABLE.filter((key) => key !== 'type' && key !== 'size' && key !== 'standing' && !menu.some(({ id }) => id === key))) {
     const changed = Array.from({ length: 12 }, (_, i) => generateShop({ ...options, rerolls: { [part]: i + 1 } }));
     if (!['buys', 'treasure'].includes(part)) assert.ok(changed.some((shop) => JSON.stringify(shop) !== JSON.stringify(before)), part);
     if (!['keeper', 'prices', 'stock', 'magic'].includes(part)) for (const shop of changed) assert.deepEqual([shop.keeper, shop.stock], [before.keeper, before.stock], part);
@@ -145,4 +146,57 @@ test('the Markdown has everything, with its credits', () => {
   const text = toMarkdown(shop, ['Credit one.', 'Credit two.'], 'My notes');
   for (const part of [shop.name, shop.trouble, 'My notes', 'Credit one.', 'Credit two.', ...all(shop).map(({ name }) => `| ${name} |`), ...keeperLines(shop).map(([, line]) => line)]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /undefined|\{\{/);
+});
+
+const dishes = menu.flatMap(({ items }) => items);
+const tavern = (options) => generateShop({ seed: 'inn', type: 'inn', ...options });
+
+test('what is on the menu is complete, and isn’t the name of anything else', () => {
+  const ids = dishes.map(({ name }) => idOf(name));
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [i, { name, price, per, from, to, text }] of dishes.entries()) {
+    assert.equal(byId(ids[i]), undefined, name);
+    assert.ok(price > 0 && per && text && from >= 1 && from <= to && to <= 4, name);
+  }
+  for (const { id, sizes, items } of menu) for (const grade of [1, 2, 3, 4]) {
+    assert.ok(items.filter(({ from, to }) => grade >= from && grade <= to).length > sizes[2], `${id} ${grade}: New needs something to swap to`);
+  }
+});
+
+test('a tavern of every size and standing has a full menu that suits it', () => {
+  for (const [size, { id }] of details.sizes.entries()) for (const [i, standing] of details.standings.entries()) for (let n = 0; n < 5; n++) {
+    const shop = tavern({ seed: `t${n}`, size: id, standing: standing.id });
+    assert.equal(shop.standing.id, standing.id);
+    assert.deepEqual(shop.menu.map(({ id: part, lines }) => [part, lines.length]), menu.map((part) => [part.id, part.sizes[size]]));
+    for (const { lines } of shop.menu) for (const { item } of lines) {
+      const { from, to } = dishes.find(({ name }) => name === item);
+      assert.ok(i + 1 >= from && i + 1 <= to, `${standing.id}: ${item}`);
+    }
+  }
+  const { menu: board, standing } = generateShop({ seed: 'x', type: 'smith', standing: 'grand' });
+  assert.deepEqual([board, standing], [undefined, undefined]);
+});
+
+test('each part of a menu can be rolled, swapped and locked without moving the rest', () => {
+  const before = tavern({ size: 'town', standing: 'modest' });
+  for (const { id } of menu) {
+    const rolled = [1, 2, 3, 4].map((turn) => tavern({ size: 'town', standing: 'modest', rerolls: { [id]: turn } }));
+    assert.ok(rolled.some((shop) => JSON.stringify(shop.menu) !== JSON.stringify(before.menu)), id);
+    for (const shop of rolled) assert.deepEqual([shop.menu.filter((part) => part.id !== id), shop.stock, shop.keeper], [before.menu.filter((part) => part.id !== id), before.stock, before.keeper]);
+  }
+  const { key } = before.menu[1].lines[0];
+  const swapped = tavern({ size: 'town', standing: 'modest', out: [key] });
+  assert.ok(!all(swapped).some((line) => line.key === key));
+  assert.equal(swapped.menu[1].lines.length, before.menu[1].lines.length);
+  const kept = tavern({ seed: 'other', standing: 'rough', keep: ['the-royal-suite'] });
+  assert.equal(kept.menu[2].lines.filter(({ name }) => name === 'The royal suite').length, 1);
+  assert.equal(tokenFor('the royal suite', 's'), 'the-royal-suite');
+  assert.ok(!all(generateShop({ seed: 'x', type: 'smith', keep: ['the-royal-suite'] })).some(({ name }) => name === 'The royal suite'));
+});
+
+test('the Markdown has the menu, and what it does apart from it', () => {
+  const shop = tavern({ standing: 'rough', keep: ['bottom-of-the-barrel'] });
+  const [before, after] = toMarkdown(shop, ['Credit.'], '').split('## What the menu does');
+  for (const { lines } of shop.menu) for (const { name, text } of lines) assert.ok(before.includes(`**${name}**`) && before.includes(text), name);
+  for (const { effect } of effectsOf(shop)) assert.ok(after.includes(effect) && !before.includes(effect));
 });

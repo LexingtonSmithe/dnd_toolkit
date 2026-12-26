@@ -2,7 +2,7 @@
 
 Draws lands and seas on a grid of small squares, a quarter of the size of those on a battle map, in black line art that prints well. A new map is an empty sea in the shape of your window.
 
-- **Terrain** paints grass, plains, swamp, desert, ocean or tundra, with a small, medium or large brush (1, 5 or 11 squares across). Fill paints everything of one terrain that is joined to where you click. Each has a uniform fill of its own:
+- **Terrain** paints grass, plains, swamp, desert, ocean or tundra, with a small, medium or large brush (1, 5 or 11 squares across). Roughness, for the larger two, goes from a solid brush through a ragged edge to a loose scatter of squares, and going over the same place again fills more in. Fill paints everything of one terrain that is joined to where you click. Each has a uniform fill of its own:
 
   | Terrain | Fill |
   | --- | --- |

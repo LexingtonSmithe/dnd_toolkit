@@ -81,6 +81,33 @@ export function brushed({ width, height }, from, to, across) {
   return across === 1 && ax === bx && ay === by ? squares.filter(([x, y]) => x + 0.5 === ax && y + 0.5 === ay) : squares;
 }
 
+const BAY = 3; // squares across a bay in a ragged edge
+/** Luck from 0 to 1 that is much the same for squares that are close together, so that gaps join up. */
+function sharedLuck(x, y, salt) {
+  const [i, j] = [Math.floor(x / BAY), Math.floor(y / BAY)];
+  const [across, down] = [x / BAY - i, y / BAY - j].map((n) => n * n * (3 - 2 * n));
+  const row = (b) => scatter(i, b, salt) * (1 - across) + scatter(i + 1, b, salt) * across;
+  // Blending brings everything towards the middle, so it is spread out again.
+  return Math.max(0, Math.min(1, (row(j) * (1 - down) + row(j + 1) * down - 0.5) * 1.5 + 0.5));
+}
+
+/**
+ * The squares of a brush that a rough one leaves paint on. `rough` goes from 0, which is all of them, to 1, which is a loose
+ * scatter. First the edge gets bays in it, then the middle gets gaps, and then it all breaks up into squares. A square has the same luck all through a stroke, which is what
+ * `stroke` is a number for, so that going slowly doesn't fill it in, but another stroke does.
+ */
+export function roughened(squares, from, to, across, rough, stroke) {
+  if (!rough) return squares;
+  const [a, b] = [middleOf(from), middleOf(to)];
+  return squares.filter(([x, y]) => {
+    const out = Math.min(1, awayFrom([x + 0.5, y + 0.5], a, b) / (across / 2));
+    const middle = 0.5 * rough ** 3;
+    const lost = middle + (0.9 * rough ** 0.7 - middle) * out ** 3;
+    const alone = rough ** 3;
+    return sharedLuck(x, y, 1000 + stroke) * (1 - alone) + scatter(x, y, 2000 + stroke) * alone >= lost;
+  });
+}
+
 /** How far a place is from the nearest part of a straight line. */
 export function awayFrom([px, py], [ax, ay], [bx, by]) {
   const [dx, dy] = [bx - ax, by - ay];

@@ -3,7 +3,7 @@ import { bracketButton, countSaved, el, recall, saveFile, say, setupMenu, setupS
 import { newSeed } from '../kit/random.js';
 import { asPng } from '../map/toolbox/paper.js';
 import { drawLabel, drawMarker, extent, LAYERS, MARGIN, S, toSvg } from './draw.js';
-import { addLabel, addMarker, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, erase, fell, fill, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, scatterPeaks, scatterTrees, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear } from './world.js';
+import { addLabel, addMarker, blank, bridgeTurn, brushed, BRUSHES, changeLabel, changeMarker, changePath, changePeak, changeScale, cleanName, CORNERS, erase, fell, fill, isOn, LABEL_MOST, LABELS, labelSpot, lay, markerNear, MARKERS, MILES, moveKey, moveLabel, moveMarker, paint, pathNear, PATHS, peakNear, PEAKS, plant, raise, roughened, scatterPeaks, scatterTrees, terrainAt, sizeFor, spotFor, TERRAINS, treeAt, treeNear } from './world.js';
 import { FILE_MOST, MapFileError, readLink, readWorld, TITLE_MOST, writeLink, writeWorld } from './world-file.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -11,7 +11,7 @@ const INK = { fore: 'var(--fore)', back: 'var(--back)' };
 const PAPER = { fore: '#000', back: '#fff' };
 const BRUSH = ['Brush size', Object.keys(BRUSHES)];
 const TOOLS = {
-  terrain: { name: 'Terrain', hint: 'Drag to paint, or choose Fill and click to paint everything of one terrain that is joined together. Trees become the kind that grows on the new terrain, or go if none does.', options: { way: ['Paint with', ['brush', 'fill']], brush: BRUSH, terrain: ['Terrain', Object.keys(TERRAINS)] } },
+  terrain: { name: 'Terrain', hint: 'Drag to paint. A rough brush leaves gaps, and going over them fills more in. Or choose Fill and click to paint everything of one terrain that is joined together. Trees become the kind that grows on the new terrain, or go if none does.', options: { way: ['Paint with', ['brush', 'fill']], brush: BRUSH, terrain: ['Terrain', Object.keys(TERRAINS)] } },
   scenery: { name: 'Scenery', hint: 'Scatter adds trees, hills or mountains wherever you drag. Single adds one with a click, or takes away the one you click. The terrain decides the kind of tree.', options: { scenery: ['Type', ['tree', ...Object.keys(PEAKS)]], sceneryWay: ['Place', ['scatter', 'single']], sceneryBrush: BRUSH } },
   path: { name: 'Paths', hint: 'Drag to draw. An end that is close to another path joins it. Click a path to take it away, or to change it to the other type.', options: { path: ['Path', PATHS] } },
   marker: { name: 'Markers', hint: 'Click where the marker goes. Drag one that is there to move it, and its name, or click it to take it away or change it to another type. A bridge turns to go along a road, or across a river.', options: { marker: ['Marker', MARKERS] } },
@@ -20,7 +20,7 @@ const TOOLS = {
   scale: { name: 'Scale and key', hint: 'Choose a corner for the scale bar and the key, or none, and say how many miles across each square is. The key names each terrain, once there are two or more on the map.', options: { corner: ['Scale bar', CORNERS], key: ['Key', CORNERS] } },
 };
 /** What is chosen for each tool, which it keeps while others are in use. */
-const chosen = { way: 'brush', corner: 'none', key: 'none', brush: 'large', terrain: 'grass', scenery: 'tree', sceneryWay: 'scatter', sceneryBrush: 'medium', path: 'river', marker: 'village', label: 'town', eraseBrush: 'medium' };
+const chosen = { way: 'brush', rough: 0, corner: 'none', key: 'none', brush: 'large', terrain: 'grass', scenery: 'tree', sceneryWay: 'scatter', sceneryBrush: 'medium', path: 'river', marker: 'village', label: 'town', eraseBrush: 'medium' };
 const holder = document.getElementById('map');
 const toolbox = document.getElementById('tools');
 let state;
@@ -452,7 +452,7 @@ holder.addEventListener('pointerdown', (event) => {
   if (document.activeElement !== document.body) document.activeElement.blur?.();
   const point = locate(event);
   hover = event.pointerType === 'mouse' ? point : null;
-  drag = { from: point, last: point, latest: state, line: [point], there: thingAt(point) };
+  drag = { from: point, last: point, latest: state, line: [point], there: thingAt(point), stroke: Math.floor(Math.random() * 1e6) };
   follow(point);
 });
 
@@ -471,7 +471,7 @@ function follow(point) {
   } else if (isSingle() || isFilling()) return;
   else {
     const squares = () => brushed(state, drag.last, point, across());
-    if (tool === 'terrain') drag.latest = paint(drag.latest, squares(), chosen.terrain);
+    if (tool === 'terrain') drag.latest = paint(drag.latest, roughened(squares(), drag.last, point, across(), canBeRough() ? chosen.rough : 0, drag.stroke), chosen.terrain);
     if (tool === 'scenery') drag.latest = chosen.scenery === 'tree' ? scatterTrees(drag.latest, squares()) : scatterPeaks(drag.latest, squares(), chosen.scenery);
     if (tool === 'erase') drag.latest = erase(drag.latest, drag.last, point, across());
   }
@@ -614,7 +614,18 @@ function choose(key, value) {
   for (const button of groups[key].querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.value === value);
   if (key === 'sceneryWay') groups.sceneryBrush.hidden = value === 'single';
   if (key === 'way') groups.brush.hidden = value === 'fill';
+  roughChoice.hidden = !canBeRough();
 }
+
+/** One square is either painted or not, so only the larger brushes can be rough. */
+const canBeRough = () => chosen.way === 'brush' && chosen.brush !== 'small';
+const roughInput = el('input', { type: 'range', id: 'rough', min: 0, max: 100, step: 10, value: 0 });
+const roughShown = el('output', { textContent: '0%' });
+roughInput.addEventListener('input', () => {
+  chosen.rough = roughInput.value / 100;
+  roughShown.textContent = `${roughInput.value}%`;
+});
+const roughChoice = el('div', { className: 'rough' }, el('label', { htmlFor: 'rough' }, 'Roughness: ', roughShown), roughInput);
 
 const milesInput = el('input', { type: 'number', min: MILES.least, max: MILES.most, step: 'any', 'aria-label': 'Miles across a square' });
 milesInput.addEventListener('change', () => {
@@ -650,6 +661,7 @@ toolbox.append(...Object.entries(TOOLS).map(([id, { name, options }]) => {
   item.firstChild.addEventListener('click', () => pick(tool === id ? null : id)); // clicking it again puts it away
   return item;
 }));
+groups.brush.after(roughChoice);
 toolbox.querySelector('[data-tool="label"]').lastChild.append(nameInput);
 toolbox.querySelector('[data-tool="scale"]').lastChild.append(el('label', {}, 'Miles across a square: ', milesInput));
 for (const key of Object.keys(groups)) choose(key, chosen[key]);
